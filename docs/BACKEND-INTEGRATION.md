@@ -66,3 +66,17 @@ Mỗi sự kiện cần đủ thông tin để gắn đúng lượt thử, máy 
 - Tên endpoint, trường bắt buộc, mã lỗi và ví dụ phản hồi cho ba luồng ưu tiên 1. Chuẩn bị dữ liệu cố định để frontend tích hợp và backend nghiệm thu cùng một kịch bản.
 - Cách lấy tiến trình giữa hai máy. Phản hồi trực tiếp có thể đủ cho thao tác do chính máy đó gửi. Các cập nhật phát sinh từ máy còn lại cần cách truy vấn hoặc nhận sự kiện đã thống nhất.
 - Phạm vi nhà cung cấp AI và giao dịch demo. Chốt nơi nhận dạng giọng nói, nơi đọc QR, thời điểm mô phỏng ghi giao dịch và loại dữ liệu được đưa vào sự kiện tiến trình.
+
+## Bản frontend đang chạy
+
+Frontend gọi các phương thức bất đồng bộ trong `frontend/src/lib/demo.ts`. Đây là hợp đồng dữ liệu của bản thử, dùng để đối chiếu trước khi chọn đường dẫn HTTP với backend.
+
+| Luồng | Dữ liệu vào | Kết quả frontend sử dụng |
+| --- | --- | --- |
+| Mở bill và ghi nợ | Mã bill, mã phần trả, lựa chọn sắp xếp | Bill và các phần trả, thẻ nợ gồm mã khoản, tên, người nhận, số tiền, thời điểm lưu và số lần nhắc. |
+| Chuyển tiền từ QR | Dữ liệu QR đã đọc trong trình duyệt, nội dung yêu cầu, thông tin đã duyệt | Thẻ xác nhận gồm người nhận, số tiền, nội dung và mã tham chiếu. Sau xác nhận, frontend nhận biên lai mô phỏng. |
+| Hóa đơn nhóm | Bản nháp, mã bill, mã thành viên | Bill đã lưu, link của bill, trạng thái thành viên và số lần nhắc. |
+
+Dữ liệu mẫu gồm bill **Cà phê · 255.000 ₫** với phần của Lan **85.000 ₫**, QR **Điện nước An Bình · 428.000 ₫** và bản nháp **Ăn tối · 360.000 ₫**. API thật cần xác định danh tính Payer theo phiên. Demo hiện chuyển mã phần đã chọn để minh họa.
+
+Nếu yêu cầu lỗi, hàm trả lỗi để UI hiển thị lý do tại màn hình hiện tại. Frontend chuyển bước dịch vụ sang hoàn thành sau khi nhận kết quả. Khi bắt đầu lại hoặc đổi luồng đang chờ, frontend hủy yêu cầu cũ qua `AbortSignal`. Backend cần duy trì tính lặp an toàn cho lưu nợ và xác nhận chuyển khoản khi nhận lại yêu cầu đã hoàn tất.

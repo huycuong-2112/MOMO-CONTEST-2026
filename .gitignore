@@ -19,3 +19,8 @@ __pycache__/
 .DS_Store
 Thumbs.db
 *.swp
+
+# Frontend build and browser test output
+/frontend/dist/
+/frontend/test-results/
+/frontend/playwright-report/
