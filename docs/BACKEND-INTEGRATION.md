@@ -1,0 +1,68 @@
+# Kế hoạch tích hợp backend Pay Agent
+
+Tài liệu này dùng để frontend và backend thống nhất hành vi trước khi dựng lại giao diện. Tên thực thể và dữ liệu dưới đây là đề xuất để hai bên chốt hợp đồng API. Mã nguồn và backend sẽ được triển khai ở các đợt sau.
+
+## Hiện trạng demo
+
+Prototype Figma mô phỏng tương tác giữa hai máy và cập nhật bảng **Tiến trình kỹ thuật** theo thao tác. Bản web hiện giữ trạng thái riêng cho hai máy trong bộ nhớ trình duyệt. Bản đó đọc QR từ ảnh mẫu bằng jsQR, dùng bộ phân loại ý định cục bộ và dùng tính năng nhận giọng nói của trình duyệt nếu được hỗ trợ. Kết quả chuyển khoản là giả lập. Việc lưu lâu dài, đối soát và đồng bộ kết quả giữa hai tài khoản cần backend.
+
+Luồng đề xuất tham chiếu `flow.html` của nhóm và [prototype Figma](https://www.figma.com/proto/60FhU9wo9tetg0vLQuo0x6/Pay-Agent?page-id=0%3A1&node-id=2-374&starting-point-node-id=2%3A374&scaling=contain). Demo tích hợp dùng danh tính Owner và Payer đã có sẵn. Hai nguồn QR là **Tin nhắn** và **Tiền điện nước**.
+
+## Ưu tiên 1 · Luồng demo chính
+
+### Hóa đơn nhóm
+
+| Mục | Yêu cầu |
+| --- | --- |
+| Điểm bắt đầu | Trên máy Owner, nhập tổng tiền và danh sách người chia hoặc đưa yêu cầu bằng giọng nói. Xem cách chia, sửa nếu cần, rồi xác nhận tạo hóa đơn. |
+| Dữ liệu gửi | Tên hóa đơn, tổng tiền theo số nguyên VND, thành viên, cách chia đã duyệt và thông tin người nhận do tài khoản Owner cung cấp. Nhánh giọng nói gửi nội dung đã chuyển thành chữ cho Agent xử lý. |
+| Xử lý và phản hồi | Agent trả quy tắc chia hoặc thông tin cần làm rõ. Backend kiểm tra tổng và tính phần từng người, sau đó lưu hóa đơn khi Owner xác nhận. Kết quả tạo có mã hóa đơn, link chung, phần tiền và dữ liệu thanh toán của từng thành viên. |
+| Trạng thái và lỗi | Giao diện hiển thị bản xem trước khi Owner duyệt. Nếu tổng phần chia lệch hoặc dữ liệu thiếu, chỉ rõ trường cần sửa và giữ bản nháp. Khi xác nhận lại một yêu cầu tạo đã thành công, trả về hóa đơn đã tạo. |
+| Nghiệm thu | Owner tạo bill **Ăn tối · 360.000 ₫** và kiểm tra tổng các phần bằng tổng bill. Link chung mở được danh sách thành viên. Khi chọn một phần, số tiền và QR khớp với phần đó. Owner lấy lại được đúng link qua Agent. |
+
+### Lưu và xem khoản cần trả
+
+| Mục | Yêu cầu |
+| --- | --- |
+| Điểm bắt đầu | Payer mở link chung, chọn phần của mình rồi bấm **Ghi nợ**. |
+| Dữ liệu gửi | Mã hóa đơn và mã phần phải trả. Backend xác định tài khoản Payer từ phiên demo, kiểm tra khoản còn mở và quyền lưu theo quy tắc nhận phần đã thống nhất. |
+| Xử lý và phản hồi | Gắn khoản cần trả vào tài khoản Payer. Trả mã khoản, tên hóa đơn, số tiền còn phải trả, người nhận, thời điểm và số lần nhắc. Danh sách nhận lựa chọn sắp xếp theo thời gian chưa trả, số tiền hoặc số lần nhắc. |
+| Trạng thái và lỗi | Khi lưu thành công, mở **Cần trả** và làm nổi thẻ vừa lưu. Bấm lại cùng phần mở đúng thẻ cũ. Nếu link sai, khoản đã đóng hoặc phiên hết hiệu lực, hiển thị nguyên nhân và cho người dùng quay lại. |
+| Nghiệm thu | Sau khi chọn **Ghi nợ** cho **Cà phê · 85.000 ₫**, Payer thấy đúng một thẻ trong **Cần trả**. Tải lại danh sách vẫn thấy khoản. Cả ba cách sắp xếp đổi thứ tự đúng với dữ liệu mẫu. |
+
+### Đọc QR và xác nhận chuyển khoản giả lập
+
+| Mục | Yêu cầu |
+| --- | --- |
+| Điểm bắt đầu | Payer mở QR trong **Tin nhắn** hoặc **Tiền điện nước**, rồi dùng mic hoặc nhập yêu cầu trong Pay Agent. |
+| Dữ liệu gửi | Dữ liệu QR đã đọc, nguồn màn hình, lời yêu cầu đã chuyển thành chữ và mã khoản nếu xuất phát từ hóa đơn nhóm. |
+| Xử lý và phản hồi | Trình duyệt đọc QR trên màn hình demo. Agent xác định yêu cầu, backend kiểm tra trường thanh toán và trả bản tóm tắt có người nhận, số tiền và nội dung. Xác nhận là một thao tác riêng và trả mã giao dịch giả lập cùng kết quả. |
+| Trạng thái và lỗi | Nếu không tìm thấy QR hoặc thiếu thông tin, cho biết cần mở mã hoặc bổ sung gì. Khi mẫu QR và yêu cầu đã được kiểm tra, hiển thị thẻ để Payer duyệt. Nếu xác nhận được gửi lại, trả kết quả cũ cho cùng yêu cầu. |
+| Nghiệm thu | Thử cả **Linh · 85.000 ₫** và **Điện nước An Bình · 428.000 ₫**. Hai nguồn hiện đúng người nhận, số tiền và nội dung. Kết quả chỉ xuất hiện sau khi xác nhận. |
+
+## Ưu tiên 2 · Đối soát, nhắc trả và tiến trình kỹ thuật
+
+### Đối soát và nhắc trả
+
+- Khi giao dịch giả lập có mã phần phải trả, đối chiếu mã giao dịch, mã thanh toán và số tiền trước khi cập nhật khoản. Giao dịch QR thường kết thúc tại biên lai giả lập.
+- Giao dịch khớp đủ tiền cập nhật cả trạng thái phía Owner và Payer. Giao dịch trùng giữ nguyên kết quả cũ. Khoản thiếu hoặc dư cần trạng thái riêng để người xử lý biết số tiền còn chênh lệch.
+- Owner chọn người cần nhắc. Backend xác nhận khoản còn nợ, ghi nhận lời nhắc và trả số lần nhắc mới. Kênh nhắc trong demo là giả lập.
+- Nghiệm thu bằng cách gửi cùng mã giao dịch hai lần và kiểm tra khoản chỉ được cập nhật một lần. Gửi lời nhắc cho khoản còn mở rồi kiểm tra số lần nhắc và trường hợp khoản đã thanh toán.
+
+### Tiến trình kỹ thuật
+
+| Sự kiện | Ai phát | Bảng tiến trình thể hiện |
+| --- | --- | --- |
+| Mở QR, bấm mic, chọn phần phải trả, bấm Ghi nợ | Giao diện | Ghi nhận thao tác ngay. **Ghi nợ** chuyển bước lưu sang **Đang làm**. |
+| Tạo hóa đơn, lưu khoản, gửi nhắc hoặc đối soát thành công | Backend | Chỉ chuyển bước tương ứng sang **Xong** sau khi có phản hồi thành công. |
+| Xử lý lỗi hoặc hết thời gian chờ | Nơi đang xử lý | Hiện bước lỗi và cách thử lại. Nếu kết quả chưa rõ, kiểm tra lại trạng thái qua backend trước khi báo thành công. |
+| Ngân hàng hoặc kênh nhắc giả lập trả kết quả | Bộ giả lập | Hiện rõ nhãn **Mô phỏng** cùng kết quả. |
+
+Mỗi sự kiện cần đủ thông tin để gắn đúng lượt thử, máy và bước. Nghiệm thu bằng cách tạo độ trễ và lỗi cho thao tác lưu khoản, rồi kiểm tra các trạng thái **Đang làm**, **Xong** và lỗi. Bắt đầu lại phiên thử đưa bảng về trạng thái chờ. Hai lượt thử song song phải hiện sự kiện đúng máy.
+
+## Các điểm cần hai bên chốt trước khi làm frontend
+
+- Framework, cơ sở dữ liệu, cách chạy local và nguồn dữ liệu demo. Chốt cách cấp phiên Owner/Payer và cách xác định phần Payer được lưu hoặc thanh toán.
+- Tên endpoint, trường bắt buộc, mã lỗi và ví dụ phản hồi cho ba luồng ưu tiên 1. Chuẩn bị dữ liệu cố định để frontend tích hợp và backend nghiệm thu cùng một kịch bản.
+- Cách lấy tiến trình giữa hai máy. Phản hồi trực tiếp có thể đủ cho thao tác do chính máy đó gửi. Các cập nhật phát sinh từ máy còn lại cần cách truy vấn hoặc nhận sự kiện đã thống nhất.
+- Phạm vi nhà cung cấp AI và giao dịch demo. Chốt nơi nhận dạng giọng nói, nơi đọc QR, thời điểm mô phỏng ghi giao dịch và loại dữ liệu được đưa vào sự kiện tiến trình.
