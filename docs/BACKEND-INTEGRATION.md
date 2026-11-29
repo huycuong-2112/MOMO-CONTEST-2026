@@ -80,3 +80,10 @@ Frontend gọi các phương thức bất đồng bộ trong `frontend/src/lib/d
 Dữ liệu mẫu gồm bill **Cà phê · 255.000 ₫** với phần của Lan **85.000 ₫**, QR **Điện nước An Bình · 428.000 ₫** và bản nháp **Ăn tối · 360.000 ₫**. API thật cần xác định danh tính Payer theo phiên. Demo hiện chuyển mã phần đã chọn để minh họa.
 
 Nếu yêu cầu lỗi, hàm trả lỗi để UI hiển thị lý do tại màn hình hiện tại. Frontend chuyển bước dịch vụ sang hoàn thành sau khi nhận kết quả. Khi bắt đầu lại hoặc đổi luồng đang chờ, frontend hủy yêu cầu cũ qua `AbortSignal`. Backend cần duy trì tính lặp an toàn cho lưu nợ và xác nhận chuyển khoản khi nhận lại yêu cầu đã hoàn tất.
+
+### Các điểm vào bổ sung khi đối chiếu Figma
+
+- Hai máy dùng chung màn hình chính điện thoại, trang ví và khay hỏi Agent. Cần thu lấy bill do máy hiện tại tạo. Cần trả lấy danh sách lưu riêng theo vai trò demo. Các số dư và trả lời thống kê hiện lấy từ dữ liệu mẫu trong trình duyệt.
+- Màn số dư, thống kê và danh sách hóa đơn cần được nối theo tài khoản khi backend có phiên người dùng. Bốn tiện ích ví trên trang chủ được minh họa như trong Figma.
+- Luồng chia sẻ tạo và sao chép link rồi mô phỏng bấm Dán và Gửi trong Tin nhắn của Linh. Luồng nhắc trả có màn xác nhận trước khi gọi dịch vụ. Việc gửi tin và nhắc trả đang nằm trong demo.
+- Các trạng thái Figma dùng chung thành phần, ví dụ khay Agent đổi phản hồi tùy màn hiện tại và danh sách Cần trả đổi cách sắp xếp. Mỗi biến thể thiết kế có thể dùng chung một màn React.

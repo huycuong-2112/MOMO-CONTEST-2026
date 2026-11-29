@@ -2,8 +2,8 @@ export type Role = 'owner' | 'payer'
 export type Source = 'messages' | 'utilities'
 export type Sort = 'recent' | 'oldest' | 'amount' | 'reminders'
 export type Person = { id: string; name: string; amount: number; paid: boolean; reminders: number }
-export type Bill = { id: string; title: string; owner: string; note: string; total: number; people: Person[] }
-export type Debt = { id: string; billId: string; personId: string; title: string; recipient: string; amount: number; savedAt: number; reminders: number }
+export type Bill = { id: string; title: string; owner: string; note: string; total: number; people: Person[]; occurredAt?: string; createdBy?: Role }
+export type Debt = { id: string; billId: string; personId: string; title: string; recipient: string; amount: number; savedAt: number; reminders: number; role?: Role }
 export type Payment = { to: string; amount: number; memo: string; ref: string }
 
 export const money = (amount: number) => new Intl.NumberFormat('vi-VN').format(amount) + ' ₫'
@@ -29,11 +29,20 @@ function initial() {
     { id: 'phim:lan', billId: 'phim', personId: 'lan', title: 'Vé xem phim', recipient: 'Linh', amount: 120000, savedAt: now - 5 * day, reminders: 1 },
     { id: 'taxi:lan', billId: 'taxi', personId: 'lan', title: 'Taxi', recipient: 'Minh', amount: 60000, savedAt: now - 11 * day, reminders: 0 },
   ]
-  return { bills, debts }
+  return { version: 2, bills, debts: [...debts, ...debts.map(debt => ({ ...debt, role: 'owner' as const }))] }
 }
 function read(): ReturnType<typeof initial> {
   const saved = localStorage.getItem(key)
-  return saved ? JSON.parse(saved) as ReturnType<typeof initial> : initial()
+  if (!saved) return initial()
+  const data = JSON.parse(saved) as ReturnType<typeof initial>
+  if (data.version === 2) return data
+  const seeded = initial()
+  const sampleIds = new Set(seeded.bills.map(bill => bill.id))
+  return {
+    version: 2,
+    bills: data.bills.map(bill => sampleIds.has(bill.id) ? bill : { ...bill, createdBy: bill.createdBy ?? 'owner' }),
+    debts: [...data.debts, ...seeded.debts.filter(debt => debt.role === 'owner')],
+  }
 }
 function write(data: ReturnType<typeof initial>) { localStorage.setItem(key, JSON.stringify(data)) }
 function pause(signal?: AbortSignal) {
@@ -51,7 +60,27 @@ export function sharePath(id: string) { return '/?bill=' + encodeURIComponent(id
 export function paymentFor(bill: Bill, share: Person): Payment {
   return { to: bill.owner, amount: share.amount, memo: bill.title, ref: bill.id + ':' + share.id }
 }
+function receivedBills(role: Role) {
+  return read().bills.filter(bill => bill.createdBy === role)
+}
 export const demoApi = {
+  receivedBills,
+  recentBill(role: Role) { return receivedBills(role).at(-1) },
+  walletSummary(role: Role) {
+    const incoming = receivedBills(role).reduce((sum, bill) => sum + bill.people.reduce((total, person) => total + (person.paid ? 0 : person.amount), 0), 0)
+    const outgoing = read().debts.filter(debt => (debt.role ?? 'payer') === role).reduce((sum, debt) => sum + debt.amount, 0)
+    return { balance: 1250000, incoming, outgoing }
+  },
+  walletAnswer(role: Role, question: string) {
+    const { incoming, outgoing } = this.walletSummary(role)
+    if (/ai.+nợ tôi/i.test(question)) return incoming ? 'Bạn còn cần thu ' + money(incoming) + ' từ các phần chưa thanh toán.' : 'Hiện chưa có khoản nào cần thu.'
+    if (/tôi.+nợ ai/i.test(question)) {
+      const people = [...new Set(read().debts.filter(debt => (debt.role ?? 'payer') === role).map(debt => debt.recipient))]
+      return people.length ? 'Bạn cần trả ' + people.join(', ') + ', tổng ' + money(outgoing) + '.' : 'Hiện chưa có khoản nào cần trả.'
+    }
+    if (/thống kê/i.test(question)) return 'Cần thu ' + money(incoming) + ' · Cần trả ' + money(outgoing) + '.'
+    return 'Bạn có thể hỏi ai còn nợ mình, mình đang nợ ai hoặc xem thống kê.'
+  },
   reset() { localStorage.removeItem(key) },
   async bill(id: string, signal?: AbortSignal) {
     await pause(signal)
@@ -59,24 +88,24 @@ export const demoApi = {
     if (!bill) throw new Error('Không tìm thấy hóa đơn này trong dữ liệu demo.')
     return bill
   },
-  async saveDebt(billId: string, personId: string, signal?: AbortSignal) {
+  async saveDebt(billId: string, personId: string, signal?: AbortSignal, role: Role = 'payer') {
     await pause(signal)
     const data = read()
     const bill = data.bills.find(item => item.id === billId)
     const share = bill?.people.find(item => item.id === personId)
     if (!bill || !share || share.paid) throw new Error('Phần này hiện không thể ghi nợ.')
     const id = billId + ':' + personId
-    const existing = data.debts.find(item => item.id === id)
+    const existing = data.debts.find(item => item.id === id && (item.role ?? 'payer') === role)
     if (existing) return existing
-    const debt: Debt = { id, billId, personId, title: bill.title, recipient: bill.owner, amount: share.amount, savedAt: Date.now(), reminders: share.reminders }
+    const debt: Debt = { id, billId, personId, title: bill.title, recipient: bill.owner, amount: share.amount, savedAt: Date.now(), reminders: share.reminders, role }
     data.debts.unshift(debt)
     write(data)
     return debt
   },
-  async debts(sort: Sort, signal?: AbortSignal) {
+  async debts(sort: Sort, signal?: AbortSignal, role: Role = 'payer') {
     await pause(signal)
     const { debts } = read()
-    return debts.sort((a, b) => {
+    return debts.filter(debt => (debt.role ?? 'payer') === role).sort((a, b) => {
       if (sort === 'oldest') return a.savedAt - b.savedAt
       if (sort === 'amount' && a.amount !== b.amount) return b.amount - a.amount
       if (sort === 'reminders' && a.reminders !== b.reminders) return b.reminders - a.reminders
@@ -92,7 +121,10 @@ export const demoApi = {
     }
     const data = read()
     const bill = { ...draft, id: draft.id || crypto.randomUUID() }
-    if (!data.bills.some(item => item.id === bill.id)) { data.bills.push(bill); write(data) }
+    const existing = data.bills.find(item => item.id === bill.id)
+    if (existing) return existing
+    data.bills.push(bill)
+    write(data)
     return bill
   },
   async link(id: string, signal?: AbortSignal) {

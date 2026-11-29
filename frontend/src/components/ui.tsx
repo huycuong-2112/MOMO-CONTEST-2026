@@ -16,16 +16,16 @@ export function Qr({ payment }: { payment: Payment }) {
   return <div className="qr-picture">{error ? <span>Không tạo được QR.</span> : url
     ? <img src={url} alt={'Mã QR của ' + payment.to} data-payment-qr /> : <span>Đang tạo QR…</span>}</div>
 }
-export function Phone({ role, active, hiddenOnMobile, view, children }: { role: Role; active: boolean; hiddenOnMobile: boolean; view: string; children: ReactNode }) {
+export function Phone({ role, active, hiddenOnMobile, view, children, goHome }: { role: Role; active: boolean; hiddenOnMobile: boolean; view: string; children: ReactNode; goHome?: () => void }) {
   const scroll = useRef<HTMLDivElement>(null)
   useEffect(() => { if (scroll.current) scroll.current.scrollTop = 0 }, [view])
   const name = role === 'owner' ? 'Owner' : 'Payer'
   return <section id={'phone-' + role} aria-label={'Máy ' + name} className={'device ' + role + (hiddenOnMobile ? ' mobile-hidden' : '')}>
     <h2 className="device-label"><span>{name[0]}</span>{name}</h2>
-    <div className={'phone' + (active ? ' active-phone' : '')}>
+    <div className={'phone' + (active ? ' active-phone' : '') + (view === 'launcher' ? ' launcher-phone' : '')}>
       <div className="status" aria-hidden="true"><b>9:41</b><i /><span>▮▮▮ <span className="battery" /></span></div>
       <div className="phone-screen" ref={scroll}>{children}</div>
-      <div className="homebar" aria-hidden="true"><i /></div>
+      {goHome ? <button className="homebar" onClick={goHome} aria-label="Về màn hình chính"><i /></button> : <div className="homebar" aria-hidden="true"><i /></div>}
     </div>
   </section>
 }

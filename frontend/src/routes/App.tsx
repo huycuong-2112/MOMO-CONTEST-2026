@@ -1,7 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Icon } from '../components/ui'
-import { Owner } from '../features/Owner'
-import { Payer, type PayerCommand } from '../features/Payer'
+import { DemoPhone, type PayerCommand } from '../features/Payer'
 import { journeys, type Journey } from '../features/journeys'
 import { demoApi, type Role, type Source } from '../lib/demo'
 
@@ -19,7 +18,8 @@ export function App() {
   const [flow, setFlow] = useState<Journey>(() => sharedBill() ? 'debt' : 'qr')
   const [source, setSource] = useState<Source>('messages')
   const [pulses, setPulses] = useState(initial)
-  const [launch, setLaunch] = useState(0)
+  const [ownerCommand, setOwnerCommand] = useState<PayerCommand>()
+  const guideBody = useRef<HTMLDivElement>(null)
   const [command, setCommand] = useState<PayerCommand | undefined>(() => {
     const billId = sharedBill()
     return billId ? { serial: 1, target: 'shared', billId } : undefined
@@ -29,7 +29,7 @@ export function App() {
   }
   function start(journey: Journey, target?: Source) {
     setFlow(journey)
-    if (journey === 'group') { setActive('owner'); setLaunch(value => value + 1); return }
+    if (journey === 'group') { setActive('owner'); setOwnerCommand(previous => ({ serial: (previous?.serial ?? 0) + 1, target: 'group' })); return }
     setActive('payer')
     if (target) setSource(target)
     setCommand(previous => ({ serial: (previous?.serial ?? 0) + 1, target: target ?? 'debt' }))
@@ -37,7 +37,8 @@ export function App() {
   function reset() {
     demoApi.reset()
     if (location.search) history.replaceState(null, '', location.pathname)
-    setActive('payer'); setFlow('qr'); setSource('messages'); setPulses(initial()); setCommand(undefined); setLaunch(0)
+    setActive('payer'); setFlow('qr'); setSource('messages'); setPulses(initial()); setCommand(undefined); setOwnerCommand(undefined)
+    if (guideBody.current) guideBody.current.scrollTop = 0
     setEpoch(value => value + 1)
   }
   const progress = pulses[flow]
@@ -65,10 +66,10 @@ export function App() {
       <div className="mobile-tabs" aria-label="Chọn điện thoại">{(['owner', 'payer'] as const).map(role =>
         <button key={role} aria-pressed={active === role} aria-controls={'phone-' + role} className={active === role ? 'primary' : ''} onClick={() => setActive(role)}>{role === 'owner' ? 'Owner' : 'Payer'}</button>)}</div>
       <div className="workbench">
-        <Owner key={'owner' + epoch} active={active === 'owner'} mobileHidden={active !== 'owner'} launch={launch} update={update}/>
-        <Payer key={'payer' + epoch} active={active === 'payer'} mobileHidden={active !== 'payer'} command={command} update={update}/>
+        <DemoPhone role="owner" key={'owner' + epoch} active={active === 'owner'} mobileHidden={active !== 'owner'} command={ownerCommand} update={update}/>
+        <DemoPhone role="payer" key={'payer' + epoch} active={active === 'payer'} mobileHidden={active !== 'payer'} command={command} update={update}/>
         <aside className="guide" id="guide"><header className="split guide-header"><h2>Dùng thử Pay Agent</h2><button className="reset" onClick={reset}>Bắt đầu lại</button></header>
-          <div className="guide-body" tabIndex={0} aria-label="Hướng dẫn và tiến trình">
+          <div className="guide-body" ref={guideBody} tabIndex={0} aria-label="Hướng dẫn và tiến trình">
             {(Object.keys(journeys) as Journey[]).map(key => {
               const item = journeys[key]
               const expanded = flow === key
