@@ -16,6 +16,8 @@ Bản frontend hiện dùng dữ liệu mô phỏng lưu trong trình duyệt. T
 
 ## 2. Chuyển tiền bằng QR trên màn hình
 
+[Luồng kỹ thuật chuyển khoản QR](QR-TRANSFER-FLOW.md) mô tả trách nhiệm của Agent, frontend và backend tại từng bước.
+
 | Mã | Mức | Điều kiện và thao tác | Kết quả cần thấy |
 | --- | --- | --- | --- |
 | QR-01 | P0 | Payer mở đoạn chat có QR, bật pop-up, nói yêu cầu và gửi bản chép lời. | Câu đã gửi xuất hiện trong hội thoại. Hệ thống lấy ảnh vùng màn hình demo đang hiển thị rồi tìm và giải mã QR. Chat cập nhật các bước chụp, đọc QR và kiểm tra giao dịch theo phản hồi thực tế. Pop-up giữ nguyên ngữ cảnh đoạn chat. |

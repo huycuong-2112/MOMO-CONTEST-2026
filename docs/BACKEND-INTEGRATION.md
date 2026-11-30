@@ -34,6 +34,8 @@ Luồng đề xuất tham chiếu tài liệu `flow.html` nội bộ của nhóm
 
 ### Đọc QR và xác nhận chuyển khoản giả lập
 
+Xem [luồng kỹ thuật chuyển khoản QR](QR-TRANSFER-FLOW.md) để đối chiếu cách hiểu lệnh, kiểm tra tài khoản, tạo draft và ghi giao dịch sau khi duyệt.
+
 | Mục | Yêu cầu |
 | --- | --- |
 | Điểm bắt đầu | Payer mở QR trong **Tin nhắn** hoặc **Tiền điện nước**, rồi dùng mic hoặc nhập yêu cầu trong Pay Agent. |
