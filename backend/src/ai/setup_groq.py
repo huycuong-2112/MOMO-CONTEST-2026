@@ -1,0 +1,113 @@
+"""Nhập API key Groq rồi gọi thử. Chạy trong thư mục backend: python -m src.ai.setup_groq
+
+Key được nhập ẩn, chỉ lưu vào backend/.env và không hiện ra màn hình.
+"""
+import getpass
+import os
+import sys
+from collections.abc import Callable
+from pathlib import Path
+
+import httpx
+
+from .. import config
+from .agent import check_reply, check_split
+from .providers.base import ProviderError
+from .providers.groq import GroqProvider
+from .types import PaymentIntent, Question, SplitPlan
+
+HINTS = {
+    "HTTP 401": "Key sai hoặc đã bị xóa. Tạo key mới tại https://console.groq.com/keys",
+    "HTTP 403": "Tài khoản hoặc mạng hiện tại không được phép gọi Groq.",
+    "HTTP 404": "Không tìm thấy model. Kiểm tra AGENT_MODEL trong backend/.env.",
+    "HTTP 429": "Đã hết lượt gọi. Đợi một lúc rồi thử lại.",
+}
+
+
+def save(path: Path, values: dict[str, str]) -> None:
+    """Chỉ thay các dòng cần đổi, giữ nguyên cấu hình khác. Chỉ chủ máy đọc được file."""
+    source = path if path.is_file() else path.with_name(".env.example")
+    lines = source.read_text(encoding="utf-8").splitlines() if source.is_file() else []
+    kept = [line for line in lines if line.split("=", 1)[0].strip() not in values]
+    content = "\n".join([*kept, *(f"{key}={value}" for key, value in values.items())]) + "\n"
+    temporary = path.with_name(".env.tmp")
+    temporary.unlink(missing_ok=True)
+    # Tạo file với quyền 600 ngay từ đầu, để key không có lúc nào bị người khác đọc được.
+    with os.fdopen(os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as file:
+        file.write(content)
+    temporary.replace(path)
+
+
+def check(provider: GroqProvider) -> bool:
+    """Gọi thẳng Groq bằng bốn câu giả, không chuyển sang bộ luật khi có lỗi."""
+    def split(text: str) -> bool:
+        plan = SplitPlan.model_validate(provider.parse_split(text))
+        check_split(plan, text)
+        weights = {part.name.casefold(): part.weight for item in plan.items for part in item.participants}
+        return weights == {"mai": 1, "lan": 1, "minh": 2}
+
+    def chat(text: str) -> bool:
+        question = Question.model_validate(provider.parse_question(text))
+        check_reply(question, text, ())
+        return question.kind == "other"
+
+    cases: list[tuple[str, str, Callable[[str], bool]]] = [
+        ("Chuyển tiền", "Bank 85k cho Linh giúp mình nhé",
+         lambda text: PaymentIntent.model_validate(provider.parse_payment(text)) == PaymentIntent(wants_transfer=True, amount=85_000)),
+        ("Chia tiền", "Ăn lẩu hết 400 nghìn, chia cho Mai, Lan, Minh, riêng Minh trả gấp đôi", split),
+        ("Câu hỏi về ví", "Mấy đứa kia còn thiếu mình bao nhiêu?",
+         lambda text: Question.model_validate(provider.parse_question(text)).kind == "receivables"),
+        ("Trò chuyện", "Chào bạn, bạn giúp được gì cho mình?", chat),
+    ]
+    passed = True
+    for label, text, run in cases:
+        try:
+            ok, reason = run(text), "Gọi được nhưng kết quả chưa đúng mong đợi."
+        except ProviderError as error:
+            ok, reason = False, HINTS.get(str(error), f"Groq báo lỗi: {error}.")
+        except httpx.HTTPError as error:
+            ok, reason = False, f"Không kết nối được Groq ({type(error).__name__})."
+        except (ValueError, KeyError, TypeError, IndexError):
+            ok, reason = False, "Groq trả kết quả không hợp lệ."
+        print(f"✓ {label}" if ok else f"✗ {label}: {reason}")
+        passed = passed and ok
+    return passed
+
+
+def main() -> int:
+    env_file = config.BACKEND_DIR / ".env"
+    if config.read_env_file(env_file).get("AGENT_PROVIDER") == "groq":
+        prompt = "Dán API key Groq mới, hoặc bấm Enter để dùng key đã lưu (key không hiện ra): "
+    else:
+        prompt = "Dán API key Groq (key không hiện ra): "
+    key = getpass.getpass(prompt).strip()
+    if key:
+        if not key.startswith("gsk_") or not key.isascii() or not key.replace("_", "").isalnum():
+            print("Key chưa đúng. Key Groq bắt đầu bằng gsk_. Chưa lưu gì.")
+            return 1
+        # Xóa tên model cũ, vì có thể là model của nhà cung cấp khác.
+        save(env_file, {"AGENT_PROVIDER": "groq", "AGENT_API_KEY": key, "AGENT_MODEL": ""})
+        print("Đã lưu vào backend/.env (Git bỏ qua file này).")
+    try:
+        settings = config.load_settings()
+        if settings.agent_provider != "groq":
+            raise ValueError("Chưa bật Groq. Chạy lại rồi dán key. Nếu đã dán, hãy bỏ biến môi trường AGENT_PROVIDER.")
+        provider = GroqProvider(settings)
+    except ValueError as error:
+        print(error)
+        return 1
+    if key and settings.agent_api_key != key:
+        print("Biến môi trường AGENT_API_KEY đang ghi đè key vừa lưu. Hãy bỏ biến này rồi chạy lại.")
+        return 1
+    print(f"Đang gọi thử {provider.model} bằng bốn câu mẫu…")
+    try:
+        passed = check(provider)
+    finally:
+        provider.close()
+    print("Xong. Khởi động lại backend để dùng Groq." if passed
+          else "Chưa đạt cả bốn câu. Khi Groq lỗi, app vẫn dùng bộ luật.")
+    return 0 if passed else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

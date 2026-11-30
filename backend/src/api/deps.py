@@ -13,8 +13,9 @@ def get_db(request: Request) -> Database:
     return request.app.state.db
 
 
-def get_agent(request: Request) -> Agent:
-    return request.app.state.agent
+def get_agent(request: Request, x_ai_consent: Annotated[str, Header()] = "") -> Agent:
+    """Câu của người dùng chỉ được gửi ra ngoài khi request ghi rõ provider mà họ đã đồng ý."""
+    return request.app.state.agent.for_consent(x_ai_consent)
 
 
 Db = Annotated[Database, Depends(get_db)]

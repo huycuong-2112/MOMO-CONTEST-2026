@@ -5,15 +5,12 @@ from ..db import Database
 from ..errors import AppError
 from ..repositories import accounts, bills, debts
 from ..repositories.accounts import Account
-from ..schemas.api import AgentMessageOut, AgentSplitIn, AgentSplitOut, DraftPerson
-from ..textutil import money, nfc, same_name
+from ..schemas.api import AgentMessageIn, AgentMessageOut, AgentSplitIn, AgentSplitOut, DraftPerson
+from ..textutil import is_self, money, nfc, same_name
 from .bills import share_path
 from .debts import SORTS
 from .splitting import allocate
 from .wallet import summarize
-
-
-_SELF = {"tôi", "mình", "tớ"}  # người đang dùng máy tự gọi mình
 
 
 def _unclear(message: str) -> AppError:
@@ -26,7 +23,7 @@ def draft_split(db: Database, agent: Agent, account: Account, body: AgentSplitIn
         raise _unclear(plan.clarification)
 
     def named(name: str) -> str:
-        return account.name if nfc(name).casefold() in _SELF else name
+        return account.name if is_self(name) else name
 
     members = [named(name) for name in plan.members]
     if len({nfc(name).casefold() for name in members}) != len(members):
@@ -65,8 +62,8 @@ def draft_split(db: Database, agent: Agent, account: Account, body: AgentSplitIn
                          people=people, note=note, provider=provider)
 
 
-def answer(db: Database, agent: Agent, account: Account, text: str) -> AgentMessageOut:
-    question, provider = agent.parse_question(text)  # gọi AI trước khi mở transaction
+def answer(db: Database, agent: Agent, account: Account, body: AgentMessageIn) -> AgentMessageOut:
+    question, provider = agent.parse_question(body.text, body.history)  # gọi AI trước khi mở transaction
     link = None
     with db.read() as conn:
         wallet = summarize(conn, account)
@@ -90,5 +87,5 @@ def answer(db: Database, agent: Agent, account: Account, text: str) -> AgentMess
         elif question.kind == QuestionKind.STATS:
             reply = f"Cần thu {money(wallet.incoming)} · Cần trả {money(wallet.outgoing)}."
         else:
-            reply = "Bạn có thể hỏi ai còn nợ mình, mình đang nợ ai hoặc xem thống kê."
-    return AgentMessageOut(reply=reply, link=link, provider=provider)
+            reply = question.reply or "Bạn có thể hỏi ai còn nợ mình, mình đang nợ ai hoặc xem thống kê."
+    return AgentMessageOut(kind=question.kind, reply=reply, link=link, provider=provider)

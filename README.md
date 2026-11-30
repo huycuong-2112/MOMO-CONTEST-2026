@@ -31,7 +31,7 @@ python3.12 -m venv .venv
 
 Xem tài liệu API tại http://127.0.0.1:8010/docs. Dữ liệu nằm trong `backend/data/pay-agent.db` và không đưa lên Git. Để chạy test backend, vào thư mục `backend` rồi dùng Python trong `.venv` để chạy `python -m pytest`.
 
-Backend chạy được ngay với bộ luật có sẵn, chưa cần API AI. Xem [cách gắn API AI](docs/AI-AGENT.md).
+Backend chạy được ngay với bộ luật có sẵn, chưa cần API AI. Muốn dùng Groq, chạy `python -m src.ai.setup_groq` trong thư mục `backend` bằng Python của `.venv`. Xem [cách gắn API AI](docs/AI-AGENT.md).
 
 ## Chạy frontend
 

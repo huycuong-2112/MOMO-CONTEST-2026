@@ -14,4 +14,4 @@ def split(body: AgentSplitIn, db: Db, agent: AgentDep, account: CurrentAccount) 
 
 @router.post("/messages", response_model_exclude_none=True)
 def message(body: AgentMessageIn, db: Db, agent: AgentDep, account: CurrentAccount) -> AgentMessageOut:
-    return assistant.answer(db, agent, account, body.text)
+    return assistant.answer(db, agent, account, body)

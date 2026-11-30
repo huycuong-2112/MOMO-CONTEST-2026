@@ -38,7 +38,7 @@ class RulesProvider:
         except ValueError:  # dưới hai tên, hoặc tên bị trùng
             return unclear
 
-    def parse_question(self, text: str) -> Question:
+    def parse_question(self, text: str, history=()) -> Question:
         original = nfc(text).lower()
         if "link" in original:
             kind = QuestionKind.BILL_LINK

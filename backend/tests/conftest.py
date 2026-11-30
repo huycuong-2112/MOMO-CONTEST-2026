@@ -31,7 +31,8 @@ class Phone:
         return Phone(self.client, response.json()["token"], self.session)
 
     def call(self, method: str, path: str, **kwargs):
-        headers = {"Authorization": f"Bearer {self.token}", **kwargs.pop("headers", {})}
+        # Provider giả trong test tên là "external". Test riêng kiểm tra lúc chưa đồng ý.
+        headers = {"Authorization": f"Bearer {self.token}", "X-AI-Consent": "external", **kwargs.pop("headers", {})}
         return self.client.request(method, "/api/v1" + path, headers=headers, **kwargs)
 
     def get(self, path, **kwargs):

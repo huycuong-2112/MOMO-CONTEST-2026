@@ -1,5 +1,6 @@
 import { Activity, useEffect, useRef, useState } from 'react'
 import { Icon } from '../components/ui'
+import { AiConsent } from '../features/AiConsent'
 import { DemoPhone, type PhoneCommand } from '../features/Payer'
 import { journeys, type Journey } from '../features/journeys'
 import { useDemoRequest } from '../features/useDemoRequest'
@@ -142,6 +143,7 @@ export function App() {
     <a className="skip" href="#demo">Đến khu vực dùng thử</a>
     <header className="site-header"><div className="wrap top"><a className="brand" href="/"><Icon name="brand"/>Pay Agent</a><div className="top-actions">
       <button onClick={() => setUsersOpen(true)}>Người dùng</button>
+      <AiConsent/>
       <button aria-expanded={guideOpen} aria-controls={guideOpen ? 'guide' : undefined} onClick={toggleGuide}>Cách dùng</button>
       <button className="reset" onClick={reset}>Bắt đầu lại</button></div></div></header>
     <main className="wrap" id="demo">

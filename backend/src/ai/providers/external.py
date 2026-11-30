@@ -12,11 +12,13 @@ Những điều cần biết:
 - Đặt timeout của request bằng self.settings.agent_timeout để luồng không bị treo.
 - Hàm có thể được gọi từ nhiều luồng cùng lúc.
 - Không ghi log API key hoặc câu của người dùng.
-- API AI chỉ nhận câu của người dùng. Số tiền, quyền và trạng thái giao dịch do backend quyết định.
+- API AI chỉ nhận câu của người dùng và các câu trò chuyện trước với chính provider này. Số tiền, quyền và trạng thái giao dịch do backend quyết định.
 """
+from collections.abc import Sequence
 from typing import Any
 
 from ...config import Settings
+from ..types import ChatTurn
 from .base import load_prompt
 
 
@@ -26,15 +28,15 @@ class ExternalProvider:
     def __init__(self, settings: Settings):
         self.settings = settings
 
-    def _complete(self, system_prompt: str, text: str) -> dict[str, Any]:
-        """Gửi system_prompt và text tới API, rồi trả JSON mà mô hình sinh ra."""
+    def _complete(self, system_prompt: str, text: str, history: Sequence[ChatTurn] = ()) -> dict[str, Any]:
+        """Gửi system_prompt, các câu trước (history) và text tới API, rồi trả JSON mà mô hình sinh ra."""
         raise NotImplementedError("Chưa gắn API AI. Xem hướng dẫn ở đầu file external.py.")
 
     def parse_payment(self, text: str) -> dict[str, Any]:
         return self._complete(load_prompt("payment.v1"), text)
 
     def parse_split(self, text: str) -> dict[str, Any]:
-        return self._complete(load_prompt("split.v1"), text)
+        return self._complete(load_prompt("split.v2"), text)
 
-    def parse_question(self, text: str) -> dict[str, Any]:
-        return self._complete(load_prompt("question.v1"), text)
+    def parse_question(self, text: str, history: Sequence[ChatTurn] = ()) -> dict[str, Any]:
+        return self._complete(load_prompt("chat.v1"), text, history)

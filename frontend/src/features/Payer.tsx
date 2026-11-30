@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { AppHeader, Icon, Phone, Qr } from '../components/ui'
 import { AgentSheet, ContextAgent, Inbox, Launcher, NoticeBanner, Wallet, WalletTabs, type WalletQuestion, type WalletTab } from './PhoneHome'
+import { AgentTurns } from './AgentTurns'
 import { Chat, ContactPicker } from './Chat'
 import { BillManager } from './Owner'
 import { QrImport } from './QrImport'
-import { coffee, demoApi, money, paymentFor, payments, remaining, roleText, sameName, type Bill, type Contact, type Conversation, type Debt, type Notice, type PreparedPayment, type Profile, type Sort, type Source } from '../lib/demo'
+import { coffee, demoApi, money, paymentFor, payments, remaining, roleText, sameName, type AgentTurn, type Bill, type Contact, type Conversation, type Debt, type Notice, type PreparedPayment, type Profile, type Sort, type Source } from '../lib/demo'
+import { ApiError } from '../lib/api'
+import { aiHeaders } from '../lib/consent'
 import { readQr } from '../lib/qr'
 import { listen } from '../lib/speech'
 import { useDemoRequest } from './useDemoRequest'
@@ -43,6 +46,7 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
   const [importing, setImporting] = useState(false)
   const [message, setMessage] = useState('')
   const [sent, setSent] = useState('')
+  const [turns, setTurns] = useState<AgentTurn[]>([])
   const [transfer, setTransfer] = useState<PreparedPayment>()
   const [paid, setPaid] = useState(false)
   const [listening, setListening] = useState(false)
@@ -64,7 +68,7 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
     items => { setIncoming(items); setIncomingError('') }, setIncomingError)
   function clearAgent() {
     mic.current?.cancel()
-    setListening(false); setMessage(''); setSent(''); setTransfer(undefined); setPaid(false)
+    setListening(false); setMessage(''); setSent(''); setTurns([]); setTransfer(undefined); setPaid(false)
   }
   function navigate(next: View) { request.clear(); clearAgent(); setDrawer(false); setImporting(false); setContext(undefined); setView(next) }
   function openContext(value: { question?: WalletQuestion }) { setImporting(false); setContext(value) }
@@ -152,9 +156,23 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
     void request.run(async signal => {
       const parsed = await readQr(image)
       signal.throwIfAborted()
-      return demoApi.preparePayment(parsed, text, source, signal, account)
-    }, item => { setTransfer(item); update('qr', 4, 'Kiểm tra thông tin rồi bấm Xác nhận chuyển.') },
-    () => { setMessage(text); update('qr', 2, 'Kiểm tra yêu cầu rồi gửi lại.', true) })
+      const consent = await aiHeaders() // một câu chỉ hỏi đồng ý một lần, dù có thể gọi hai API
+      try {
+        return { prepared: await demoApi.preparePayment(parsed, text, source, signal, account, consent) }
+      } catch (reason) {
+        if (!(reason instanceof ApiError) || reason.code !== 'INTENT_UNCLEAR') throw reason
+        // Không phải lệnh chuyển tiền thì trò chuyện như bình thường. Chưa tạo giao dịch nào.
+        const answer = await demoApi.ask(text, turns, signal, account, consent)
+        // Bộ luật không trò chuyện được, nên giữ hướng dẫn cách chuyển tiền.
+        if (answer.kind === 'other' && answer.provider === 'rules') throw reason
+        return { answer: answer.kind === 'read_qr'
+          ? { ...answer, reply: 'Mình thấy mã QR của ' + parsed.to + ', ' + money(parsed.amount) + '. Nhắn "Chuyển tiền" để mình hiện thẻ xác nhận.' } : answer }
+      }
+    }, ({ prepared, answer }) => {
+      if (prepared) { setTransfer(prepared); update('qr', 4, 'Kiểm tra thông tin rồi bấm Xác nhận chuyển.') }
+      else if (answer) { setTurns(items => [...items, { text, answer }]); setSent(''); update('qr', 1, 'Bấm mic hoặc nhập yêu cầu chuyển tiền.') }
+    },
+    () => { setSent(''); setMessage(text); update('qr', 2, 'Kiểm tra yêu cầu rồi gửi lại.', true) })
   }
   function confirm() {
     if (!transfer || request.busy || paid) return
@@ -240,20 +258,20 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
 
       {hasQr && !drawer && !context && !importing && <button className={'agent-float' + (view === 'messages' ? ' above-compose' : '')} aria-label="Mở Pay Agent" onClick={openAgent}><Icon name="wallet" /></button>}
       {drawer && !context && <AgentSheet close={() => { mic.current?.cancel(); setListening(false); setDrawer(false) }}>
-        {!sent && <p className="bubble">Mình có thể đọc QR trên màn hình này.</p>}
-        {sent && <p className="bubble mine">{sent}</p>}
+        {!sent && !turns.length && <p className="bubble">Mình có thể đọc QR trên màn hình này và trò chuyện với bạn.</p>}
+        <AgentTurns turns={turns} pending={sent} openBillTab={openBillTab}/>
         {transfer && <div className="card soft receipt"><h4 className={paid ? 'success' : ''}>{paid ? '✓ Đã chuyển tiền' : 'Xác nhận chuyển khoản'}</h4>
           <p>Người nhận <b>{transfer.to}</b></p><p>Số tiền <b>{money(transfer.amount)}</b></p><p>Nội dung <b>{transfer.memo}</b></p>
           {paid ? <small>Mô phỏng</small> : <button className="primary" disabled={request.busy} onClick={confirm}>{request.busy ? 'Đang chuyển…' : 'Xác nhận chuyển'}</button>}
         </div>}
         {request.error && <p className="error" role="alert">{request.error}</p>}
-        {request.busy && !transfer && <small role="status">Đang đọc QR…</small>}
+        {request.busy && !transfer && <small role="status">Đang xử lý…</small>}
         <div className="agent-suggestions">
           <button className="sample" aria-label="Dùng câu mẫu" disabled={request.busy} onClick={() => setMessage('Chuyển ' + money(payment.amount) + ' cho ' + payment.to + ' theo QR.')}>Thử QR trên màn hình này</button>
           <button className="sample" disabled={request.busy} onClick={importQr}>Đưa ảnh QR vào</button>
           <button className="sample" disabled={request.busy} onClick={() => setContext({ initialRequest: 'Lấy link bill vừa tạo' })}>Lấy link bill vừa tạo</button>
         </div>
-        <form className="compose" onSubmit={send}><input aria-label="Nhắn Pay Agent" placeholder="Nhắn Pay Agent…" value={message} onChange={event => setMessage(event.target.value)} />
+        <form className="compose" onSubmit={send}><input aria-label="Nhắn Pay Agent" placeholder="Nhắn Pay Agent…" maxLength={1000} value={message} onChange={event => setMessage(event.target.value)} />
           <button type="button" className="icon-button" aria-label={listening ? 'Xong ghi âm' : 'Nói với Pay Agent'} onClick={record} disabled={request.busy}>{listening ? 'Xong' : <Icon name="mic" />}</button>
           <button className="icon-button" aria-label="Gửi tin nhắn" disabled={request.busy || !message.trim()}><Icon name="send" /></button></form>
       </AgentSheet>}

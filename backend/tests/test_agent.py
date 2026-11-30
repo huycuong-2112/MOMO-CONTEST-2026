@@ -35,7 +35,7 @@ class FakeProvider:
     def parse_split(self, text):
         return self._result("split", text)
 
-    def parse_question(self, text):
+    def parse_question(self, text, history=()):
         return self._result("question", text)
 
 
@@ -179,7 +179,7 @@ def test_empty_slot_falls_back_to_rules():
 
 def test_external_slot_receives_prompt_and_user_text_only(monkeypatch):
     calls = []
-    monkeypatch.setattr(ExternalProvider, "_complete", lambda self, prompt, text: calls.append((prompt, text)) or {"kind": "stats"})
+    monkeypatch.setattr(ExternalProvider, "_complete", lambda self, prompt, text, history=(): calls.append((prompt, text)) or {"kind": "stats"})
     agent = build_agent(Settings(agent_provider="external", agent_api_key="bi-mat"))
     try:
         assert agent.parse_question("Tổng quan giúp mình")[1] == "external"

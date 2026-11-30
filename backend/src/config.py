@@ -19,7 +19,7 @@ class Settings:
     agent_timeout: float = 8.0
 
 
-def _read_env_file(path: Path) -> dict[str, str]:
+def read_env_file(path: Path) -> dict[str, str]:
     if not path.is_file():
         return {}
     values = {}
@@ -32,10 +32,10 @@ def _read_env_file(path: Path) -> dict[str, str]:
 
 
 def load_settings() -> Settings:
-    env = {**_read_env_file(BACKEND_DIR / ".env"), **os.environ}
+    env = {**read_env_file(BACKEND_DIR / ".env"), **os.environ}
     provider = env.get("AGENT_PROVIDER") or "rules"
-    if provider not in ("rules", "external"):
-        raise ValueError("AGENT_PROVIDER phải là rules hoặc external")
+    if provider not in ("rules", "groq", "external"):
+        raise ValueError("AGENT_PROVIDER phải là rules, groq hoặc external")
     timeout = float(env.get("AGENT_TIMEOUT_SECONDS") or 8)
     if not 0 < timeout <= MAX_AGENT_TIMEOUT:
         raise ValueError(f"AGENT_TIMEOUT_SECONDS phải lớn hơn 0 và không quá {MAX_AGENT_TIMEOUT:g}")

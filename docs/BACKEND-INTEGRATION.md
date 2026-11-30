@@ -20,7 +20,7 @@ Tài liệu này ghi yêu cầu và hợp đồng API giữa frontend và backen
 | Xác nhận chuyển | Không dùng PIN. Bước chuẩn bị chỉ kiểm tra. Tiền mô phỏng chỉ bị trừ khi người dùng bấm **Xác nhận chuyển**. |
 | QR và giọng nói | Trình duyệt đọc QR và chuyển giọng nói thành chữ. Với QR của bill, backend đối chiếu người nhận, số tiền còn lại và nội dung. QR khác được xử lý như chuyển khoản thường. |
 | QR ngoài | Trình duyệt đọc ảnh và chỉ gửi nội dung QR. Backend kiểm tra CRC, cấu trúc, ngân hàng và loại dịch vụ theo VietQR. CRC phát hiện mã bị lỗi nhưng không chứng minh người nhận đáng tin. Số tiền và nội dung có sẵn bị khóa. Giao dịch này không dùng để đối soát bill. Số thẻ chỉ lưu 4 số cuối. Backend tìm người nhận trong phiên theo cả ngân hàng và số tài khoản. Nếu có đúng một người khớp, backend dùng tên trong database và cộng tiền demo cho người đó. Trước khi chuyển, backend kiểm tra lại thông tin người nhận. `recipientVerified` luôn là `false`, vì khớp database không phải là xác minh với ngân hàng. |
-| AI | Mặc định dùng bộ luật. Xem [cách gắn API AI](AI-AGENT.md). |
+| AI | Mặc định dùng bộ luật. Có thể bật Groq. API AI chỉ được gọi khi request có `X-AI-Consent` đúng tên provider, nghĩa là người dùng đã đồng ý. Xem [cách gắn API AI](AI-AGENT.md). |
 | Đồng bộ các máy | Màn đang mở tải lại ngay sau thay đổi trong cùng trang và mỗi 3 giây khi tab đang hiển thị. Bảng tiến trình vẫn dựa trên phản hồi của thao tác trên máy đó, chưa có luồng sự kiện riêng. |
 
 ### API
@@ -64,7 +64,7 @@ Mọi đường dẫn bắt đầu bằng `/api/v1`. Trừ `POST /demo/sessions`
 | `POST /payments/external/prepare` | Gửi lại `payload`, có thể kèm `recipient`, `amount` và `memo`. Backend đọc lại QR rồi trả thẻ có `paymentId`, `bankName`, `accountNumber` và `recipientVerified: false`. Có `recipientMatched: true` nếu tên lấy từ database, khi đó `recipient` gửi lên không được dùng |
 | `POST /payments/manual/prepare` | Gửi `bankName`, `accountNumber`, `amount` và `memo`. Trả thẻ xác nhận giống QR ngoài và tìm người nhận theo cùng cách. Chưa trừ tiền |
 | `POST /payments/{paymentId}/confirm` | Nhận biên lai có `transactionId` và `simulated: true`. Gửi lại sẽ nhận biên lai cũ |
-| `POST /agent/split` · `POST /agent/messages` | Tạo bản nháp từ câu nói, trả lời câu hỏi về ví |
+| `POST /agent/split` · `POST /agent/messages` | Tạo bản nháp từ câu nói; trò chuyện và trả lời câu hỏi về ví. `/agent/messages` nhận thêm `history` (tối đa 8 câu, gồm `role` và `text`), trả `kind`, `reply`, `provider` và có thể có `link` |
 | `POST /simulator/incoming` | Giả lập tiền về với `txnId`, `amount` và `content`. Chưa có màn hình dùng API này |
 | `GET /health` | Kiểm tra backend và xem provider AI được chọn |
 

@@ -1,3 +1,4 @@
+import { aiHeaders } from './consent'
 import { api, control, notifyDataChange, resetSession } from './api'
 
 /** Vai chỉ có trong từng bill: người tạo là Owner, người có phần cần trả là Payer. */
@@ -29,7 +30,8 @@ export type User = UserProfile & {
   receivable: number; payable: number; canRename: boolean; canDelete: boolean
 }
 export type UserDetail = User & { transactions: { id: string; direction: 'in' | 'out'; amount: number; content: string; createdAt: number }[] }
-export type AgentAnswer = { reply: string; link?: string }
+export type AgentAnswer = { kind: 'receivables' | 'debts' | 'stats' | 'bill_link' | 'read_qr' | 'other'; reply: string; link?: string; provider: string }
+export type AgentTurn = { text: string; answer: AgentAnswer }
 
 export const money = (amount: number) => new Intl.NumberFormat('vi-VN').format(amount) + ' ₫'
 export const payments: Record<Source, Payment> = {
@@ -149,8 +151,12 @@ export const demoApi = {
   walletSummary(signal: AbortSignal, account: string) {
     return api<WalletSummary>(account, 'GET', '/me/wallet', { signal })
   },
-  async ask(text: string, signal: AbortSignal, account: string): Promise<AgentAnswer> {
-    const answer = await api<AgentAnswer>(account, 'POST', '/agent/messages', { body: { text }, signal })
+  async ask(text: string, turns: AgentTurn[], signal: AbortSignal, account: string, consent?: Record<string, string>): Promise<AgentAnswer> {
+    const headers = consent ?? await aiHeaders()
+    // Chỉ gửi lại câu trò chuyện mà chính AI này đã trả lời. Không gửi câu có số liệu ví hay câu từng dùng bộ luật.
+    const history = turns.filter(turn => turn.answer.kind === 'other' && turn.answer.provider === headers['X-AI-Consent']).slice(-4)
+      .flatMap(turn => [{ role: 'user', text: turn.text }, { role: 'assistant', text: turn.answer.reply }])
+    const answer = await api<AgentAnswer>(account, 'POST', '/agent/messages', { body: { text, history }, headers, signal })
     return { ...answer, link: answer.link && absolute(answer.link) }
   },
   bill(id: string, signal: AbortSignal, account: string) {
@@ -168,7 +174,7 @@ export const demoApi = {
   },
   async draftFromText(text: string, previous: Bill, signal: AbortSignal, account: string): Promise<Bill> {
     const { title, owner, total, people, note } = await api<Pick<Bill, 'title' | 'owner' | 'total' | 'people'> & { note?: string }>(
-      account, 'POST', '/agent/split', { body: { text, owner: previous.owner }, signal })
+      account, 'POST', '/agent/split', { body: { text, owner: previous.owner }, headers: await aiHeaders(), signal })
     const known = [previous, newDraft()].find(item => item.note && item.title === title && item.total === total)
     return { ...previous, title, owner, total, people, note: note ?? known?.note ?? '' }
   },
@@ -186,8 +192,10 @@ export const demoApi = {
   remind(id: string, personId: string, signal: AbortSignal, account: string) {
     return change(api<Bill>(account, 'POST', '/bills/' + part(id) + '/shares/' + part(personId) + '/reminders', { signal }))
   },
-  preparePayment(qr: Payment, request: string, source: PaymentSource, signal: AbortSignal, account: string) {
-    return api<PreparedPayment>(account, 'POST', '/payments/prepare', { body: { qr, request, source }, signal })
+  async preparePayment(qr: Payment, request: string, source: PaymentSource, signal: AbortSignal, account: string, consent?: Record<string, string>) {
+    // Nguồn "upload" dùng câu cố định của app, không có câu của người dùng để AI hiểu.
+    const headers = source === 'upload' ? {} : consent ?? await aiHeaders()
+    return api<PreparedPayment>(account, 'POST', '/payments/prepare', { body: { qr, request, source }, headers, signal })
   },
   inspectQr(payload: string, signal: AbortSignal, account: string) {
     return api<QrInfo>(account, 'POST', '/payments/qr/inspect', { body: { payload }, signal })

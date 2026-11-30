@@ -1,6 +1,6 @@
 """Kết quả mà mọi provider AI phải trả về. Agent kiểm tra lại theo các kiểu này trước khi dùng."""
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StringConstraints, model_validator
 
@@ -68,5 +68,14 @@ class QuestionKind(StrEnum):
     OTHER = "other"
 
 
+class ChatTurn(BaseModel):
+    """Một câu trước đó trong cuộc trò chuyện. Không chứa câu trả lời lấy số liệu từ database."""
+
+    role: Literal["user", "assistant"]
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+
+
 class Question(AgentResult):
     kind: QuestionKind
+    # Câu trả lời của AI, chỉ dùng khi kind là other. Các loại khác do code trả lời bằng dữ liệu thật.
+    reply: Annotated[str, StringConstraints(strip_whitespace=True, max_length=800)] | None = None

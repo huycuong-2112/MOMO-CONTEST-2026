@@ -334,3 +334,13 @@ button.homebar:focus-visible { outline-offset: -2px; }
 .chat-bottom { position: sticky; bottom: 0; margin-top: auto; padding-top: 6px; background: #fff; }
 .chat-bottom .error { padding: 0 15px 6px; }
 .screen-content:has(.chat-bottom) > .app-header { position: sticky; top: 0; z-index: 1; background: #fff; }
+.consent-dialog { width: min(480px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: 20px; border: 1px solid var(--line); border-radius: 18px; color: var(--ink); overflow: auto; font-size: 14px; line-height: 1.5; }
+.consent-dialog::backdrop { background: #241d2280; }
+.consent-dialog h2 { margin: 0 0 10px; font-size: 19px; line-height: 1.25; }
+.consent-dialog ul { display: grid; gap: 6px; margin: 12px 0 16px; padding-left: 20px; }
+.consent-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+@media (max-width: 430px) { .top-actions { flex-wrap: wrap; } .consent-actions button { flex: 1 1 100%; } }
+.consent-dialog a { padding: 0; color: var(--deep); text-decoration: underline; }
+.agent-turns { max-height: 250px; overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+.agent-turns .bubble,.agent-reply { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.agent-turns:focus-visible { outline-offset: -2px; }

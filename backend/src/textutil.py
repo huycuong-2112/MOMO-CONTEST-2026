@@ -35,6 +35,14 @@ def same_name(left: str, right: str) -> bool:
     return name_key(left) == name_key(right)
 
 
+SELF_WORDS = {"tôi", "mình", "tớ"}
+
+
+def is_self(name: str) -> bool:
+    """Người dùng máy tự gọi mình, ví dụ "tôi"."""
+    return name_key(name) in SELF_WORDS
+
+
 def money(amount: int) -> str:
     return f"{amount:,}".replace(",", ".") + " ₫"
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AppHeader, Icon } from '../components/ui'
-import { demoApi, money, type Contact, type Conversation, type Notice, type Profile, type WalletSummary } from '../lib/demo'
+import { AgentTurns } from './AgentTurns'
+import { demoApi, money, type AgentTurn, type Contact, type Conversation, type Notice, type Profile, type WalletSummary } from '../lib/demo'
 import { listen } from '../lib/speech'
 import { useDemoRequest } from './useDemoRequest'
 import { useLiveData } from './useLiveData'
@@ -105,10 +106,8 @@ export function AgentSheet({ close, children }: { close: () => void; children: R
 
 export function ContextAgent({ account, question, initialRequest, close, openBillTab, importQr }: { account: string; question?: WalletQuestion; initialRequest?: string; close: () => void; openBillTab: (tab: WalletTab) => void; importQr: () => void }) {
   const [input, setInput] = useState('')
-  const [sent, setSent] = useState(question ?? '')
-  const [reply, setReply] = useState('')
-  const [link, setLink] = useState('')
-  const [copied, setCopied] = useState(false)
+  const [turns, setTurns] = useState<AgentTurn[]>([])
+  const [pending, setPending] = useState(question ?? '')
   const [listening, setListening] = useState(false)
   const mic = useRef<ReturnType<typeof listen> | null>(null)
   const request = useDemoRequest()
@@ -116,10 +115,10 @@ export function ContextAgent({ account, question, initialRequest, close, openBil
   function send(value: string) {
     const text = value.trim()
     if (!text) return
-    request.clear(); setSent(text); setReply(''); setLink(''); setCopied(false); setInput('')
-    void request.run(signal => demoApi.ask(text, signal, account), answer => {
-      setReply(answer.reply); setLink(answer.link ?? '')
-    }, () => setInput(text))
+    request.clear(); setPending(text); setInput('')
+    void request.run(signal => demoApi.ask(text, turns, signal, account), answer => {
+      setTurns(items => [...items, { text, answer }]); setPending('')
+    }, () => { setPending(''); setInput(text) })
   }
   const asked = useRef('')
   useEffect(() => {
@@ -135,19 +134,13 @@ export function ContextAgent({ account, question, initialRequest, close, openBil
     catch (error) { request.setError((error as Error).message) }
   }
   return <AgentSheet close={close}>
-    {sent ? <p className="bubble mine">{sent}</p> : <div className="card soft"><b>Chào bạn, mình có thể giúp gì?</b><p>Dùng ô chat hoặc mic để trò chuyện với mình.</p></div>}
+    {!turns.length && !pending && <div className="card soft"><b>Chào bạn, mình có thể giúp gì?</b><p>Dùng ô chat hoặc mic để trò chuyện với mình.</p></div>}
+    <AgentTurns turns={turns} pending={pending} openBillTab={openBillTab}/>
     {request.busy && <p role="status">Đang trả lời…</p>}
-    {reply && <div className="card soft stack"><p role="status">{reply}</p>{link && <><input aria-label="Link hóa đơn" readOnly value={link} onFocus={event => event.target.select()}/>
-      <button onClick={async () => {
-        try { await navigator.clipboard.writeText(link); setCopied(true) }
-        catch { request.setError('Chọn đường dẫn trong ô để sao chép thủ công.') }
-      }}>{copied ? 'Đã sao chép' : 'Sao chép'}</button></>}
-      {question && question !== 'Thống kê' && <button onClick={() => openBillTab(question === 'Ai còn nợ tôi?' ? 'receivables' : 'debts')}>Xem hóa đơn</button>}
-    </div>}
-    {!sent && <div className="stack context-actions"><button onClick={() => send('Thử QR trên màn hình này')}><Icon name="scan"/>Thử QR trên màn hình này</button><button onClick={() => send('Lấy link bill vừa tạo')}><Icon name="wallet-ink"/>Lấy link bill vừa tạo</button><button className="dark-icon" onClick={importQr}><Icon name="scan"/>Đưa ảnh QR vào</button></div>}
+    {!turns.length && !pending && <div className="stack context-actions"><button onClick={() => send('Thử QR trên màn hình này')}><Icon name="scan"/>Thử QR trên màn hình này</button><button onClick={() => send('Lấy link bill vừa tạo')}><Icon name="wallet-ink"/>Lấy link bill vừa tạo</button><button className="dark-icon" onClick={importQr}><Icon name="scan"/>Đưa ảnh QR vào</button></div>}
     {request.error && <p role="alert" className="error">{request.error}</p>}
     <form className="compose" onSubmit={event => { event.preventDefault(); send(input) }}>
-      <input aria-label="Nhắn Pay Agent" placeholder="Nhắn Pay Agent…" value={input} onChange={event => setInput(event.target.value)}/>
+      <input aria-label="Nhắn Pay Agent" placeholder="Nhắn Pay Agent…" maxLength={1000} value={input} onChange={event => setInput(event.target.value)}/>
       <button type="button" className="icon-button" aria-label={listening ? 'Xong ghi âm' : 'Nói với Pay Agent'} onClick={record}>{listening ? 'Xong' : <Icon name="mic"/>}</button>
       <button className="icon-button" aria-label="Gửi tin nhắn" disabled={!input.trim() || request.busy}><Icon name="send"/></button>
     </form>
