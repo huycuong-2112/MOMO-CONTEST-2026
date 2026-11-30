@@ -4,6 +4,7 @@ Pay Agent là demo hai máy Owner và Payer cho ba luồng chuyển tiền từ 
 
 - [Cấu trúc dự án](docs/PROJECT-STRUCTURE.md) ghi nơi đặt mã frontend, backend, AI và bộ đánh giá Agent.
 - [Kế hoạch tích hợp backend](docs/BACKEND-INTEGRATION.md) ghi thứ tự làm, dữ liệu cần thống nhất và tiêu chí nghiệm thu.
+- [Tiêu chí nghiệm thu bản demo](docs/ACCEPTANCE-CRITERIA.md) có các tình huống kiểm thử cho backend và ban giám khảo.
 - [Prototype Figma](https://www.figma.com/proto/60FhU9wo9tetg0vLQuo0x6/Pay-Agent?page-id=0%3A1&node-id=2-374&starting-point-node-id=2%3A374&scaling=contain) là tham chiếu cho màn hình và kịch bản bấm thử.
 
 ## Chạy frontend

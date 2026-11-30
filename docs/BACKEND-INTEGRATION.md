@@ -2,6 +2,8 @@
 
 Tài liệu này dùng để bàn giao bản frontend đang chạy và thống nhất hợp đồng API trước khi nối backend. Tên endpoint và dữ liệu trong phần hợp đồng v1 là đề xuất để frontend và backend review cùng nhau.
 
+Dùng [Tiêu chí nghiệm thu bản demo](ACCEPTANCE-CRITERIA.md) để đối chiếu kết quả tích hợp và chạy thử hai máy với dữ liệu do ban giám khảo nhập.
+
 ## Hiện trạng demo
 
 Prototype Figma mô phỏng tương tác giữa hai máy và cập nhật bảng **Tiến trình kỹ thuật** theo thao tác. Bản web hiện giữ trạng thái màn hình riêng cho hai máy, lưu hóa đơn và khoản nợ bằng localStorage. Trình duyệt đọc QR từ ảnh mẫu bằng jsQR, xử lý câu lệnh bằng quy tắc cục bộ và nhận giọng nói khi trình duyệt hỗ trợ. Kết quả chuyển khoản là giả lập. Việc lưu lâu dài, đối soát và đồng bộ kết quả giữa hai tài khoản cần backend.
