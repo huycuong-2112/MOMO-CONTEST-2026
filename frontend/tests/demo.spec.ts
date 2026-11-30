@@ -89,7 +89,11 @@ test('owner creates bill, copies a usable link and reminds a member', async ({ p
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto('/')
   await owner(page).getByRole('button', { name: 'Xem cách chia' }).click()
-  await owner(page).getByLabel('Tổng bill (₫)').fill('365000')
+  await owner(page).getByRole('button', { name: 'Sửa thông tin bill' }).click()
+  await owner(page).getByRole('button', { name: /^Tổng bill/ }).click()
+  await owner(page).getByLabel('Tổng bill', { exact: true }).fill('365000')
+  await owner(page).getByRole('button', { name: 'Xong', exact: true }).click()
+  await owner(page).getByRole('button', { name: 'Xong', exact: true }).click()
   await expect(owner(page).getByRole('button', { name: 'Xác nhận tạo bill' })).toBeDisabled()
   await owner(page).getByRole('button', { name: 'Sửa phần của Mai' }).click()
   await owner(page).getByLabel('Số tiền (₫)').fill('125000')
@@ -99,7 +103,7 @@ test('owner creates bill, copies a usable link and reminds a member', async ({ p
   const link = owner(page).getByRole('textbox', { name: 'Link hóa đơn' })
   await expect(link).toBeVisible()
   const url = await link.inputValue()
-  await owner(page).getByRole('button', { name: 'Sao chép' }).click()
+  await owner(page).getByRole('button', { name: 'Sao chép', exact: true }).click()
   await expect(owner(page).getByRole('heading', { name: '✓ Đã sao chép link' })).toBeVisible()
   await owner(page).getByRole('button', { name: 'Mở Tin nhắn' }).click()
   await owner(page).getByRole('button', { name: 'Linh', exact: true }).click()
@@ -143,7 +147,7 @@ test('launcher and wallet match the reference pair and keep both phones independ
 test('draft fields are edited in their own screens', async ({ page }) => {
   await page.goto('/')
   await owner(page).getByRole('button', { name: 'Xem cách chia' }).click()
-  await owner(page).getByRole('button', { name: 'Sửa bản nháp' }).click()
+  await owner(page).getByRole('button', { name: 'Sửa thông tin bill' }).click()
   for (const [name, value] of [['Tên bill','Ăn tối cuối tuần'], ['Chủ bill','Mai Anh'], ['Thời gian chi','30/11/2026 · 19:00']]) {
     await owner(page).getByRole('button', { name: new RegExp('^' + name) }).click()
     await owner(page).getByLabel(name, { exact: true }).fill(value)
@@ -152,7 +156,53 @@ test('draft fields are edited in their own screens', async ({ page }) => {
   await owner(page).getByRole('button', { name: 'Xong', exact: true }).click()
   await owner(page).getByRole('button', { name: 'Xác nhận tạo bill' }).click()
   await expect(owner(page).getByRole('heading', { name: 'Ăn tối cuối tuần' })).toBeVisible()
-  await expect(owner(page).getByText('Chủ bill · Mai Anh')).toBeVisible()
+  await expect(owner(page).getByText('Mai Anh (bạn)', { exact: true })).toBeVisible()
+})
+
+test('voice recording can be stopped and confirmed into the Figma review', async ({ page }, info) => {
+  await page.addInitScript(() => {
+    class FakeSpeech {
+      onresult?: (event: { results: Array<{ transcript: string }[]> }) => void
+      onend?: () => void
+      start() {
+        this.onresult?.({ results: [[{ transcript: 'Đi ăn 240 nghìn, chia đều Lan và Minh.' }]] })
+      }
+      stop() { this.onend?.() }
+      abort() {}
+    }
+    Object.defineProperty(window, 'SpeechRecognition', { value: FakeSpeech })
+  })
+  await page.goto('/')
+  const phone = owner(page)
+  await phone.getByRole('button', { name: 'Dùng giọng nói' }).click()
+  await phone.getByRole('button', { name: 'Bấm mic' }).click()
+  await expect(phone.getByRole('button', { name: 'Xem cách chia' })).toBeDisabled()
+  await phone.getByRole('button', { name: 'Xong ghi âm' }).click()
+  await expect(phone.getByRole('button', { name: 'Xem cách chia' })).toBeInViewport()
+  await phone.getByRole('button', { name: 'Xem cách chia' }).click()
+  await expect(phone.getByRole('heading', { name: 'Kiểm tra cách chia' })).toBeVisible()
+  await expect(phone.getByRole('heading', { name: 'Đi ăn' })).toBeVisible()
+  await expect(phone.getByText('240.000 ₫', { exact: true })).toBeVisible()
+  await expect(phone.getByText('2 người', { exact: true })).toBeVisible()
+  await page.screenshot({ path: info.outputPath('bill-review.png') })
+  await phone.getByRole('button', { name: 'Xác nhận tạo bill' }).click()
+  await expect(phone.getByRole('heading', { name: 'Chi tiết bill' })).toBeVisible()
+  await expect(phone.getByRole('heading', { name: 'Thành viên' })).toBeVisible()
+  await expect(phone.getByRole('button', { name: 'Sao chép link', exact: true })).toBeVisible()
+  await page.screenshot({ path: info.outputPath('bill-detail.png') })
+})
+
+test('voice fallback waits for valid text and the sample continues to review', async ({ page }) => {
+  await page.goto('/')
+  const phone = owner(page)
+  await phone.getByRole('button', { name: 'Dùng giọng nói' }).click()
+  await phone.getByLabel('Yêu cầu chia tiền').fill('Ăn tối')
+  await phone.getByRole('button', { name: 'Xem cách chia' }).click()
+  await expect(phone.getByRole('alert')).toContainText('Nhập tên bill, tổng tiền')
+  await phone.getByRole('button', { name: 'Dùng câu mẫu' }).click()
+  await phone.getByRole('button', { name: 'Xem cách chia' }).click()
+  await expect(phone.getByRole('heading', { name: 'Kiểm tra cách chia' })).toBeVisible()
+  await expect(phone.getByText('360.000 ₫', { exact: true })).toBeVisible()
 })
 
 for (const [width, height] of [[1440,900], [1024,768], [768,1024], [390,844]]) {

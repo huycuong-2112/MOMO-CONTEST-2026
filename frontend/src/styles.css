@@ -210,3 +210,13 @@ button.homebar:focus-visible { outline-offset: -2px; }
 .thread-links { padding: 0 15px 8px; }
 .edit-field { align-items: center; }
 .agent-suggestions { display: flex; flex-wrap: wrap; gap: 5px; } .agent-suggestions button { min-height: 26px; }
+.bill-title { font-size: 21px; line-height: 1.15; letter-spacing: -.025em; }
+.bill-summary { display: grid; gap: 7px; padding: 10px 12px; }
+.bill-summary .amount { line-height: 1.1; }
+.bill-summary .split > span { color: var(--muted); }
+.bill-summary p { margin: 2px 0 0; }
+.bill-person { display: grid; gap: 4px; }
+.bill-person .remind { margin-top: 0; flex: none; }
+.bill-share-actions { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: center; }
+.bill-voice textarea { min-height: 76px; padding: 8px; }
+.bill-voice .soft p { margin: 5px 0 8px; }

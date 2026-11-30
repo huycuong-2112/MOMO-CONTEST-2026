@@ -9,6 +9,29 @@ import type { UpdateGuide } from '../routes/App'
 type ManagerView = 'draft' | 'review' | 'bill' | 'edit' | 'copied' | 'inbox' | 'thread' | 'remind' | 'sent'
 type EditField = 'total' | 'title' | 'note' | 'owner' | 'occurredAt'
 const editLabels: Record<EditField,string> = { total: 'Tổng bill', title: 'Tên bill', note: 'Khoản chi · Ghi chú', owner: 'Chủ bill', occurredAt: 'Thời gian chi' }
+const voiceSample = 'Ăn tối 360.000 đồng, chia đều Mai, Lan và Minh.'
+function splitEvenly(bill: Bill): Bill {
+  const base = Math.floor(bill.total / bill.people.length)
+  const extra = bill.total % bill.people.length
+  return { ...bill, people: bill.people.map((person, index) => ({ ...person, amount: base + (index < extra ? 1 : 0) })) }
+}
+function voiceDraft(text: string, previous: Bill): Bill | undefined {
+  const match = text.trim().match(/^(.*?)\s+(\d+(?:[., ]\d{3})*)\s*(đồng|₫|vnd|nghìn|ngàn|k)?\s*[,;.\s]*chia\s+(?:đều\s+)?(?:cho\s+)?(.+?)[.!?]*$/iu)
+  if (!match) return
+  const title = match[1].replace(/^(?:tạo bill|tạo hóa đơn)\s*/iu, '').replace(/[,;]\s*$/, '').trim()
+  const total = Number(match[2].replace(/[., ]/g, '')) * (/^(nghìn|ngàn|k)$/iu.test(match[3] ?? '') ? 1000 : 1)
+  const names = match[4].split(/,\s*|\s+và\s+/iu).map(name => name.trim()).filter(Boolean)
+  if (!title || !Number.isSafeInteger(total) || total < names.length || names.length < 2 ||
+    new Set(names.map(name => name.toLocaleLowerCase('vi'))).size !== names.length) return
+  const owner = names.find(name => name.toLocaleLowerCase('vi') === previous.owner.toLocaleLowerCase('vi')) ?? names[0]
+  const sample = newDraft()
+  const note = title === previous.title && total === previous.total && previous.note
+    ? previous.note : title === sample.title && total === sample.total ? sample.note : ''
+  return splitEvenly({ ...previous, title, owner, total, note, people: names.map((name, index) => ({
+    id: name.toLocaleLowerCase('vi') === 'lan' ? 'lan' : 'person-' + index,
+    name, amount: 0, paid: name === owner, reminders: 0,
+  })) })
+}
 export function BillManager({ role, bill, empty, back, update }: { role: Role; bill?: Bill; empty: boolean; back: () => void; update: UpdateGuide }) {
   const [view, setView] = useState<ManagerView>(bill ? 'bill' : 'draft')
   const [draft, setDraft] = useState<Bill>(() => bill ?? { ...newDraft(), owner: role === 'owner' ? 'Mai' : 'Lan', ...(empty ? { title: '', note: '' } : {}) })
@@ -34,7 +57,8 @@ export function BillManager({ role, bill, empty, back, update }: { role: Role; b
   const outstanding = draft.people.reduce((sum, person) => sum + (person.paid ? 0 : person.amount), 0)
   function goBack() {
     request.clear(); setMessage(''); setLinkOpen(false)
-    if (view === 'draft' || view === 'bill') back()
+    if (view === 'draft' && voice) { mic.current?.cancel(); setListening(false); setVoice(false) }
+    else if (view === 'draft' || view === 'bill') back()
     else if (view === 'review') setView('draft')
     else if (view === 'edit') { if (field) setField(undefined); else setView('review') }
     else if (view === 'inbox') setView('copied')
@@ -48,26 +72,33 @@ export function BillManager({ role, bill, empty, back, update }: { role: Role; b
   const allocated = draft.people.reduce((sum, person) => sum + person.amount, 0)
   function review(event: React.FormEvent) {
     event.preventDefault()
-    const base = Math.floor(draft.total / draft.people.length)
-    const extra = draft.total % draft.people.length
-    if (allocated !== draft.total) setDraft({ ...draft, people: draft.people.map((person, index) => ({ ...person, amount: base + (index < extra ? 1 : 0) })) })
-    setView('review'); setVoice(false)
+    if (allocated !== draft.total) setDraft(splitEvenly(draft))
+    showReview()
+  }
+  function showReview() {
+    setView('review'); setVoice(false); setChoosingInput(false); setMessage(''); request.setError('')
     update('group', 2, 'Kiểm tra từng phần tiền rồi xác nhận tạo bill.')
   }
   function applyVoice() {
-    const chunks = said.trim().match(/^(.*?)[, ]+([\d.]+)(?:\s*(?:đồng|₫))?/i)
-    const title = chunks?.[1]?.replace(/^(?:tạo bill|tạo hóa đơn)\s*/i, '').trim()
-    if (chunks && title) {
-      const total = Number(chunks[2].replaceAll('.', ''))
-      if (Number.isSafeInteger(total) && total > 0) setDraft(previous => ({ ...previous, title, total }))
+    const parsed = voiceDraft(said, draft)
+    if (!parsed) {
+      request.setError('Nhập tên bill, tổng tiền và ít nhất hai tên. Bạn có thể dùng câu mẫu bên dưới.')
+      return
     }
-    setVoice(false); setChoosingInput(false); setMessage('Đã đưa nội dung vào bản nháp. Kiểm tra lại cách chia.')
-    update('group', 1, 'Kiểm tra thông tin rồi bấm Xem cách chia.')
+    mic.current?.cancel()
+    setListening(false); setDraft(parsed); showReview()
   }
   function record() {
-    if (listening) { mic.current?.stop(); return }
-    try { mic.current = listen(setSaid, request.setError, () => setListening(false)); setListening(true) }
-    catch (error) { request.setError((error as Error).message) }
+    request.setError('')
+    if (listening) {
+      mic.current?.stop(); setListening(false)
+      return
+    }
+    mic.current?.cancel()
+    try {
+      mic.current = listen(setSaid, message => { setListening(false); request.setError(message) }, () => setListening(false))
+      setListening(true)
+    } catch (error) { request.setError((error as Error).message) }
   }
   function createBill() {
     update('group', 3, 'Đang lưu hóa đơn…')
@@ -82,11 +113,14 @@ export function BillManager({ role, bill, empty, back, update }: { role: Role; b
       setLink(url); update('group', 5, 'Sao chép link hoặc thử nhắc người chưa trả.')
     }, () => update('group', 4, 'Thử lấy link lại.', true))
   }
-  async function copyLink() {
+  async function copyLink(url = link) {
     try {
-      await navigator.clipboard.writeText(link)
+      await navigator.clipboard.writeText(url)
+      setLink(url)
       setCopied(true); setLinkOpen(false); setView('copied')
-    } catch { request.setError('Chọn đường dẫn trong ô để sao chép thủ công.') }
+    } catch {
+      setLink(url); setLinkOpen(true); request.setError('Chọn đường dẫn trong ô để sao chép thủ công.')
+    }
   }
   function remind(personId: string) {
     setMessage('')
@@ -134,12 +168,18 @@ export function BillManager({ role, bill, empty, back, update }: { role: Role; b
         {view === 'remind' ? <button className="primary" disabled={request.busy} onClick={() => remind(reminding.id)}>Gửi nhắc trả</button>
           : <button className="primary" onClick={() => { setMessage(''); setView('bill') }}>Xong</button>}
       </div>}
-      {view === 'draft' && <form className="stack" onSubmit={review}>
-        <button type="button" className="voice" onClick={() => setVoice(!voice)}><Icon name="mic" /> Dùng giọng nói</button>
-        {voice && <div className="card stack"><label>Yêu cầu chia tiền<textarea value={said} onChange={event => setSaid(event.target.value)} /></label>
-          <button type="button" onClick={record}>{listening ? 'Xong ghi âm' : 'Bấm mic'}</button>
-          <button type="button" onClick={() => setSaid('Tạo bill Ăn tối, 360.000 đồng chia cho Mai, Lan và Minh')}>Dùng câu mẫu</button>
-          <button type="button" disabled={!said.trim()} onClick={applyVoice}>Dùng bản nháp</button></div>}
+      {view === 'draft' && voice && <div className="stack bill-voice">
+        <button className="voice" type="button" onClick={record}><Icon name="mic"/>{listening ? 'Xong ghi âm' : 'Bấm mic'}</button>
+        {listening && <small role="status">Đang nghe… Bấm Xong ghi âm khi bạn nói xong.</small>}
+        <div className="card soft"><small>Câu nói mẫu</small><p>“{voiceSample}”</p><button type="button" onClick={() => {
+          mic.current?.cancel(); setListening(false); request.setError(''); setSaid(voiceSample)
+        }}>Dùng câu mẫu</button></div>
+        <label>Yêu cầu chia tiền<textarea placeholder="Nội dung bạn vừa nói…" value={said} onChange={event => setSaid(event.target.value)}/></label>
+        <button className="primary" type="button" disabled={!said.trim() || listening} onClick={applyVoice}>Xem cách chia</button>
+        <button type="button" onClick={goBack}>Quay lại nhập tay</button>
+      </div>}
+      {view === 'draft' && !voice && <form className="stack" onSubmit={review}>
+        <button type="button" className="voice" onClick={() => { setVoice(true); request.setError('') }}><Icon name="mic" /> Dùng giọng nói</button>
         <label>Tên bill<input required placeholder="Nhập tên bill" value={draft.title} onChange={event => setDraft({ ...draft, title: event.target.value })}/></label>
         <label>Khoản chi · Ghi chú<input placeholder="Thêm ghi chú" value={draft.note} onChange={event => setDraft({ ...draft, note: event.target.value })}/></label>
         <label>Người chia<input key={draft.id + choosingInput} placeholder="Thêm người chia" defaultValue={choosingInput ? '' : draft.people.map(person => person.name).join(', ')} onBlur={event => {
@@ -156,24 +196,33 @@ export function BillManager({ role, bill, empty, back, update }: { role: Role; b
           setChoosingInput(false)
         }}>Nhập tay</button> : <button className="primary">Xem cách chia</button>}
       </form>}
-      {view === 'review' && <div className="stack">
-        <div className="card soft"><h4>{draft.title}</h4><label>Tổng bill (₫)<input type="number" min="1" value={draft.total} onChange={event => setDraft({ ...draft, total: Number(event.target.value) })} /></label><p>{draft.note}</p></div>
-        <div className="card stack"><h4>Phần tiền từng người</h4>
-          {draft.people.map(person => <div className="split" key={person.id}>
-            <span><b>{person.name}</b><small>{person.paid ? 'Phần của bạn' : 'Chưa trả'}</small></span>
-            <button onClick={() => { setAdjusting(person.id); setEditedValue(String(person.amount)) }} aria-label={'Sửa phần của ' + person.name}>{money(person.amount)} · Sửa</button>
-          </div>)}</div>
-        <button onClick={() => { setField(undefined); setView('edit') }}>Sửa bản nháp</button>
-        <small>Tổng phần chia {money(allocated)} / {money(draft.total)}</small>
-        {allocated !== draft.total && <p role="status" className="error">Tổng phần chia cần khớp với tổng bill.</p>}
-        <button className="primary" disabled={request.busy || allocated !== draft.total || draft.total < 1} onClick={createBill}>{request.busy ? 'Đang lưu…' : 'Xác nhận tạo bill'}</button>
-      </div>}
-      {view === 'bill' && <div className="stack">
-        <div className="card soft"><h4>{draft.title}</h4><small>Tổng bill</small><p className="amount">{money(draft.total)}</p><p>Chủ bill · {draft.owner}</p><p>Thời gian chi · {displayField('occurredAt')}</p><p>Còn phải thu · {money(outstanding)}</p></div>
-        <button className="primary" disabled={request.busy} onClick={getLink}>Hỏi AI lấy link</button>
-        {draft.people.map(person => <div className="card" key={person.id}><div className="split"><b>{person.name}</b><b>{money(person.amount)}</b></div>
-          <small>{person.paid ? '✓ Đã trả' : '○ Chưa trả'}{person.reminders > 0 ? ' · ' + person.reminders + ' lần nhắc' : ''}</small>
-          {!person.paid && <button className="remind" aria-label={'Nhắc trả ' + person.name} disabled={request.busy} onClick={() => { setRecipient(person.id); setView('remind') }}>Nhắc trả</button>}</div>)}
+      {(view === 'review' || view === 'bill') && <div className="stack bill-overview">
+        <h4 className="bill-title">{draft.title}</h4>
+        <div className="card soft bill-summary">
+          {view === 'review' ? <><small>Tổng bill</small><strong className="amount">{money(draft.total)}</strong>
+            <div><small>Ghi chú khoản chi</small><p>{draft.note || '—'}</p></div></> : <>
+            <div className="split"><span>Tổng bill</span><strong className="amount">{money(draft.total)}</strong></div>
+            <div className="split"><span>Còn phải thu</span><strong>{money(outstanding)}</strong></div></>}
+          <div className="split"><span>Chủ bill</span><b>{draft.owner} (bạn)</b></div>
+          <div className="split"><span>Thời gian chi</span><b>{displayField('occurredAt')}</b></div>
+        </div>
+        <div className="split"><h4>{view === 'review' ? 'Phần từng người' : 'Thành viên'}</h4>{view === 'review' && <small>{draft.people.length} người</small>}</div>
+        {draft.people.map(person => <div className="card bill-person" key={person.id}>
+          <div className="split"><b>{person.name}</b><strong>{money(person.amount)}</strong></div>
+          {view === 'bill' && <small>{person.paid ? '✓ Đã trả' + (person.name === draft.owner ? ' · Phần của bạn' : '') : '○ Chưa trả'}{person.reminders > 0 ? ' · ' + person.reminders + ' lần nhắc' : ''}</small>}
+          <div className="split"><small>{person.amount === Math.floor(draft.total / draft.people.length) || person.amount === Math.ceil(draft.total / draft.people.length) ? 'Chia đều từ tổng bill.' : 'Đã chỉnh phần tiền.'}</small>
+            {view === 'review' ? <button className="remind" onClick={() => { setAdjusting(person.id); setEditedValue(String(person.amount)) }} aria-label={'Sửa phần của ' + person.name}>Sửa</button>
+              : !person.paid && <button className="remind" aria-label={'Nhắc trả ' + person.name} disabled={request.busy} onClick={() => { setRecipient(person.id); setView('remind') }}>Nhắc trả</button>}
+          </div>
+        </div>)}
+        {view === 'review' ? <>
+          {allocated !== draft.total && <p role="status" className="error">Tổng phần chia cần khớp với tổng bill.</p>}
+          <button className="primary" disabled={request.busy || allocated !== draft.total || draft.total < 1} onClick={createBill}>{request.busy ? 'Đang lưu…' : 'Xác nhận tạo bill'}</button>
+          <button onClick={() => { setField(undefined); setView('edit') }}>Sửa thông tin bill</button>
+        </> : <div className="bill-share-actions">
+          <button disabled={request.busy} onClick={() => void request.run(signal => demoApi.link(draft.id, signal), url => { void copyLink(url) })}>Sao chép link</button>
+          <button className="icon-button" aria-label="Hỏi AI lấy link" disabled={request.busy} onClick={getLink}><Icon name="wallet-ink"/></button>
+        </div>}
       </div>}
       {view === 'review' && adjustedPerson && <section className="agent-sheet" aria-label={'Sửa phần của ' + adjustedPerson.name}>
         <div className="handle"/><div className="split"><h4>Sửa phần của {adjustedPerson.name}</h4><button className="icon-button" aria-label="Đóng sửa số tiền" onClick={() => setAdjusting(undefined)}><Icon name="close"/></button></div>
@@ -187,7 +236,7 @@ export function BillManager({ role, bill, empty, back, update }: { role: Role; b
       {linkOpen && <AgentSheet close={() => setLinkOpen(false)}>
         <p className="bubble mine">Lấy link bill vừa tạo</p>
         {link && <div className="card soft stack"><b>Đây là link bill của bạn.</b><input aria-label="Link hóa đơn" readOnly value={link} onFocus={event => event.target.select()} />
-          <button onClick={copyLink}>{copied ? 'Đã sao chép' : 'Sao chép'}</button><a href={link} target="_blank" rel="noreferrer">Mở link hóa đơn</a></div>}
+          <button onClick={() => void copyLink()}>{copied ? 'Đã sao chép' : 'Sao chép'}</button><a href={link} target="_blank" rel="noreferrer">Mở link hóa đơn</a></div>}
         {request.busy && !link && <p role="status">Đang lấy link…</p>}
         {request.error && <p role="alert" className="error">{request.error}</p>}
       </AgentSheet>}
