@@ -4,6 +4,8 @@ type Options = { body?: unknown; headers?: Record<string, string>; signal?: Abor
 
 const base = '/api/v1'
 const storageKey = 'pay-agent-session-v1'
+// Token Owner của phiên vừa bỏ. Giữ tới khi phiên mới đã chép xong người dùng.
+const restartKey = 'pay-agent-restart-v1'
 const timeout = 15000
 const unavailable = 'Không kết nối được máy chủ. Kiểm tra backend rồi thử lại.'
 
@@ -15,6 +17,18 @@ export class ApiError extends Error {
 let memory: Session | null = null
 let opening: Promise<Session> | undefined
 let generation = 0
+let restartMemory = ''
+
+function readRestart() {
+  try { return localStorage.getItem(restartKey) ?? restartMemory } catch { return restartMemory }
+}
+function writeRestart(token: string) {
+  restartMemory = ''
+  try {
+    if (token) localStorage.setItem(restartKey, token)
+    else localStorage.removeItem(restartKey)
+  } catch { restartMemory = token }
+}
 
 function readSession(): Session | null {
   let saved: string | null
@@ -58,10 +72,10 @@ async function send<T>(method: string, path: string, token?: string, { body, hea
   }
 }
 
-function closeSession(session: Session) {
+function closeSession(token: string) {
   void fetch(base + '/demo/session', {
-    method: 'DELETE', headers: { Authorization: 'Bearer ' + session.owner.token }, keepalive: true,
-  }).catch(() => { /* Backend tự dọn phiên cũ sau 7 ngày. */ })
+    method: 'DELETE', headers: { Authorization: 'Bearer ' + token }, keepalive: true,
+  }).catch(() => { /* Không xóa được thì phiên cũ vẫn tách riêng, không ảnh hưởng phiên mới. */ })
 }
 function openSession(): Promise<Session> {
   const saved = readSession()
@@ -69,12 +83,21 @@ function openSession(): Promise<Session> {
   if (!opening) {
     // Hai máy dùng chung một lần tạo phiên, nên không truyền AbortSignal của riêng máy nào.
     const started = generation
-    const pending: Promise<Session> = send<Session>('POST', '/demo/sessions').then(session => {
+    const previous = readRestart()
+    const pending: Promise<Session> = send<Session>('POST', '/demo/sessions', previous).then(session => {
       if (started !== generation) {
-        closeSession(session)
+        closeSession(session.owner.token)
         throw new ApiError('Phiên demo đã được bắt đầu lại. Thử lại nhé.', 'SESSION_REQUIRED')
       }
+      // Tab khác có thể đã tạo xong phiên và xóa phiên cũ. Dùng phiên đó, vì phiên vừa tạo ở đây có thể thiếu người dùng.
+      const saved = readSession()
+      if (saved) {
+        closeSession(session.owner.token)
+        return saved
+      }
+      // Phải lưu phiên mới trước khi xóa phiên cũ.
       writeSession(session)
+      if (previous) { writeRestart(''); closeSession(previous) }
       return session
     }).finally(() => { if (opening === pending) opening = undefined })
     opening = pending
@@ -105,13 +128,13 @@ export async function api<T>(account: string, method: string, path: string, opti
   options.signal?.throwIfAborted()
   return send<T>(method, path, token, options)
 }
-/** Bỏ phiên cũ ngay lập tức. Lần gọi API sau sẽ tạo phiên mới. */
+/** Bỏ phiên cũ ngay lập tức. Lần gọi API sau tạo phiên mới, chép người dùng sang rồi mới xóa phiên cũ. */
 export function resetSession() {
   const old = readSession()
   generation++
   opening = undefined
+  if (old) writeRestart(old.owner.token)
   writeSession(null)
-  if (old) closeSession(old)
 }
 
 const listeners = new Set<() => void>()

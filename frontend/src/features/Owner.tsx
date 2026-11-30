@@ -17,9 +17,9 @@ function paymentStatus(person: Person, owner: string) {
   if (person.status === 'overpaid') return '✓ Đã trả · Dư ' + money((person.paidAmount ?? person.amount) - person.amount)
   return '✓ Đã trả' + (person.name === owner ? ' · Phần của bạn' : '')
 }
-export function BillManager({ account, name, bill, empty, back, update }: { account: string; name: string; bill?: Bill; empty: boolean; back: () => void; update: UpdateGuide }) {
+export function BillManager({ account, name, others, bill, empty, back, update }: { account: string; name: string; others: string[]; bill?: Bill; empty: boolean; back: () => void; update: UpdateGuide }) {
   const [view, setView] = useState<ManagerView>(bill ? 'bill' : 'draft')
-  const [draft, setDraft] = useState<Bill>(() => bill ?? { ...newDraft(name), ...(empty ? { title: '', note: '' } : {}) })
+  const [draft, setDraft] = useState<Bill>(() => bill ?? { ...newDraft(name, others), ...(empty ? { title: '', note: '' } : {}) })
   const [field, setField] = useState<EditField>()
   const [editedValue, setEditedValue] = useState('')
   const [recipient, setRecipient] = useState('')
@@ -175,16 +175,17 @@ export function BillManager({ account, name, bill, empty, back, update }: { acco
           if (choosingInput && !event.target.value.trim()) return
           if (event.target.value === draft.people.map(person => person.name).join(', ')) return
           const names = event.target.value.split(',').map(item => item.trim()).filter(Boolean)
-          const next = withPeople(draft, names, name)
+          const next = withPeople(draft, names, name, others)
           const unique = new Set(names.map(item => item.normalize('NFC').toLocaleLowerCase('vi'))).size === names.length
           if (unique && next.people.some(person => !person.paid)) { setDraft(next); request.setError('') }
           else { event.target.value = draft.people.map(person => person.name).join(', '); request.setError('Nhập ít nhất một người trả. Các tên cần khác nhau và cách nhau bằng dấu phẩy.') }
         }}/></label>
         {!choosingInput && <small>Chủ bill: {draft.owner} · Người trả: {draft.people.filter(person => !person.paid).map(person => person.name).join(', ')}</small>}
-        {choosingInput ? <button type="button" className="primary" onClick={() => {
+        {/* Cần key riêng: nếu React dùng lại nút này làm nút gửi, một lần bấm sẽ gửi luôn form. */}
+        {choosingInput ? <button key="manual" type="button" className="primary" onClick={() => {
           setDraft(previous => ({ ...previous, title: previous.title || 'Ăn tối', note: previous.note || newDraft().note }))
           setChoosingInput(false)
-        }}>Nhập tay</button> : <button className="primary" disabled={request.busy}>Xem cách chia</button>}
+        }}>Nhập tay</button> : <button key="submit" className="primary" disabled={request.busy}>Xem cách chia</button>}
       </form>}
       {(view === 'review' || view === 'bill') && <div className="stack bill-overview">
         <h4 className="bill-title">{draft.title}</h4>

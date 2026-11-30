@@ -3,7 +3,7 @@ from ..ai.agent import Agent
 from ..ai.types import QuestionKind
 from ..db import Database
 from ..errors import AppError
-from ..repositories import bills, debts
+from ..repositories import accounts, bills, debts
 from ..repositories.accounts import Account
 from ..schemas.api import AgentMessageOut, AgentSplitIn, AgentSplitOut, DraftPerson
 from ..textutil import money, nfc, same_name
@@ -13,7 +13,7 @@ from .splitting import allocate
 from .wallet import summarize
 
 
-def draft_split(agent: Agent, body: AgentSplitIn) -> AgentSplitOut:
+def draft_split(db: Database, agent: Agent, account: Account, body: AgentSplitIn) -> AgentSplitOut:
     plan, provider = agent.parse_split(body.text)
     if plan.clarification:
         raise AppError(422, "INTENT_UNCLEAR", plan.clarification, "text")
@@ -24,10 +24,19 @@ def draft_split(agent: Agent, body: AgentSplitIn) -> AgentSplitOut:
             amounts[nfc(participant.name).casefold()] += part
     if min(amounts.values()) < 1:
         raise AppError(422, "INTENT_UNCLEAR", "Số tiền quá nhỏ để chia cho từng người.", "text")
-    owner = next((name for name in plan.members if same_name(name, body.owner)), plan.members[0])
+    with db.read() as conn:
+        def available(name: str) -> bool:
+            named = accounts.by_name(conn, account.session_id, name)
+            return not named or named.id == account.id
+
+        # Ưu tiên chủ bill của bản nháp, rồi người dùng máy, rồi tên đầu tiên. Không chọn tên của người dùng khác.
+        owner = next((name for wanted in (body.owner, account.name) for name in plan.members
+                      if same_name(name, wanted) and available(name)), None)
+        if not owner:
+            owner = plan.members[0] if available(plan.members[0]) else account.name
     people = [
         DraftPerson(id="lan" if same_name(name, "Lan") else f"person-{index}", name=name,
-                    amount=amounts[nfc(name).casefold()], paid=name == owner)
+                    amount=amounts[nfc(name).casefold()], paid=same_name(name, owner) or same_name(name, account.name))
         for index, name in enumerate(plan.members)
     ]
     note = " · ".join(f"{item.name} {money(item.amount)}" for item in plan.items) if len(plan.items) > 1 else None

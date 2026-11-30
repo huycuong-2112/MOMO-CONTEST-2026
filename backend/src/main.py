@@ -6,7 +6,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .ai.agent import Agent, build_agent
 from .api import agent as agent_api
-from .api import bills, debts, notifications, payers, payments, sessions, simulator, wallet
+from .api import bills, debts, notifications, payers, payments, sessions, simulator, users, wallet
 from .config import FRONTEND_DIST, Settings, load_settings
 from .db import Database
 from .errors import install_error_handlers
@@ -30,7 +30,7 @@ def create_app(settings: Settings | None = None, agent: Agent | None = None) -> 
     install_error_handlers(app)
 
     api = APIRouter(prefix="/api/v1")
-    for module in (sessions, payers, notifications, bills, debts, wallet, payments, agent_api, simulator):
+    for module in (sessions, users, payers, notifications, bills, debts, wallet, payments, agent_api, simulator):
         api.include_router(module.router)
 
     @api.get("/health", tags=["Hệ thống"])

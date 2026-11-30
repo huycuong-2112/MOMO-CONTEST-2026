@@ -27,11 +27,101 @@ class SessionOut(Schema):
     payer: SessionAccount
 
 
+class MeOut(Schema):
+    name: str
+    role: Role
+
+
+Balance = Annotated[StrictInt, Field(ge=0, le=MAX_MONEY)]
+
+
+class ExtraField(Schema):
+    label: Annotated[ShortText, Field(min_length=1, max_length=40)]
+    value: Annotated[ShortText, Field(min_length=1)]
+
+
+class UserProfile(Schema):
+    name: Annotated[ShortText, Field(max_length=60)]
+    phone: Annotated[ShortText, Field(max_length=20)] = ""
+    email: ShortText = ""
+    bank_name: Annotated[ShortText, Field(max_length=100)] = ""
+    bank_account: Annotated[ShortText, Field(max_length=40)] = ""
+    note: LongText = ""
+    extra: Annotated[list[ExtraField], Field(max_length=10)] = []
+
+
+class ProfileOut(UserProfile):
+    role: Role
+    balance: int
+
+
+class UserCreate(UserProfile):
+    balance: Balance
+
+
+class UserUpdate(UserProfile):
+    # Chỉ gửi khi sửa số dư. expectedBalance là số dư người dùng thấy lúc mở form.
+    balance: Balance | None = None
+    expected_balance: StrictInt | None = None
+
+
+class UserOut(UserProfile):
+    id: str
+    role: Role
+    balance: int
+    initial_balance: int
+    bill_count: int
+    transaction_count: int
+    receivable: int  # còn phải thu từ bill đã tạo
+    payable: int  # chưa trả trong mọi bill, kể cả khoản chưa bấm Ghi nợ
+    can_rename: bool
+    can_delete: bool
+
+
+class UserTransaction(Schema):
+    id: str
+    direction: Literal["in", "out"]
+    amount: int
+    content: str
+    created_at: int
+
+
+class UserDetail(UserOut):
+    transactions: list[UserTransaction]
+
+
+class UserQrIn(Schema):
+    amount: Money | None = None
+    memo: Annotated[ShortText, Field(max_length=50)] = ""
+
+
+class UserQrOut(Schema):
+    payload: str
+    bank_name: str
+    account_number: str
+    amount: int | None
+    memo: str
+    is_sample: bool  # số tài khoản giả bắt đầu bằng DEMO
+
+
+class BanksOut(Schema):
+    banks: list[str]
+
+
+class SamplesOut(Schema):
+    created: int
+    updated: int
+
+
 class PayerOut(Schema):
     id: str
     name: str
     in_bills: bool
     unread: int
+
+
+class AccountOut(PayerOut):
+    role: Role
 
 
 class PayerToken(Schema):
@@ -148,15 +238,54 @@ class QrIn(Schema):
 class PrepareIn(Schema):
     qr: QrIn
     request: RequestText
-    source: Literal["messages", "utilities", "bill"]
+    source: Literal["messages", "utilities", "bill", "upload"]
 
 
-class PreparedPayment(PaymentData):
+QrPayload = Annotated[str, Field(min_length=1, max_length=4300)]
+
+
+class InspectQrIn(Schema):
+    payload: QrPayload
+
+
+class QrInfo(Schema):
+    kind: Literal["transfer", "unsupported"]
+    label: str
+    message: str | None = None  # lý do chưa hỗ trợ
+    bank_name: str | None = None
+    account_number: str | None = None
+    account_type: Literal["account", "card"] | None = None
+    amount: int | None = None
+    memo: str | None = None
+    recipient: str | None = None
+    # Người trong database demo có đúng ngân hàng và số tài khoản này.
+    matched_name: str | None = None
+    is_self: bool | None = None
+    name_differs: bool | None = None  # tên trong QR khác tên trong database
+
+
+class PrepareExternalIn(Schema):
+    payload: QrPayload
+    recipient: ShortText = ""
+    # Chỉ dùng khi QR không có sẵn.
+    amount: Money | None = None
+    memo: ShortText = ""
+
+
+class BankDetails(PaymentData):
+    # Chỉ có khi chuyển theo QR ngoài. Tên người nhận luôn là chưa xác minh.
+    bank_name: str | None = None
+    account_number: str | None = None
+    recipient_verified: Literal[False] | None = None
+    recipient_matched: Literal[True] | None = None  # tên lấy từ database demo
+
+
+class PreparedPayment(BankDetails):
     payment_id: str
     provider: str
 
 
-class Receipt(PaymentData):
+class Receipt(BankDetails):
     payment_id: str
     transaction_id: str
     simulated: Literal[True] = True

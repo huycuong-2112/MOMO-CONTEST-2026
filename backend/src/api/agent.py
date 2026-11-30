@@ -8,8 +8,8 @@ router = APIRouter(prefix="/agent", tags=["Agent"])
 
 
 @router.post("/split", response_model_exclude_none=True)
-def split(body: AgentSplitIn, agent: AgentDep, _: CurrentAccount) -> AgentSplitOut:
-    return assistant.draft_split(agent, body)
+def split(body: AgentSplitIn, db: Db, agent: AgentDep, account: CurrentAccount) -> AgentSplitOut:
+    return assistant.draft_split(db, agent, account, body)
 
 
 @router.post("/messages", response_model_exclude_none=True)

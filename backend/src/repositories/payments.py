@@ -5,9 +5,12 @@ from ..db import now_ms
 
 def insert_intent(conn: Connection, **values) -> None:
     conn.execute(
-        "INSERT INTO payment_intents (id, session_id, account_id, payee, amount, memo, ref, source, bill_id, person_id, created_at)"
-        " VALUES (:id, :session_id, :account_id, :payee, :amount, :memo, :ref, :source, :bill_id, :person_id, :created_at)",
-        {**values, "created_at": now_ms()},
+        "INSERT INTO payment_intents (id, session_id, account_id, payee, amount, memo, ref, source, bill_id, person_id,"
+        " bank_name, account_number, payee_account_id, created_at)"
+        " VALUES (:id, :session_id, :account_id, :payee, :amount, :memo, :ref, :source, :bill_id, :person_id,"
+        " :bank_name, :account_number, :payee_account_id, :created_at)",
+        {"bill_id": None, "person_id": None, "bank_name": None, "account_number": None,
+         "payee_account_id": None, **values, "created_at": now_ms()},
     )
 
 

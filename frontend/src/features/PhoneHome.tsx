@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AppHeader, Icon } from '../components/ui'
-import { demoApi, money, type Notice, type WalletSummary } from '../lib/demo'
+import { demoApi, money, type Notice, type Profile, type WalletSummary } from '../lib/demo'
 import { listen } from '../lib/speech'
 import { useDemoRequest } from './useDemoRequest'
 import { useLiveData } from './useLiveData'
@@ -17,7 +17,16 @@ export function WalletTabs({ active, home, scan, bills }: { active: 'home' | 'bi
   </nav>
 }
 
-export function Launcher({ wallet, inbox, utilities, agent }: { wallet: () => void; inbox: () => void; utilities: () => void; agent: () => void }) {
+/** Thông tin đã nhập khi tạo người dùng. Ô trống thì không hiện. */
+export function ProfileDetails({ profile }: { profile?: Profile }) {
+  if (!profile) return null
+  const rows = [['Tên', profile.name], ['Số điện thoại', profile.phone], ['Email', profile.email], ['Ngân hàng', profile.bankName],
+    ['Số tài khoản', profile.bankAccount], ...profile.extra.map(item => [item.label, item.value]), ['Ghi chú', profile.note]]
+  return <section className="card soft profile" aria-label="Thông tin của tôi"><h4>Thông tin của tôi</h4>
+    <dl>{rows.filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>
+}
+
+export function Launcher({ profile, wallet, inbox, utilities, agent }: { profile?: Profile; wallet: () => void; inbox: () => void; utilities: () => void; agent: () => void }) {
   return <div className="launcher-content">
     <div className="launcher-clock"><strong>9:41</strong><span>Thứ tư, 2 tháng 12</span></div>
     <div className="launcher-apps">
@@ -25,11 +34,13 @@ export function Launcher({ wallet, inbox, utilities, agent }: { wallet: () => vo
       <button onClick={inbox}><span className="app-square"><Icon name="messages"/></span>Tin nhắn</button>
       <button onClick={utilities}><span className="app-square"><Icon name="power"/></span>Tiền điện nước</button>
     </div>
+    {profile && <button className="launcher-profile" aria-label={'Thông tin của ' + profile.name} onClick={wallet}><span><b>{profile.name}</b>
+      <small>{profile.bankAccount ? profile.bankName + ' · ' + profile.bankAccount : 'Chưa có tài khoản ngân hàng'}</small></span><strong>{money(profile.balance)}</strong></button>}
     <button className="agent-float launcher-float" aria-label="Mở Pay Agent" onClick={agent}><Icon name="wallet"/></button>
   </div>
 }
 
-export function Wallet({ account, back, ask, openBillTab, create }: { account: string; back: () => void; ask: (question?: WalletQuestion) => void; openBillTab: (tab: WalletTab) => void; create: () => void }) {
+export function Wallet({ account, profile, back, scan, ask, openBillTab, create }: { account: string; profile?: Profile; back: () => void; scan: () => void; ask: (question?: WalletQuestion) => void; openBillTab: (tab: WalletTab) => void; create: () => void }) {
   const [summary, setSummary] = useState<WalletSummary>()
   const [error, setError] = useState('')
   useLiveData(account, signal => demoApi.walletSummary(signal, account), value => { setSummary(value); setError('') }, setError)
@@ -52,8 +63,9 @@ export function Wallet({ account, back, ask, openBillTab, create }: { account: s
         <button onClick={() => openBillTab('debts')}><small>Cần trả</small><strong>{amount(summary?.outgoing)}</strong></button>
       </div>
       <button className="primary" onClick={create}>Tạo bill</button>
+      <ProfileDetails profile={profile}/>
     </div>
-    <WalletTabs active="home" home={() => {}} scan={() => ask()} bills={() => openBillTab('receivables')}/>
+    <WalletTabs active="home" home={() => {}} scan={scan} bills={() => openBillTab('receivables')}/>
   </>
 }
 
@@ -86,7 +98,7 @@ export function AgentSheet({ close, children }: { close: () => void; children: R
   </section>
 }
 
-export function ContextAgent({ account, question, initialRequest, close, openBillTab }: { account: string; question?: WalletQuestion; initialRequest?: string; close: () => void; openBillTab: (tab: WalletTab) => void }) {
+export function ContextAgent({ account, question, initialRequest, close, openBillTab, importQr }: { account: string; question?: WalletQuestion; initialRequest?: string; close: () => void; openBillTab: (tab: WalletTab) => void; importQr: () => void }) {
   const [input, setInput] = useState('')
   const [sent, setSent] = useState(question ?? '')
   const [reply, setReply] = useState('')
@@ -127,7 +139,7 @@ export function ContextAgent({ account, question, initialRequest, close, openBil
       }}>{copied ? 'Đã sao chép' : 'Sao chép'}</button></>}
       {question && question !== 'Thống kê' && <button onClick={() => openBillTab(question === 'Ai còn nợ tôi?' ? 'receivables' : 'debts')}>Xem hóa đơn</button>}
     </div>}
-    {!sent && <div className="stack context-actions"><button onClick={() => send('Thử QR trên màn hình này')}><Icon name="scan"/>Thử QR trên màn hình này</button><button onClick={() => send('Lấy link bill vừa tạo')}><Icon name="wallet-ink"/>Lấy link bill vừa tạo</button></div>}
+    {!sent && <div className="stack context-actions"><button onClick={() => send('Thử QR trên màn hình này')}><Icon name="scan"/>Thử QR trên màn hình này</button><button onClick={() => send('Lấy link bill vừa tạo')}><Icon name="wallet-ink"/>Lấy link bill vừa tạo</button><button className="dark-icon" onClick={importQr}><Icon name="scan"/>Đưa ảnh QR vào</button></div>}
     {request.error && <p role="alert" className="error">{request.error}</p>}
     <form className="compose" onSubmit={event => { event.preventDefault(); send(input) }}>
       <input aria-label="Nhắn Pay Agent" placeholder="Nhắn Pay Agent…" value={input} onChange={event => setInput(event.target.value)}/>

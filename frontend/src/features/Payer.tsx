@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { AppHeader, Icon, Phone, Qr } from '../components/ui'
 import { AgentSheet, ContextAgent, Inbox, Launcher, NoticeBanner, Wallet, WalletTabs, type WalletQuestion, type WalletTab } from './PhoneHome'
 import { BillManager } from './Owner'
-import { coffee, demoApi, money, paymentFor, payments, remaining, sameName, type Bill, type Debt, type Notice, type PreparedPayment, type Role, type Sort, type Source } from '../lib/demo'
+import { QrImport } from './QrImport'
+import { coffee, demoApi, money, paymentFor, payments, remaining, sameName, type Bill, type Debt, type Notice, type PreparedPayment, type Profile, type Role, type Sort, type Source } from '../lib/demo'
 import { readQr } from '../lib/qr'
 import { listen } from '../lib/speech'
 import { useDemoRequest } from './useDemoRequest'
@@ -13,8 +14,9 @@ type View = 'messages' | 'utilities' | 'bill' | 'share' | 'debts' | 'wallet' | '
 export type PayerCommand = { serial: number; target: Source | 'debt' | 'shared' | 'group'; billId?: string }
 const sorts: Record<Sort, string> = { recent: 'Mới lưu trước', oldest: 'Chưa trả lâu nhất', amount: 'Số tiền lớn nhất', reminders: 'Được nhắc nhiều nhất' }
 
-export function DemoPhone({ role, account, name, active, mobileHidden, command, update }: { role: Role; account: string; name: string; active: boolean; mobileHidden: boolean; command?: PayerCommand; update: UpdateGuide }) {
-  const [view, setView] = useState<View>(role === 'owner' ? 'manage' : 'launcher')
+export function DemoPhone({ role, account, name, others, active, command, update }: { role: Role; account: string; name: string; others: string[]; active: boolean; command?: PayerCommand; update: UpdateGuide }) {
+  const [view, setView] = useState<View>('launcher')
+  const [profile, setProfile] = useState<Profile>()
   const [managedBill, setManagedBill] = useState<Bill>()
   const [managerKey, setManagerKey] = useState(0)
   const [emptyDraft, setEmptyDraft] = useState(false)
@@ -34,6 +36,7 @@ export function DemoPhone({ role, account, name, active, mobileHidden, command, 
   const [incomingError, setIncomingError] = useState('')
   const [highlight, setHighlight] = useState('')
   const [drawer, setDrawer] = useState(false)
+  const [importing, setImporting] = useState(false)
   const [message, setMessage] = useState('')
   const [sent, setSent] = useState('')
   const [transfer, setTransfer] = useState<PreparedPayment>()
@@ -50,6 +53,7 @@ export function DemoPhone({ role, account, name, active, mobileHidden, command, 
   useLiveData(view === 'bill' || view === 'share' ? account + ':' + bill.id : '', signal => demoApi.bill(bill.id, signal, account),
     item => setBill(previous => previous.id === item.id ? item : previous))
   useLiveData(view === 'debts' ? account + ':' + sort : '', signal => demoApi.debts(sort, signal, account), setDebts)
+  useLiveData(account, signal => demoApi.profile(signal, account), setProfile)
   useLiveData(account, signal => demoApi.notices(signal, account), setNotices)
   useLiveData(view === 'receivables' ? account : '', signal => demoApi.receivedBills(signal, account),
     items => { setIncoming(items); setIncomingError('') }, setIncomingError)
@@ -57,7 +61,9 @@ export function DemoPhone({ role, account, name, active, mobileHidden, command, 
     mic.current?.cancel()
     setListening(false); setMessage(''); setSent(''); setTransfer(undefined); setPaid(false)
   }
-  function navigate(next: View) { request.clear(); clearAgent(); setDrawer(false); setContext(undefined); setView(next) }
+  function navigate(next: View) { request.clear(); clearAgent(); setDrawer(false); setImporting(false); setContext(undefined); setView(next) }
+  function openContext(value: { question?: WalletQuestion }) { setImporting(false); setContext(value) }
+  function importQr() { request.clear(); clearAgent(); setDrawer(false); setContext(undefined); setImporting(true) }
   function manage(item?: Bill, sample = false) { setManagedBill(item); setEmptyDraft(!item && !sample); setManagerKey(value => value + 1); navigate('manage') }
   function openRecentBill() {
     request.clear()
@@ -69,7 +75,7 @@ export function DemoPhone({ role, account, name, active, mobileHidden, command, 
     navigate('bill')
     update('debt', 0, 'Đang mở hóa đơn…')
     void request.run(signal => demoApi.bill(id, signal, account), item => {
-      setBill(item); update('debt', 1, 'Chọn tên ' + (role === 'payer' ? name : 'của bạn') + ' để xem phần cần trả.')
+      setBill(item); update('debt', 1, 'Chọn tên ' + name + ' để xem phần cần trả.')
     }, () => update('debt', 0, 'Thử mở lại hóa đơn.', true))
   }
   useEffect(() => {
@@ -159,15 +165,15 @@ export function DemoPhone({ role, account, name, active, mobileHidden, command, 
     if (tab === 'debts') { setContext(undefined); showDebts() }
     else navigate('receivables')
   }
-  return <Phone role={role} account={account} name={name} active={active} hiddenOnMobile={mobileHidden} view={view} goHome={() => navigate('launcher')}>
+  return <Phone role={role} account={account} name={name} active={active} view={view} goHome={() => navigate('launcher')}>
     <div ref={phoneContent} className={'screen-content' + (view === 'launcher' ? ' launcher' : '')}>
       <NoticeBanner notice={notices.find(notice => !notice.read && !notice.paid)} open={openNotice} close={closeNotice}/>
       {titles[view] && <AppHeader title={titles[view]!} subtitle={view === 'messages' ? 'Linh' : undefined}
         back={() => navigate(view === 'share' ? shareBack : view === 'bill' ? billBack : view === 'messages' ? 'inbox' : view === 'debts' || view === 'receivables' ? 'wallet' : 'launcher')}/>}
-      {view === 'manage' && <BillManager key={managerKey} account={account} name={name} bill={managedBill} empty={emptyDraft} back={() => navigate('receivables')} update={update}/>}
-      {view === 'launcher' && <Launcher wallet={() => navigate('wallet')} inbox={() => navigate('inbox')} utilities={() => navigate('utilities')} agent={() => setContext({})}/>}
-      {view === 'wallet' && <Wallet account={account} back={() => navigate('launcher')} ask={question => setContext({ question })} openBillTab={openBillTab} create={() => manage()}/>}
-      {view === 'inbox' && <Inbox back={() => navigate('launcher')} open={() => navigate('messages')} agent={() => setContext({})} notices={notices} openNotice={openNotice}/>}
+      {view === 'manage' && <BillManager key={managerKey} account={account} name={name} others={others} bill={managedBill} empty={emptyDraft} back={() => navigate('receivables')} update={update}/>}
+      {view === 'launcher' && <Launcher profile={profile} wallet={() => navigate('wallet')} inbox={() => navigate('inbox')} utilities={() => navigate('utilities')} agent={() => openContext({})}/>}
+      {view === 'wallet' && <Wallet account={account} profile={profile} scan={importQr} back={() => navigate('launcher')} ask={question => openContext({ question })} openBillTab={openBillTab} create={() => manage()}/>}
+      {view === 'inbox' && <Inbox back={() => navigate('launcher')} open={() => navigate('messages')} agent={() => openContext({})} notices={notices} openNotice={openNotice}/>}
       {view === 'receivables' && <div className="stack">
         <div className="segments"><button className="primary" aria-current="page">Cần thu</button><button onClick={() => openBillTab('debts')}>Cần trả</button></div>
         <button className="primary" onClick={() => manage()}>Tạo bill</button>
@@ -205,18 +211,20 @@ export function DemoPhone({ role, account, name, active, mobileHidden, command, 
           <b>{debt.title}</b><strong>{money(debt.amount)}</strong><small>{debt.recipient} nhận · {Math.max(0, Math.floor((Date.now() - debt.savedAt) / 86400000)) || 'Hôm nay'}{Date.now() - debt.savedAt >= 86400000 ? ' ngày' : ''} · {debt.reminders ? debt.reminders + ' lần nhắc' : 'Chưa được nhắc'}</small>
         </button>)}
       </div>}
-      {(view === 'debts' || view === 'receivables') && <WalletTabs active="bills" home={() => navigate('wallet')} scan={() => setContext({})} bills={() => {}}/>}
+      {(view === 'debts' || view === 'receivables') && <WalletTabs active="bills" home={() => navigate('wallet')} scan={importQr} bills={() => {}}/>}
       {request.error && !drawer && <p className="error screen-error" role="alert">{request.error}</p>}
       {view === 'messages' && threadLinks.length > 0 && <div className="stack thread-links">{threadLinks.map((item, index) => <a className="bubble mine" key={index} href={item}>✓ Đã gửi link hóa đơn</a>)}</div>}
-      {view === 'messages' && !drawer && <form className="thread-compose" onSubmit={event => {
+      {view === 'messages' && !drawer && !importing && <form className="thread-compose" onSubmit={event => {
         event.preventDefault()
         try { const url = new URL(threadInput); if (url.origin !== location.origin || !url.searchParams.has('bill')) return request.setError('Hãy dán link hóa đơn Pay Agent.'); setThreadLinks(items => [...items, url.href]); setThreadInput(''); request.setError('') }
         catch { request.setError('Hãy dán link hóa đơn Pay Agent.') }
       }}><input aria-label="Tin nhắn" value={threadInput} onChange={event => setThreadInput(event.target.value)} placeholder="Tin nhắn"/>
+      <button type="button" className="icon-button dark-icon" aria-label="Gửi ảnh QR" onClick={importQr}><Icon name="scan"/></button>
       <button className="icon-button" aria-label="Gửi tin nhắn Linh" disabled={!threadInput.trim()}><Icon name="send"/></button></form>}
-      {context && <ContextAgent account={account} question={context.question} initialRequest={context.initialRequest} close={() => setContext(undefined)} openBillTab={openBillTab}/>}
+      {importing && <QrImport account={account} close={() => setImporting(false)}/>}
+      {context && !importing && <ContextAgent account={account} question={context.question} initialRequest={context.initialRequest} close={() => setContext(undefined)} openBillTab={openBillTab} importQr={importQr}/>}
 
-      {hasQr && !drawer && !context && <button className={'agent-float' + (view === 'messages' ? ' above-compose' : '')} aria-label="Mở Pay Agent" onClick={openAgent}><Icon name="wallet" /></button>}
+      {hasQr && !drawer && !context && !importing && <button className={'agent-float' + (view === 'messages' ? ' above-compose' : '')} aria-label="Mở Pay Agent" onClick={openAgent}><Icon name="wallet" /></button>}
       {drawer && !context && <AgentSheet close={() => { mic.current?.cancel(); setListening(false); setDrawer(false) }}>
         {!sent && <p className="bubble">Mình có thể đọc QR trên màn hình này.</p>}
         {sent && <p className="bubble mine">{sent}</p>}
@@ -228,6 +236,7 @@ export function DemoPhone({ role, account, name, active, mobileHidden, command, 
         {request.busy && !transfer && <small role="status">Đang đọc QR…</small>}
         <div className="agent-suggestions">
           <button className="sample" aria-label="Dùng câu mẫu" disabled={request.busy} onClick={() => setMessage('Chuyển ' + money(payment.amount) + ' cho ' + payment.to + ' theo QR.')}>Thử QR trên màn hình này</button>
+          <button className="sample" disabled={request.busy} onClick={importQr}>Đưa ảnh QR vào</button>
           <button className="sample" disabled={request.busy} onClick={() => setContext({ initialRequest: 'Lấy link bill vừa tạo' })}>Lấy link bill vừa tạo</button>
         </div>
         <form className="compose" onSubmit={send}><input aria-label="Nhắn Pay Agent" placeholder="Nhắn Pay Agent…" value={message} onChange={event => setMessage(event.target.value)} />

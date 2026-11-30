@@ -34,13 +34,19 @@ def delete_session(conn: Connection, session_id: str) -> None:
 
 
 def delete_sessions_before(conn: Connection, created_at: int) -> int:
-    return conn.execute("DELETE FROM sessions WHERE created_at < ?", (created_at,)).rowcount
+    """Giữ lại phiên có người dùng được nhập hoặc sửa tay."""
+    return conn.execute(
+        "DELETE FROM sessions WHERE created_at < ?"
+        " AND NOT EXISTS (SELECT 1 FROM accounts WHERE accounts.session_id = sessions.id AND accounts.managed = 1)",
+        (created_at,),
+    ).rowcount
 
 
 def create_account(conn: Connection, account: Account) -> None:
     conn.execute(
-        "INSERT INTO accounts (id, session_id, role, name, name_key, balance) VALUES (?, ?, ?, ?, ?, ?)",
-        (account.id, account.session_id, account.role, account.name, name_key(account.name), account.balance),
+        "INSERT INTO accounts (id, session_id, role, name, name_key, balance, initial_balance)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (account.id, account.session_id, account.role, account.name, name_key(account.name), account.balance, account.balance),
     )
 
 
@@ -73,11 +79,11 @@ def get_payer(conn: Connection, session_id: str, account_id: str) -> Account | N
     return _account(row) if row else None
 
 
-def list_payers(conn: Connection, session_id: str) -> list[Row]:
+def list_all(conn: Connection, session_id: str) -> list[Row]:
     """in_bills: có phần trong bill do một máy demo tạo. unread: thông báo chưa đọc của các phần còn phải trả."""
     return conn.execute(
         """
-        SELECT accounts.id, accounts.name,
+        SELECT accounts.id, accounts.name, accounts.role,
           EXISTS (
             SELECT 1 FROM shares JOIN bills ON bills.session_id = shares.session_id AND bills.id = shares.bill_id
             WHERE shares.account_id = accounts.id AND bills.created_by IS NOT NULL
@@ -87,7 +93,7 @@ def list_payers(conn: Connection, session_id: str) -> list[Row]:
             WHERE notifications.account_id = accounts.id AND notifications.read_at IS NULL
               AND shares.status IN ('open', 'partial')
           ) AS unread
-        FROM accounts WHERE accounts.session_id = ? AND accounts.role = 'payer' ORDER BY accounts.rowid
+        FROM accounts WHERE accounts.session_id = ? ORDER BY accounts.role, accounts.rowid
         """, (session_id,)
     ).fetchall()
 

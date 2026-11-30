@@ -115,6 +115,11 @@ def create(db: Database, account: Account, draft: BillIn, key: str) -> tuple[Bil
                                "Bill này đã được lưu trước khi bạn sửa. Mở Cần thu để xem bill đã lưu.")
             bill = require_bill(conn, account, saved["bill_id"])
         else:
+            # Tên của người dùng khác không được làm chủ bill, vì tiền sẽ vào nhầm tài khoản.
+            named = accounts.by_name(conn, account.session_id, draft.owner)
+            if named and named.id != account.id:
+                raise AppError(422, "OWNER_MISMATCH", f"{draft.owner} là người dùng khác. Đổi chủ bill thành {account.name}, "
+                               f"hoặc tạo bill trên máy của {draft.owner}.", "owner")
             bill_id = str(uuid4())
             shares = []
             for person in draft.people:

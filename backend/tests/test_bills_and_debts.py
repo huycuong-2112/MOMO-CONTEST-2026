@@ -122,7 +122,7 @@ def test_create_bill_is_idempotent(owner, payer):
     assert (changed.status_code, changed.json()["code"]) == (409, "IDEMPOTENCY_CONFLICT")
     assert len(owner.get("/me/bills").json()) == 1
     # Key thuộc riêng từng tài khoản.
-    assert payer.create_bill(dinner()).status_code == 201
+    assert payer.create_bill(dinner(owner="Lan")).status_code == 201
     assert owner.create_bill(dinner(), key="key-87654321").status_code == 201
 
 

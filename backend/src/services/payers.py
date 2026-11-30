@@ -7,7 +7,7 @@ from ..db import Database
 from ..errors import AppError
 from ..repositories import accounts, bills
 from ..repositories.accounts import Account
-from ..schemas.api import PayerOut, PayerToken
+from ..schemas.api import AccountOut, PayerOut, PayerToken
 
 START_BALANCE = 1_250_000
 
@@ -22,21 +22,29 @@ def ensure_payer(conn: Connection, session_id: str, name: str) -> Account:
     return account
 
 
-def _require_owner(account: Account) -> None:
+def require_owner(account: Account) -> None:
     if account.role != "owner":
-        raise AppError(403, "OWNER_REQUIRED", "Chỉ máy Owner mới mở được máy của người trả.")
+        raise AppError(403, "OWNER_REQUIRED", "Chỉ máy Owner mới dùng được chức năng này.")
 
 
 def list_payers(db: Database, account: Account) -> list[PayerOut]:
-    _require_owner(account)
+    require_owner(account)
     with db.read() as conn:
         return [PayerOut(id=row["id"], name=row["name"], in_bills=bool(row["in_bills"]), unread=row["unread"])
-                for row in accounts.list_payers(conn, account.session_id)]
+                for row in accounts.list_all(conn, account.session_id) if row["role"] == "payer"]
+
+
+def list_accounts(db: Database, account: Account) -> list[AccountOut]:
+    """Mọi người dùng có thể bật máy, gồm cả Owner."""
+    require_owner(account)
+    with db.read() as conn:
+        return [AccountOut(id=row["id"], name=row["name"], role=row["role"], in_bills=bool(row["in_bills"]), unread=row["unread"])
+                for row in accounts.list_all(conn, account.session_id)]
 
 
 def open_payer(db: Database, account: Account, payer_id: str) -> PayerToken:
     """Cấp thêm token cho máy của một người trả trong cùng phiên. Token đã cấp trước đó vẫn dùng được."""
-    _require_owner(account)
+    require_owner(account)
     token = secrets.token_urlsafe(32)
     with db.write() as conn:
         accounts.refresh(conn, account)

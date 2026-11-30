@@ -1,6 +1,6 @@
 # Pay Agent
 
-Pay Agent là demo gồm máy Owner và máy riêng của từng người trả cho ba luồng chuyển tiền từ QR trên màn hình, chia hóa đơn nhóm và quản lý khoản cần trả. Cột hướng dẫn của demo theo dõi từng bước để ban giám khảo nhìn được thao tác của người dùng và phản hồi của hệ thống.
+Pay Agent là demo có máy riêng cho từng người dùng, gồm ba luồng chuyển tiền từ QR trên màn hình, chia hóa đơn nhóm và quản lý khoản cần trả. Cột hướng dẫn của demo theo dõi từng bước để ban giám khảo nhìn được thao tác của người dùng và phản hồi của hệ thống.
 
 - [Cấu trúc dự án](docs/PROJECT-STRUCTURE.md) ghi nơi đặt mã frontend, backend, AI và bộ đánh giá Agent.
 - [Kế hoạch tích hợp backend](docs/BACKEND-INTEGRATION.md) ghi thứ tự làm, dữ liệu cần thống nhất và tiêu chí nghiệm thu.
@@ -43,12 +43,39 @@ npm ci
 npm run dev
 ```
 
-Mở http://localhost:5173. Lúc đầu chỉ có máy Owner. Nhập tên trong **Người chia** rồi tạo bill, mỗi người trả sẽ có một tab. Ví dụ, nhập `Nguyên, Cường, Quỳnh` thì Nguyên là chủ bill, còn Cường và Quỳnh có tab riêng. Nếu chỉ nhập `Cường` thì Mai là chủ bill. Nếu danh sách có tên chủ bill hiện tại hoặc Mai, người đó là chủ bill. Form luôn hiện chủ bill và người trả để kiểm tra trước. Chọn một tab để mở máy của người đó. Khi Owner nhắc trả, thông báo hiện trên đúng máy của người được nhắc và trong **Tin nhắn**.
+Mở http://localhost:5173. Lúc đầu không có máy nào bật. Danh sách **Người dùng** phía trên lấy từ database. Bấm một tên để bật hoặc tắt máy của người đó, và có thể bật nhiều máy cùng lúc. Tắt rồi bật lại vẫn giữ màn đang xem, nhưng tải lại trang sẽ tắt hết các máy. Màn hình chính của mỗi máy hiện tên, ngân hàng, STK và số dư. Mở **Pay Agent** rồi kéo xuống **Thông tin của tôi** để xem toàn bộ hồ sơ.
 
-Bản demo có ba kịch bản **Chuyển tiền từ QR**, **Quản lý hóa đơn nhóm** và **Quản lý hóa đơn nợ**. Khi dùng thử qua URL ngoài máy local, tính năng mic cần HTTPS và quyền truy cập mic của trình duyệt. Hai nguồn QR có nút **Dùng câu mẫu** để thử bằng ô nhập.
+Mọi máy đều tạo được bill. Chủ bill là người đang dùng máy. Nếu danh sách không có tên họ, có ít nhất hai tên và tên đầu tiên **chưa có trong database**, app dùng tên đầu tiên làm chủ bill. Form luôn hiện chủ bill và người trả để kiểm tra trước. Tên mới trong bill được thêm vào danh sách **Người dùng**. Thông báo hiện trên đúng máy của người nhận và trong **Tin nhắn**.
+
+Bảng hướng dẫn và **Tiến trình kỹ thuật** mặc định ẩn. Bấm **Cách dùng** ở đầu trang để bật hoặc tắt, trình duyệt sẽ nhớ lựa chọn này. Nút **Bắt đầu lại** cũng nằm ở đầu trang.
+
+### Quản lý người dùng
+
+Bấm **Người dùng** ở đầu trang để thêm, sửa hoặc xóa người dùng demo. Mỗi người có tên, số dư, số điện thoại, email, ngân hàng, số tài khoản và ghi chú. Bấm **+ Thêm thông tin** để tự đặt thêm ô, ví dụ Lớp hoặc Địa chỉ (tối đa 10 ô). Chọn một người để xem khoản phải thu, khoản chưa trả, số bill và 10 giao dịch gần nhất. Bấm **Mở máy** để dùng máy của người đó. Tên mới trong bill cũng tự được thêm vào danh sách với số dư 1.250.000 ₫.
+
+- **Lấy thông tin từ QR:** kéo thả ảnh vào bất cứ đâu trong bảng, dán ảnh hoặc bấm ô QR để chọn. App điền ngân hàng, STK và điền tên nếu QR có tên mà ô Tên đang trống. Dữ liệu chỉ được lưu khi bạn bấm lưu. Nếu tài khoản đã thuộc về người khác, app có nút mở người đó. App không lấy số tiền, nội dung hay số thẻ.
+- **Điền dữ liệu mẫu** tạo đủ 7 người mẫu, điền ô trống của người trùng tên và của những người chưa từng được sửa. Nút này không đổi số dư của người đã có. Toàn bộ thông tin mẫu là giả, STK bắt đầu bằng `DEMO`.
+- **QR nhận tiền** tạo VietQR từ ngân hàng và STK đã lưu, có thể kèm số tiền và nội dung. Nếu STK không bắt đầu bằng `DEMO`, app sẽ cảnh báo trước, vì QR chứa STK thật có thể dùng để chuyển tiền thật trong app ngân hàng.
+- Số dư bạn sửa cũng là số dư khi **Bắt đầu lại**. Nếu số dư thay đổi sau khi mở form, số dư bạn sửa sẽ không được lưu đè lên.
+- **Bắt đầu lại** giữ người dùng đã nhập, đã sửa hoặc đã điền mẫu, nhưng xóa bill và giao dịch. Người chỉ xuất hiện trong bill và chưa được sửa sẽ bị xóa.
+- Không đổi được tên người đã có trong bill. Không xóa được Owner hoặc người đã có bill hay giao dịch. Không đổi tên hoặc xóa được Lan vì dữ liệu mẫu cần người này.
+- Dữ liệu thuộc riêng từng hồ sơ trình duyệt. Nếu xóa dữ liệu trang web của trình duyệt, bạn sẽ không mở lại được danh sách qua app. Dữ liệu vẫn nằm trong `backend/data/pay-agent.db` và không được mã hóa, nên chỉ nhập dữ liệu demo.
+
+### Đưa QR bên ngoài vào
+
+Bấm biểu tượng quét trong cuộc trò chuyện với Linh ở **Tin nhắn**, **Quét QR** trong ví hoặc **Đưa ảnh QR vào** trong khay Pay Agent. Sau đó chọn, kéo thả hoặc dán ảnh PNG, JPG hay WebP, tối đa 10 MB. App đọc được VietQR chuyển tới tài khoản hoặc thẻ và QR do chính app tạo. Nếu ảnh có nhiều mã, hãy chọn mã cần dùng (app đọc tối đa 5 mã).
+
+- Ảnh chỉ được đọc trong trình duyệt. Backend nhận nội dung QR để kiểm tra, và không gửi nội dung này cho AI.
+- Khi bấm **Tiếp tục**, DB trên máy chạy backend lưu tên người nhận, ngân hàng, số tài khoản, số tiền và nội dung. Với thẻ, DB chỉ lưu 4 số cuối.
+- Không sửa được số tiền và nội dung có sẵn trong QR. Nếu QR không có số tiền, bạn cần nhập.
+- App tìm tên theo **cả ngân hàng và số tài khoản** trong database của phiên. Nếu tìm thấy, app hiện tên, và khi xác nhận sẽ cộng tiền demo cho người đó. Nếu không tìm thấy, bạn có thể tự nhập tên. App không tìm tên theo số thẻ.
+- App không tra cứu ở ngân hàng, nên tên người nhận luôn là **chưa xác minh với ngân hàng**. Nếu tên trong QR khác tên trong database, app sẽ cảnh báo. QR không bị lỗi không có nghĩa là người nhận đáng tin.
+- Chuyển tiền là mô phỏng và chỉ thay đổi số dư demo. App chưa hỗ trợ QR cửa hàng và QR riêng của MoMo, và không tự mở liên kết trong QR.
+
+Trong bảng hướng dẫn có ba kịch bản **Chuyển tiền từ QR**, **Quản lý hóa đơn nhóm** và **Quản lý hóa đơn nợ**. Khi dùng thử qua URL ngoài máy local, tính năng mic cần HTTPS và quyền truy cập mic của trình duyệt. Hai nguồn QR có nút **Dùng câu mẫu** để thử bằng ô nhập.
 
 Sau khi cài Google Chrome, dùng `npm test` để chạy kiểm thử trình duyệt và `npm run build` để tạo bản build trong `frontend/dist/`. Test tự bật backend bằng `backend/.venv` với cơ sở dữ liệu riêng, dùng cổng 4173 và 8011. Nếu muốn dùng Chromium của Playwright thay cho Chrome, chạy `npx playwright install chromium` và đặt biến môi trường `PLAYWRIGHT_CHANNEL=chromium`.
 
 Frontend gọi `/api` qua proxy tới `http://127.0.0.1:8010`. Đặt biến `PAY_AGENT_API` nếu backend dùng địa chỉ khác. Sau khi chạy `npm run build` và khởi động lại backend, có thể mở cả web và API tại http://127.0.0.1:8010.
 
-Backend lưu hóa đơn, khoản nợ và giao dịch mô phỏng. Trình duyệt chỉ giữ token của phiên demo, nên link bill dùng được trong cùng hồ sơ trình duyệt. Mỗi lần chuyển mô phỏng sẽ trừ vào số dư demo. **Bắt đầu lại** tạo phiên mới với các mẫu mặc định. Phiên quá 7 ngày được dọn khi backend khởi động.
+Backend lưu hóa đơn, khoản nợ và giao dịch mô phỏng. Trình duyệt chỉ giữ token của phiên demo, nên link bill dùng được trong cùng hồ sơ trình duyệt. Mỗi lần chuyển mô phỏng sẽ trừ vào số dư demo. **Bắt đầu lại** tạo phiên mới với các bill mẫu và giữ người dùng đã nhập. Khi khởi động, backend dọn phiên quá 7 ngày, trừ phiên có người dùng được nhập hoặc sửa.

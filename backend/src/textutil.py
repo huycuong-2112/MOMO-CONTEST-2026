@@ -21,6 +21,11 @@ def fold(text: str) -> str:
     return "".join(_fold_char(char) for char in nfc(text)).lower()
 
 
+def unaccent(text: str) -> str:
+    """Bỏ dấu nhưng giữ chữ hoa: "Tiền Ăn" thành "Tien An"."""
+    return "".join(("D" if char == "Đ" else _fold_char(char)) for char in nfc(text))
+
+
 def name_key(name: str) -> str:
     """Dạng dùng để so tên: "cường" và "Cường" là một, nhưng "Lan" và "Lân" là hai người."""
     return nfc(name).strip().casefold()

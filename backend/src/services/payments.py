@@ -6,8 +6,9 @@ from ..db import Database
 from ..errors import AppError, share_closed
 from ..repositories import accounts, bills, payments
 from ..repositories.accounts import Account
-from ..schemas.api import PrepareIn, PreparedPayment, Receipt
+from ..schemas.api import PrepareExternalIn, PrepareIn, PreparedPayment, QrInfo, Receipt
 from ..textutil import find_amounts, fold, money, nfc
+from . import directory, vietqr
 from .bills import payment_for, require_bill, require_share
 from .reconcile import apply_payment
 
@@ -53,6 +54,54 @@ def prepare(db: Database, agent: Agent, account: Account, body: PrepareIn) -> Pr
     return PreparedPayment(**qr.model_dump(), payment_id=payment_id, provider=provider)
 
 
+def inspect_qr(db: Database, account: Account, payload: str) -> QrInfo:
+    result = vietqr.read(payload)
+    if isinstance(result, vietqr.Unsupported):
+        return QrInfo(kind="unsupported", label=result.label, message=result.message)
+    with db.read() as conn:
+        match = directory.find_recipient(conn, account.session_id, result)
+    differs = bool(match and result.recipient and fold(result.recipient).split() != fold(match["name"]).split())
+    return QrInfo(
+        matched_name=match["name"] if match else None, is_self=True if match and match["id"] == account.id else None,
+        name_differs=differs or None,
+        kind="transfer", label=f"{result.bank_name} · {result.safe_account}", bank_name=result.bank_name,
+        account_number=result.account_number, account_type="card" if result.is_card else "account",
+        amount=result.amount, memo=result.memo, recipient=result.recipient,
+    )
+
+
+def prepare_external(db: Database, account: Account, body: PrepareExternalIn) -> PreparedPayment:
+    """Đọc lại QR gốc, không dùng ngân hàng hay số tài khoản do trình duyệt gửi lên."""
+    qr = vietqr.read(body.payload)
+    if isinstance(qr, vietqr.Unsupported):
+        raise AppError(422, "QR_UNSUPPORTED", qr.message, "payload")
+    # Số tiền và nội dung có sẵn trong QR thì không được sửa.
+    if qr.amount and body.amount not in (None, qr.amount):
+        raise AppError(409, "QR_MISMATCH", f"QR ghi {money(qr.amount)}, không thể đổi số tiền.", "amount")
+    if qr.memo and body.memo not in ("", qr.memo):
+        raise AppError(409, "QR_MISMATCH", "QR đã có nội dung chuyển khoản, không thể đổi.", "memo")
+    amount = qr.amount or body.amount
+    if not amount:
+        raise AppError(422, "AMOUNT_REQUIRED", "QR không có số tiền. Nhập số tiền cần chuyển.", "amount")
+    payment_id = str(uuid4())
+    details = {
+        "memo": qr.memo or body.memo or "Chuyển tiền", "ref": "vietqr:" + qr.bank_bin,
+        "bank_name": qr.bank_name, "account_number": qr.safe_account,
+    }
+    with db.write() as conn:
+        accounts.refresh(conn, account)
+        match = directory.find_recipient(conn, account.session_id, qr)
+        if match and match["id"] == account.id:
+            raise AppError(409, "SELF_TRANSFER", "Đây là tài khoản của bạn. Hãy chọn QR của người khác.", "payload")
+        # Đã tìm thấy trong database thì luôn dùng tên đó, không dùng tên do trình duyệt gửi lên.
+        payee = match["name"] if match else body.recipient or qr.recipient or "Chưa có tên"
+        payments.insert_intent(conn, id=payment_id, session_id=account.session_id, account_id=account.id,
+                               payee=payee, amount=amount, source="upload",
+                               payee_account_id=match["id"] if match else None, **details)
+    return PreparedPayment(to=payee, amount=amount, payment_id=payment_id, provider="code",
+                           recipient_verified=False, recipient_matched=True if match else None, **details)
+
+
 def confirm(db: Database, account: Account, payment_id: str) -> Receipt:
     """Chuyển tiền mô phỏng theo thông tin đã lưu. Gửi lại thì nhận lại biên lai cũ."""
     with db.write() as conn:
@@ -63,27 +112,38 @@ def confirm(db: Database, account: Account, payment_id: str) -> Receipt:
         transaction_id = intent["transaction_id"]
         if not transaction_id:
             transaction_id = "txn-" + str(uuid4())
-            share = creator = None
+            share = receiver = None
             if intent["bill_id"]:
                 bill = require_bill(conn, account, intent["bill_id"])
-                share, creator = require_share(bill, intent["person_id"]), bill.created_by
+                share, receiver = require_share(bill, intent["person_id"]), bill.created_by
                 if share.closed:
                     raise share_closed()
                 if share.remaining != intent["amount"]:
                     raise AppError(409, "AMOUNT_MISMATCH", "Số tiền còn phải trả đã thay đổi. Đọc lại QR rồi thử lại.")
+            elif intent["payee_account_id"]:
+                # Thông tin người nhận có thể đã bị sửa hoặc xóa sau khi thẻ xác nhận được tạo.
+                bank_bin = intent["ref"].removeprefix("vietqr:")
+                match = directory.find(conn, account.session_id, bank_bin, intent["account_number"])
+                if not match or (match["id"], match["name"]) != (intent["payee_account_id"], intent["payee"]):
+                    raise AppError(409, "RECIPIENT_CHANGED", "Thông tin người nhận đã thay đổi. Đọc lại QR rồi thử lại.")
+                receiver = match["id"]
             if current.balance < intent["amount"]:
                 raise AppError(409, "INSUFFICIENT_BALANCE", f"Số dư không đủ. Ví còn {money(current.balance)}.")
             accounts.add_balance(conn, account.id, -intent["amount"])
-            if creator:
-                accounts.add_balance(conn, creator, intent["amount"])
+            if receiver:
+                accounts.add_balance(conn, receiver, intent["amount"])
             outcome = apply_payment(conn, account.session_id, share, intent["amount"], "wallet") if share else "receipt"
+            target = f' · {intent["bank_name"]} {intent["account_number"]}' if intent["bank_name"] else ""
             payments.insert_transaction(
                 conn, session_id=account.session_id, id=transaction_id, origin="wallet", payer_account_id=account.id,
-                payee_account_id=creator, amount=intent["amount"], content=f'{intent["memo"]} {intent["ref"]}',
+                payee_account_id=receiver, amount=intent["amount"], content=f'{intent["memo"]} {intent["ref"]}{target}',
                 bill_id=intent["bill_id"], person_id=intent["person_id"], outcome=outcome,
             )
             payments.complete_intent(conn, payment_id, transaction_id)
             accounts.audit(conn, account, "payment_confirmed", payment_id=payment_id,
                            transaction_id=transaction_id, amount=intent["amount"], outcome=outcome)
         return Receipt(to=intent["payee"], amount=intent["amount"], memo=intent["memo"], ref=intent["ref"],
-                       payment_id=payment_id, transaction_id=transaction_id)
+                       payment_id=payment_id, transaction_id=transaction_id,
+                       bank_name=intent["bank_name"], account_number=intent["account_number"],
+                       recipient_verified=False if intent["bank_name"] else None,
+                       recipient_matched=True if intent["payee_account_id"] else None)
