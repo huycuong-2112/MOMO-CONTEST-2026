@@ -1,12 +1,12 @@
 # Kế hoạch tích hợp backend Pay Agent
 
-Tài liệu này dùng để frontend và backend thống nhất hành vi trước khi dựng lại giao diện. Tên thực thể và dữ liệu dưới đây là đề xuất để hai bên chốt hợp đồng API. Mã nguồn và backend sẽ được triển khai ở các đợt sau.
+Tài liệu này dùng để bàn giao bản frontend đang chạy và thống nhất hợp đồng API trước khi nối backend. Tên endpoint và dữ liệu trong phần hợp đồng v1 là đề xuất để frontend và backend review cùng nhau.
 
 ## Hiện trạng demo
 
-Prototype Figma mô phỏng tương tác giữa hai máy và cập nhật bảng **Tiến trình kỹ thuật** theo thao tác. Bản web hiện giữ trạng thái riêng cho hai máy trong bộ nhớ trình duyệt. Bản đó đọc QR từ ảnh mẫu bằng jsQR, dùng bộ phân loại ý định cục bộ và dùng tính năng nhận giọng nói của trình duyệt nếu được hỗ trợ. Kết quả chuyển khoản là giả lập. Việc lưu lâu dài, đối soát và đồng bộ kết quả giữa hai tài khoản cần backend.
+Prototype Figma mô phỏng tương tác giữa hai máy và cập nhật bảng **Tiến trình kỹ thuật** theo thao tác. Bản web hiện giữ trạng thái màn hình riêng cho hai máy, lưu hóa đơn và khoản nợ bằng localStorage. Trình duyệt đọc QR từ ảnh mẫu bằng jsQR, xử lý câu lệnh bằng quy tắc cục bộ và nhận giọng nói khi trình duyệt hỗ trợ. Kết quả chuyển khoản là giả lập. Việc lưu lâu dài, đối soát và đồng bộ kết quả giữa hai tài khoản cần backend.
 
-Luồng đề xuất tham chiếu `flow.html` của nhóm và [prototype Figma](https://www.figma.com/proto/60FhU9wo9tetg0vLQuo0x6/Pay-Agent?page-id=0%3A1&node-id=2-374&starting-point-node-id=2%3A374&scaling=contain). Demo tích hợp dùng danh tính Owner và Payer đã có sẵn. Hai nguồn QR là **Tin nhắn** và **Tiền điện nước**.
+Luồng đề xuất tham chiếu tài liệu `flow.html` nội bộ của nhóm và [prototype Figma](https://www.figma.com/proto/60FhU9wo9tetg0vLQuo0x6/Pay-Agent?page-id=0%3A1&node-id=2-374&starting-point-node-id=2%3A374&scaling=contain). Demo tích hợp dùng danh tính Owner và Payer đã có sẵn. Hai nguồn QR là **Tin nhắn** và **Tiền điện nước**.
 
 ## Ưu tiên 1 · Luồng demo chính
 
@@ -60,12 +60,78 @@ Luồng đề xuất tham chiếu `flow.html` của nhóm và [prototype Figma](
 
 Mỗi sự kiện cần đủ thông tin để gắn đúng lượt thử, máy và bước. Nghiệm thu bằng cách tạo độ trễ và lỗi cho thao tác lưu khoản, rồi kiểm tra các trạng thái **Đang làm**, **Xong** và lỗi. Bắt đầu lại phiên thử đưa bảng về trạng thái chờ. Hai lượt thử song song phải hiện sự kiện đúng máy.
 
-## Các điểm cần hai bên chốt trước khi làm frontend
+## Các điểm cần hai bên chốt trước khi nối backend
 
 - Framework, cơ sở dữ liệu, cách chạy local và nguồn dữ liệu demo. Chốt cách cấp phiên Owner/Payer và cách xác định phần Payer được lưu hoặc thanh toán.
 - Tên endpoint, trường bắt buộc, mã lỗi và ví dụ phản hồi cho ba luồng ưu tiên 1. Chuẩn bị dữ liệu cố định để frontend tích hợp và backend nghiệm thu cùng một kịch bản.
 - Cách lấy tiến trình giữa hai máy. Phản hồi trực tiếp có thể đủ cho thao tác do chính máy đó gửi. Các cập nhật phát sinh từ máy còn lại cần cách truy vấn hoặc nhận sự kiện đã thống nhất.
 - Phạm vi nhà cung cấp AI và giao dịch demo. Chốt nơi nhận dạng giọng nói, nơi đọc QR, thời điểm mô phỏng ghi giao dịch và loại dữ liệu được đưa vào sự kiện tiến trình.
+
+## Hợp đồng API Ghi nợ v1 · Đề xuất để hai bên review
+
+Phần này mô tả API dự kiến. Frontend hiện vẫn dùng dịch vụ mẫu trong [demo.ts](../frontend/src/lib/demo.ts). Các tên endpoint, cách cấp phiên và ví dụ JSON dưới đây cần hai bên xác nhận trước khi nối HTTP.
+
+### Điểm vào và quyền truy cập
+
+| Thao tác | Endpoint đề xuất | Phản hồi |
+| --- | --- | --- |
+| Mở bill theo mã từ link | `GET /api/v1/bills/{billId}` | `200` với thông tin bill và các phần đã chia. |
+| Ghi nợ một phần | `PUT /api/v1/me/debts/{billId}/{personId}` | `201` khi lưu mới, `200` nếu phần này đã được lưu vào tài khoản hiện tại. Cả hai trả cùng cấu trúc thẻ nợ. |
+| Xem danh sách Cần trả | `GET /api/v1/me/debts?sort=recent` | `200` với mảng thẻ của tài khoản hiện tại. Danh sách trống trả `[]`. |
+
+- Các request dùng phiên demo. Backend xác định tài khoản từ phiên và xác minh phần đã chọn thuộc về tài khoản đó trước khi cho ghi nợ. Frontend gửi mã bill và mã phần qua URL. Backend lấy số tiền và người nhận từ bill đã lưu.
+- Giá trị `personId` là mã phần trong phạm vi một bill, dùng để khớp với frontend hiện tại. Cặp `billId` và `personId` cùng tài khoản xác định một thẻ. Lặp thao tác lưu phải trả đúng mã thẻ và thời điểm lưu đã có, kể cả khi request đầu đã ghi thành công nhưng trình duyệt mất kết nối.
+- `sort` mặc định là `recent`. `oldest` xếp theo khoản được lưu lâu nhất trong bản demo, `amount` xếp số tiền giảm dần và `reminders` xếp số lần nhắc giảm dần. Khi bằng nhau, ưu tiên khoản lưu mới hơn, sau đó dùng mã khoản để ổn định thứ tự.
+- Phạm vi đề xuất là phiên demo đã xác thực. Việc cho người ngoài phiên mở link bill cần một quyết định riêng về dữ liệu được phép hiển thị.
+
+### Ví dụ phản hồi
+
+`GET /api/v1/bills/ca-phe` trả bill bên dưới. Tên trường và kiểu dữ liệu bám frontend, tiền là số nguyên VND.
+
+```json
+{
+  "id": "ca-phe",
+  "title": "Cà phê",
+  "owner": "Linh",
+  "note": "Chia đều cho ba người",
+  "total": 255000,
+  "people": [
+    { "id": "lan", "name": "Lan", "amount": 85000, "paid": false, "reminders": 3 },
+    { "id": "linh", "name": "Linh", "amount": 85000, "paid": true, "reminders": 0 },
+    { "id": "minh", "name": "Minh", "amount": 85000, "paid": false, "reminders": 0 }
+  ]
+}
+```
+
+`PUT /api/v1/me/debts/ca-phe/lan` dùng URL và phiên để xử lý, với body rỗng. Phản hồi của thao tác lưu là một thẻ như sau. API danh sách trả mảng chứa các thẻ cùng cấu trúc. `savedAt` là Unix timestamp tính bằng mili giây.
+
+```json
+{
+  "id": "ca-phe:lan",
+  "billId": "ca-phe",
+  "personId": "lan",
+  "title": "Cà phê",
+  "recipient": "Linh",
+  "amount": 85000,
+  "savedAt": 1795996800000,
+  "reminders": 3
+}
+```
+
+### Mã lỗi và cách frontend hiển thị
+
+| HTTP | `code` đề xuất | Hành vi |
+| --- | --- | --- |
+| `401` | `SESSION_REQUIRED` | Yêu cầu mở lại phiên demo. |
+| `403` | `SHARE_NOT_ALLOWED` | Báo phần này không thuộc tài khoản đang thử. |
+| `404` | `BILL_NOT_FOUND` hoặc `SHARE_NOT_FOUND` | Báo bill hoặc phần tiền không còn truy cập được. |
+| `409` | `SHARE_CLOSED` | Báo phần này đã thanh toán hoặc không còn mở. |
+| `400` | `INVALID_SORT` | Giữ danh sách đang thấy và báo cách sắp xếp không hợp lệ. |
+| `503` | `SERVICE_UNAVAILABLE` | Giữ nguyên màn hình và cho thử lại. |
+
+Ví dụ lỗi trả JSON `{"code":"SHARE_CLOSED","message":"Phần này đã được thanh toán."}`. Bấm **Ghi nợ** chỉ chuyển tiến trình sang **Đang làm**. Frontend mở **Cần trả** và làm nổi thẻ sau khi nhận kết quả lưu. Nếu lưu thành công nhưng lần tải danh sách sau đó lỗi, thử tải danh sách lại hoặc gửi lại thao tác lưu theo cùng mã phần.
+
+**Kịch bản nghiệm thu chung:** Đăng nhập phiên Payer của Lan, mở bill Cà phê và lưu phần **85.000 ₫**. Tải lại rồi kiểm tra có đúng một khoản. Gửi lại cùng thao tác và kiểm tra mã khoản cùng `savedAt` giữ nguyên. Thử lưu phần Minh bằng phiên Lan để kiểm tra quyền. Dùng thêm các khoản **Vé xem phim** và **Taxi** để kiểm tra ba cách sắp xếp trên cùng bộ dữ liệu.
 
 ## Bản frontend đang chạy
 
