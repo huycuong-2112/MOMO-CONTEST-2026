@@ -1,0 +1,168 @@
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { toggleUser, userToggles } from './helpers'
+
+const phone = (page: Page, name: string) => page.getByRole('region', { name: 'Máy ' + name, exact: true })
+const card = (device: Locator) => device.locator('.bill-draft')
+const said = 'tạo bill cho tôi, và cường 1 và nguyên 2 , số tiền 300k, cường 1 200k, nguyên 2 50k và còn lại của tôi. tạo bill nhóm'
+async function say(device: Locator, text: string) {
+  await device.getByRole('textbox', { name: 'Nhắn Pay Agent' }).fill(text)
+  await device.getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
+}
+async function openAgent(page: Page, app?: string) {
+  await toggleUser(page, 'Mai')
+  const mai = phone(page, 'Mai')
+  if (app) await mai.getByRole('button', { name: app }).click()
+  await mai.getByRole('button', { name: 'Mở Pay Agent' }).click()
+  return mai
+}
+type Call = { path: string; text: string; history?: { role: string; text: string }[] }
+/** Giả Groq ở hai bước hiểu yêu cầu và lập quy tắc chia. Phần tạo bill vẫn dùng backend thật. */
+async function fakeGroq(page: Page, split: (text: string) => object) {
+  const calls: Call[] = []
+  await page.addInitScript(() => localStorage.setItem('pay-agent-ai-consent-v1', 'groq:yes'))
+  await page.route('**/api/v1/health', route => route.fulfill({ json: { status: 'ok', agentProvider: 'groq' } }))
+  await page.route(/\/agent\/(messages|split)$/, route => {
+    const path = route.request().url().split('/').at(-1)!
+    const body = route.request().postDataJSON() as Call
+    calls.push({ ...body, path })
+    if (path === 'messages') {
+      const kind = /^thôi/.test(body.text) ? 'other' : 'create_bill'
+      return route.fulfill({ json: { kind, reply: kind === 'other' ? 'Ok bạn.' : 'x', provider: 'groq' } })
+    }
+    const result = split(body.text)
+    return route.fulfill({ status: 'code' in result ? 422 : 200, json: result })
+  })
+  await page.goto('/')
+  return calls
+}
+const bill = (people: [string, number][], title = 'Bill nhóm') => ({
+  title, owner: 'Mai', provider: 'groq', total: people.reduce((sum, [, amount]) => sum + amount, 0),
+  people: people.map(([name, amount], index) => ({ id: 'person-' + index, name, amount, paid: name === 'Mai', reminders: 0 })),
+})
+
+test('the exact request becomes a draft, then a real bill only after confirmation', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await fakeGroq(page, () => bill([['Mai', 50000], ['Cường 1', 200000], ['Nguyên 2', 50000]]))
+  const creates: string[] = []
+  page.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/api/v1/bills')) creates.push(request.url()) })
+  const mai = await openAgent(page)
+  await say(mai, said)
+  await expect(card(mai)).toContainText('Bản nháp bill')
+  await expect(card(mai).locator('li')).toHaveText(['Mai (bạn)50.000 ₫', 'Cường 1200.000 ₫', 'Nguyên 250.000 ₫'])
+  await expect(card(mai)).toContainText('sẽ được thêm khi tạo bill: Cường 1, Nguyên 2')
+  await expect(mai.getByText('Bạn chưa có bill vừa tạo.')).toHaveCount(0)
+  expect(creates).toEqual([])
+  await page.mouse.move(0, 0)
+  await page.screenshot({ path: info.outputPath('bill-draft.png'), animations: 'disabled' })
+  await card(mai).getByRole('button', { name: 'Xác nhận tạo bill' }).click()
+  await expect(card(mai)).toContainText('✓ Đã tạo bill')
+  await expect(card(mai).getByRole('textbox', { name: 'Link bill vừa tạo' })).toHaveValue(/\?bill=/)
+  await expect(userToggles(page).getByRole('button')).toHaveText(['Mai', 'Lan', 'Cường 11', 'Nguyên 21'])
+  await card(mai).getByRole('button', { name: 'Xem bill' }).scrollIntoViewIfNeeded()
+  await page.screenshot({ path: info.outputPath('bill-created.png'), animations: 'disabled' })
+  await toggleUser(page, 'Cường 1')
+  await expect(phone(page, 'Cường 1').locator('.notice')).toContainText('Bill nhóm · 200.000 ₫')
+  await card(mai).getByRole('button', { name: 'Xem bill' }).click()
+  await expect(mai.getByText('Bạn là Owner của bill này')).toBeVisible()
+  await expect(mai.locator('.bill-summary')).toContainText('Còn phải thu250.000')
+})
+
+test('rules can create an even bill without any AI', async ({ page }) => {
+  await page.goto('/')
+  const mai = await openAgent(page)
+  await say(mai, 'Tạo bill Ăn tối 360 nghìn, chia đều cho Lan và Cường')
+  await expect(card(mai).locator('li')).toHaveText(['Mai (bạn)120.000 ₫', 'Lan120.000 ₫', 'Cường120.000 ₫'])
+  await expect(card(mai)).toContainText('sẽ được thêm khi tạo bill: Cường.')
+  await expect(mai.getByText(/bằng Groq/)).toHaveCount(0)
+  await card(mai).getByRole('button', { name: 'Xác nhận tạo bill' }).click()
+  await expect(card(mai)).toContainText('✓ Đã tạo bill')
+})
+
+for (const app of [undefined, 'Tiền điện nước']) {
+  test('missing details are asked for and kept ' + (app ? 'on a QR screen' : 'in the normal tray'), async ({ page }) => {
+    const calls = await fakeGroq(page, text => text.includes('360') ? bill([['Mai', 120000], ['Lan', 240000]], 'Ăn tối')
+      : { code: 'INTENT_UNCLEAR', message: 'Tổng bill là bao nhiêu?' })
+    const mai = await openAgent(page, app)
+    const first = 'Tạo bill Ăn tối cho tôi và Lan'
+    await say(mai, first)
+    await expect(mai.locator('.agent-reply')).toHaveText(['Tổng bill là bao nhiêu?'])
+    await expect(card(mai)).toHaveCount(0)
+    await say(mai, '360 nghìn')
+    await expect(card(mai)).toContainText('Ăn tối')
+    expect(calls[2].history).toEqual([{ role: 'user', text: first }, { role: 'assistant', text: 'Bạn bổ sung thông tin còn thiếu để tạo bill nhé.' }])
+    expect(calls[3]).toMatchObject({ path: 'split', text: first + '. 360 nghìn' })
+    await expect(mai.locator('.receipt:not(.bill-draft)')).toHaveCount(0) // không nhầm thành chuyển tiền
+  })
+}
+
+test('a new bill request or a refusal does not reuse the unfinished one', async ({ page }) => {
+  const calls = await fakeGroq(page, () => ({ code: 'INTENT_UNCLEAR', message: 'Tổng bill là bao nhiêu?' }))
+  const mai = await openAgent(page)
+  await say(mai, 'Tạo bill Ăn tối cho tôi và Lan')
+  await expect(mai.locator('.agent-reply')).toHaveCount(1)
+  await say(mai, 'Tạo bill taxi cho tôi và Minh')
+  await expect(mai.locator('.agent-reply')).toHaveCount(2)
+  expect(calls.at(-1)!.text).toBe('Tạo bill taxi cho tôi và Minh')
+  await say(mai, 'thôi không tạo nữa')
+  await expect(mai.getByText('Ok bạn.')).toBeVisible()
+  await say(mai, '100k')
+  await expect(mai.locator('.agent-reply')).toHaveCount(4)
+  expect(calls.at(-1)!.text).toBe('100k')
+})
+
+test('a draft can be edited or cancelled before anything is saved', async ({ page }) => {
+  await fakeGroq(page, () => bill([['Mai', 50000], ['Lan', 250000]]))
+  const mai = await openAgent(page)
+  await say(mai, said)
+  await card(mai).getByRole('button', { name: 'Hủy' }).click()
+  await expect(card(mai)).toContainText('Đã hủy bản nháp')
+  await expect(card(mai).getByRole('button')).toHaveCount(0)
+  await say(mai, 'Tạo bill khác')
+  await card(mai).last().getByRole('button', { name: 'Sửa chi tiết' }).click()
+  await expect(mai.getByRole('heading', { name: 'Kiểm tra cách chia' })).toBeVisible()
+  await expect(mai.locator('.bill-person').last()).toContainText('250.000 ₫')
+  await mai.getByRole('button', { name: 'Xác nhận tạo bill' }).click()
+  await expect(mai.getByRole('heading', { name: 'Chi tiết bill' })).toBeVisible()
+  await mai.getByRole('button', { name: 'Quay lại' }).click()
+  await expect(mai.locator('.debt-card')).toHaveCount(1)
+})
+
+test('a lost reply creates one bill even after closing and reopening the tray', async ({ page }) => {
+  await fakeGroq(page, () => bill([['Mai', 50000], ['Lan', 250000]]))
+  let calls = 0
+  await page.route('**/api/v1/bills', async route => {
+    if (++calls > 1) return route.continue()
+    await route.fetch()
+    await route.abort()
+  })
+  const mai = await openAgent(page, 'Tiền điện nước')
+  await say(mai, said)
+  await card(mai).getByRole('button', { name: 'Xác nhận tạo bill' }).click()
+  await expect(card(mai).getByRole('alert')).toContainText('Không kết nối được máy chủ')
+  await mai.getByRole('button', { name: 'Đóng Pay Agent' }).click()
+  await mai.getByRole('button', { name: 'Mở Pay Agent' }).click()
+  await card(mai).getByRole('button', { name: 'Xác nhận tạo bill' }).click()
+  await expect(card(mai)).toContainText('✓ Đã tạo bill')
+  await card(mai).getByRole('button', { name: 'Xem bill' }).click()
+  await mai.getByRole('button', { name: 'Quay lại' }).click()
+  await expect(mai.locator('.debt-card')).toHaveCount(1)
+})
+
+test('a bill draft fits a 320px phone', async ({ page }, info) => {
+  await page.setViewportSize({ width: 320, height: 844 })
+  await fakeGroq(page, () => bill([['Mai', 50000], ['Nguyễn Trần Hoàng Minh Phương Anh', 200000], ['Lan', 50000]]))
+  const mai = await openAgent(page)
+  await say(mai, said)
+  await expect(card(mai)).toBeVisible()
+  await card(mai).getByRole('button', { name: 'Xác nhận tạo bill' }).scrollIntoViewIfNeeded()
+  await expect(mai.getByRole('textbox', { name: 'Nhắn Pay Agent' })).toBeInViewport()
+  expect(await mai.locator('.phone-screen').evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
+  // Số tiền phải hiện đủ trong thẻ, kể cả khi tên dài.
+  const box = (await card(mai).boundingBox())!
+  for (const amount of await card(mai).locator('li b').all()) {
+    const item = (await amount.boundingBox())!
+    expect(item.x + item.width).toBeLessThanOrEqual(box.x + box.width - 5)
+    expect(await amount.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
+  }
+  await mai.screenshot({ path: info.outputPath('bill-small.png'), animations: 'disabled' })
+})

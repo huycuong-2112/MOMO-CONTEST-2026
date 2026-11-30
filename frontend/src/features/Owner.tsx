@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { AppHeader, Icon } from '../components/ui'
 import { AgentSheet, Inbox } from './PhoneHome'
-import { demoApi, money, newDraft, newRequestKey, ownName, remaining, roleText, withOwner, withPeople, type Bill, type Person } from '../lib/demo'
-import { listen } from '../lib/speech'
+import { demoApi, money, newDraft, newRequestKey, ownName, remaining, roleText, withOwner, withPeople, type Bill, type BillDraft, type Person } from '../lib/demo'
 import { useDemoRequest } from './useDemoRequest'
 import { useLiveData } from './useLiveData'
+import { MicNote, useMic } from './useMic'
 import type { UpdateGuide } from '../routes/App'
 
 type ManagerView = 'draft' | 'review' | 'bill' | 'edit' | 'copied' | 'inbox' | 'thread' | 'remind' | 'sent'
@@ -17,9 +17,9 @@ function paymentStatus(person: Person, owner: string) {
   if (person.status === 'overpaid') return '✓ Đã trả · Dư ' + money((person.paidAmount ?? person.amount) - person.amount)
   return '✓ Đã trả' + (person.name === owner ? ' · Phần của bạn' : '')
 }
-export function BillManager({ account, name, others, bill, empty, back, update }: { account: string; name: string; others: string[]; bill?: Bill; empty: boolean; back: () => void; update: UpdateGuide }) {
-  const [view, setView] = useState<ManagerView>(bill ? 'bill' : 'draft')
-  const [draft, setDraft] = useState<Bill>(() => bill ?? { ...newDraft(name, others), ...(empty ? { title: '', note: '' } : {}) })
+export function BillManager({ account, name, others, bill, prepared, empty, back, update }: { account: string; name: string; others: string[]; bill?: Bill; prepared?: BillDraft; empty: boolean; back: () => void; update: UpdateGuide }) {
+  const [view, setView] = useState<ManagerView>(bill ? 'bill' : prepared ? 'review' : 'draft')
+  const [draft, setDraft] = useState<Bill>(() => bill ?? prepared?.bill ?? { ...newDraft(name, others), ...(empty ? { title: '', note: '' } : {}) })
   const [field, setField] = useState<EditField>()
   const [editedValue, setEditedValue] = useState('')
   const [recipient, setRecipient] = useState('')
@@ -31,14 +31,13 @@ export function BillManager({ account, name, others, bill, empty, back, update }
   const [linkOpen, setLinkOpen] = useState(false)
   const [copied, setCopied] = useState(false)
   const [voice, setVoice] = useState(false)
-  const [choosingInput, setChoosingInput] = useState(empty && !bill)
-  const [listening, setListening] = useState(false)
+  const [choosingInput, setChoosingInput] = useState(empty && !bill && !prepared)
   const [said, setSaid] = useState('')
   const [message, setMessage] = useState('')
-  const mic = useRef<ReturnType<typeof listen> | null>(null)
   const request = useDemoRequest()
-  const [requestKey] = useState(newRequestKey)
-  useEffect(() => () => { mic.current?.cancel(); setListening(false) }, [])
+  // Bản nháp từ chat giữ mã của nó, để không tạo hai bill nếu đã xác nhận trong chat.
+  const [requestKey] = useState(() => prepared?.key ?? newRequestKey())
+  const mic = useMic(account, setSaid, request.setError)
   const reminding = draft.people.find(person => person.id === recipient)
   const outstanding = draft.people.reduce((sum, person) => sum + remaining(person), 0)
   // Chỉ cập nhật bill đã lưu, không đụng tới bản nháp đang sửa.
@@ -46,7 +45,7 @@ export function BillManager({ account, name, others, bill, empty, back, update }
     item => setDraft(previous => previous.id === item.id ? item : previous))
   function goBack() {
     request.clear(); setMessage(''); setLinkOpen(false)
-    if (view === 'draft' && voice) { mic.current?.cancel(); setListening(false); setVoice(false) }
+    if (view === 'draft' && voice) { mic.cancel(); setVoice(false) }
     else if (view === 'draft' || view === 'bill') back()
     else if (view === 'review') setView('draft')
     else if (view === 'edit') { if (field) setField(undefined); else setView('review') }
@@ -73,21 +72,8 @@ export function BillManager({ account, name, others, bill, empty, back, update }
   }
   function applyVoice() {
     void request.run(signal => demoApi.draftFromText(said, draft, signal, account), parsed => {
-      mic.current?.cancel()
-      setListening(false); setDraft(parsed); showReview()
+      mic.cancel(); setDraft(parsed); showReview()
     })
-  }
-  function record() {
-    request.setError('')
-    if (listening) {
-      mic.current?.stop(); setListening(false)
-      return
-    }
-    mic.current?.cancel()
-    try {
-      mic.current = listen(setSaid, message => { setListening(false); request.setError(message) }, () => setListening(false))
-      setListening(true)
-    } catch (error) { request.setError((error as Error).message) }
   }
   function createBill() {
     update('group', 3, 'Đang lưu hóa đơn…')
@@ -158,13 +144,13 @@ export function BillManager({ account, name, others, bill, empty, back, update }
           : <button className="primary" onClick={() => { setMessage(''); setView('bill') }}>Xong</button>}
       </div>}
       {view === 'draft' && voice && <div className="stack bill-voice">
-        <button className="voice" type="button" onClick={record}><Icon name="mic"/>{listening ? 'Xong ghi âm' : 'Bấm mic'}</button>
-        {listening && <small role="status">Đang nghe… Bấm Xong ghi âm khi bạn nói xong.</small>}
+        <button className="voice" type="button" disabled={mic.state === 'starting' || mic.state === 'working'} onClick={mic.toggle}><Icon name="mic"/>{mic.state === 'listening' ? 'Xong ghi âm' : 'Bấm mic'}</button>
+        <MicNote mic={mic}/>
         <div className="card soft"><small>Câu nói mẫu</small><p>“{voiceSample}”</p><button type="button" onClick={() => {
-          mic.current?.cancel(); setListening(false); request.setError(''); setSaid(voiceSample)
+          mic.cancel(); request.setError(''); setSaid(voiceSample)
         }}>Dùng câu mẫu</button></div>
         <label>Yêu cầu chia tiền<textarea placeholder="Nội dung bạn vừa nói…" value={said} onChange={event => setSaid(event.target.value)}/></label>
-        <button className="primary" type="button" disabled={!said.trim() || listening || request.busy} onClick={applyVoice}>Xem cách chia</button>
+        <button className="primary" type="button" disabled={!said.trim() || mic.state !== 'idle' || request.busy} onClick={applyVoice}>Xem cách chia</button>
         <button type="button" onClick={goBack}>Quay lại nhập tay</button>
       </div>}
       {view === 'draft' && !voice && <form className="stack" onSubmit={review}>

@@ -9,7 +9,7 @@ from ..schemas.api import AgentMessageIn, AgentMessageOut, AgentSplitIn, AgentSp
 from ..textutil import is_self, money, nfc, same_name
 from .bills import share_path
 from .debts import SORTS
-from .splitting import allocate
+from .splitting import split_item
 from .wallet import summarize
 
 
@@ -22,13 +22,18 @@ def draft_split(db: Database, agent: Agent, account: Account, body: AgentSplitIn
     if plan.clarification:
         raise _unclear(plan.clarification)
 
+    with db.read() as conn:
+        # Viết khác hoa thường thì dùng đúng tên trong database, để không tạo thêm người mới.
+        saved = {nfc(name).casefold(): accounts.by_name(conn, account.session_id, name) for name in plan.members}
+
     def named(name: str) -> str:
-        return account.name if is_self(name) else name
+        user = saved.get(nfc(name).casefold())
+        return account.name if is_self(name) else user.name if user else name
 
     members = [named(name) for name in plan.members]
     if len({nfc(name).casefold() for name in members}) != len(members):
         raise _unclear(f"Tên {account.name} xuất hiện hai lần. Kiểm tra lại câu rồi thử lại.")
-    items = [(item.amount, [(named(part.name), part.weight) for part in item.participants]) for item in plan.items]
+    items = [(item.amount, [(named(part.name), part.weight, part.amount) for part in item.participants]) for item in plan.items]
     with db.read() as conn:
         def available(name: str) -> bool:
             user = accounts.by_name(conn, account.session_id, name)
@@ -41,14 +46,22 @@ def draft_split(db: Database, agent: Agent, account: Account, body: AgentSplitIn
             owner = body.owner if body.owner and available(body.owner) else account.name
             # Chủ bill cũng chia chung. Chỉ tự thêm khi biết chắc phần của họ bằng những người khác.
             shared = [parts for _, parts in items if len(parts) == len(members)]
-            if not shared or any(len({weight for _, weight in parts}) > 1 for parts in shared):
+            uneven = any(len({weight for _, weight, _ in parts}) > 1 or any(fixed for *_, fixed in parts) for parts in shared)
+            if not shared or uneven:
                 raise _unclear(f"Mình chưa rõ phần của {owner}. Thêm {owner} vào câu rồi thử lại.")
             for parts in shared:
-                parts.insert(0, (owner, parts[0][1]))
+                parts.insert(0, (owner, parts[0][1], None))
             members.insert(0, owner)
     amounts = {nfc(name).casefold(): 0 for name in members}
     for total, parts in items:
-        for (name, _), part in zip(parts, allocate(total, [weight for _, weight in parts]), strict=True):
+        shares = split_item(total, [(weight, fixed) for _, weight, fixed in parts])
+        if not shares:
+            fixed_total = sum(fixed or 0 for *_, fixed in parts)
+            if not fixed_total:
+                raise _unclear("Số tiền quá nhỏ để chia cho từng người.")
+            raise _unclear(f"Các phần đã nói cộng lại là {money(fixed_total)}, chưa khớp với tổng {money(total)}. "
+                           "Kiểm tra lại số tiền từng người.")
+        for (name, *_), part in zip(parts, shares, strict=True):
             amounts[nfc(name).casefold()] += part
     if min(amounts.values()) < 1:
         raise _unclear("Số tiền quá nhỏ để chia cho từng người.")
@@ -76,6 +89,9 @@ def answer(db: Database, agent: Agent, account: Account, body: AgentMessageIn) -
                 reply = "Bạn chưa có bill vừa tạo."
         elif question.kind == QuestionKind.READ_QR:
             reply = "Mình chưa thấy mã QR trên màn hình này. Bạn mở màn hình có mã QR rồi gọi mình lại nhé."
+        elif question.kind == QuestionKind.CREATE_BILL:
+            # Khay Agent tiếp tục gọi /agent/split để lập bản nháp. Ở đây không lưu gì.
+            reply = "Mình sẽ lập bản nháp để bạn kiểm tra trước khi tạo bill."
         elif question.kind == QuestionKind.TRANSFER:
             # Khay có QR tự chuyển câu này sang bước kiểm tra giao dịch. Ở đây không tạo giao dịch nào.
             reply = "Hãy mở màn hình có mã QR rồi nhắn lại, hoặc mở ví Pay Agent và bấm Chuyển tiền."

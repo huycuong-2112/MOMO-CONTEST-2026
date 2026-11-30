@@ -7,6 +7,8 @@ from ..types import PaymentIntent, Question, QuestionKind, SplitItem, SplitParti
 _TRANSFER = re.compile(r"\b(?:chuyen|tra|thanh toan|gui|quet)\b")
 _NOT_SCAN = re.compile(r"\b(?:đừng|không|chưa|thôi)\s+(?:\S+\s+){0,2}(?:quét|đọc|tìm|scan|check)")
 _PAY = re.compile(r"\b(?:chuyen|thanh toan|bank|gui tien|tra(?! (?:loi|cuu)))\b")
+_CREATE = re.compile(r"\b(?:tao|lap)\s+(?:\w+\s+){0,3}?(?:bill|hoa don)\b|\bchia\s+(?:deu|bill|tien|hoa don)\b")
+_NOT_CREATE = re.compile(r"\b(?:đừng|không|chưa|thôi)\s+(?:\S+\s+){0,2}(?:tạo|lập|chia)")
 _HOW = re.compile(r"\b(?:cach|lam sao|the nao)\b")
 _SCAN = re.compile(
     r"^(?=.*\bqr\b).*\b(?:quet|scan|doc|tim|check|nhan dien|thu)\b"
@@ -19,6 +21,11 @@ def _asks_to_scan(text: str) -> bool:
     """Dự phòng khi không dùng được AI. Không nhận câu từ chối hoặc câu hỏi cách dùng."""
     plain = fold(text).strip().replace("kiem tra", "check")
     return not _NOT_SCAN.search(nfc(text).lower()) and not _HOW.search(plain) and bool(_SCAN.search(plain))
+
+
+def _asks_to_create_bill(text: str) -> bool:
+    plain = fold(text)
+    return not _NOT_CREATE.search(nfc(text).lower()) and not _HOW.search(plain) and bool(_CREATE.search(plain))
 
 
 def _asks_to_pay(text: str) -> bool:
@@ -62,7 +69,9 @@ class RulesProvider:
 
     def parse_question(self, text: str, history=()) -> Question:
         original = nfc(text).lower()
-        if "link" in original:
+        if _asks_to_create_bill(text):
+            kind = QuestionKind.CREATE_BILL
+        elif "link" in original:
             kind = QuestionKind.BILL_LINK
         elif re.search(r"ai.+nợ tôi", original):
             kind = QuestionKind.RECEIVABLES

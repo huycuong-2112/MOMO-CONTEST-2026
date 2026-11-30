@@ -339,6 +339,7 @@ test('a hidden phone stops its microphone and a late answer is not left loading'
   await cuong.getByRole('textbox', { name: 'Nhắn Pay Agent' }).fill('Thống kê')
   await cuong.getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
   await cuong.getByRole('button', { name: 'Nói với Pay Agent' }).click()
+  await expect(cuong.getByRole('button', { name: 'Xong ghi âm' })).toBeVisible()
   await toggleUser(page, 'Cường')
   await expect(page.locator('html')).toHaveAttribute('data-mic-stopped', 'yes')
   await toggleUser(page, 'Cường')

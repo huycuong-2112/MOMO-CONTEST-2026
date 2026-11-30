@@ -10,6 +10,8 @@ import { useImageDrop } from './useImageDrop'
 // demo: QR do chính app tạo, ví dụ ảnh chụp phần tiền trong bill.
 export type Code = { payload: string; info: QrInfo; demo?: Payment }
 
+/** QR ngân hàng của người chưa có trong database. Backend cũng từ chối, đây chỉ để báo sớm. */
+export const isUnknown = (code?: Code) => !!code && !code.demo && code.info.kind === 'transfer' && !code.info.matchedName
 export function inspectCodes(codes: string[], signal: AbortSignal, account: string): Promise<Code[]> {
   return Promise.all(codes.map(async payload => {
     const demo = parseDemoQr(payload)
@@ -31,7 +33,6 @@ export function QrTransfer({ account, initial, close }: { account: string; initi
   const [preview, setPreview] = useState('')
   const [codes, setCodes] = useState<Code[]>([])
   const [chosen, setChosen] = useState<Code>()
-  const [recipient, setRecipient] = useState('')
   const [amount, setAmount] = useState('')
   const [memo, setMemo] = useState('')
   const [transfer, setTransfer] = useState<PreparedPayment>()
@@ -44,11 +45,11 @@ export function QrTransfer({ account, initial, close }: { account: string; initi
   function reset() {
     request.clear()
     setPreview(''); setCodes([]); setChosen(undefined); setTransfer(undefined); setNearby([])
-    setRecipient(''); setAmount(''); setMemo('')
+    setAmount(''); setMemo('')
   }
   function choose(code: Code) {
     request.setError(''); setChosen(code)
-    setRecipient(code.info.recipient ?? ''); setAmount(''); setMemo('')
+    setAmount(''); setMemo('')
   }
   function load(file?: File | null) {
     if (!file) return
@@ -73,7 +74,7 @@ export function QrTransfer({ account, initial, close }: { account: string; initi
     void request.run(signal => chosen.demo
       ? demoApi.preparePayment(chosen.demo, 'Chuyển tiền theo QR', 'upload', signal, account)
       : demoApi.prepareExternal({
-        payload: chosen.payload, recipient,
+        payload: chosen.payload,
         amount: chosen.info.amount ? undefined : Number(amount), memo: chosen.info.memo ? undefined : memo,
       }, signal, account), setTransfer)
   }
@@ -86,6 +87,7 @@ export function QrTransfer({ account, initial, close }: { account: string; initi
     else setNearby(found)
   }
   const info = chosen?.info
+  const unknown = isUnknown(chosen)
   const details = transfer ?? chosen?.demo
   return <div className={'qr-import stack' + (dragging ? ' dragging' : '')} {...(initial ? {} : handlers)}>
       <input ref={picker} type="file" hidden accept="image/png,image/jpeg,image/webp" aria-label="Ảnh QR"
@@ -112,12 +114,12 @@ export function QrTransfer({ account, initial, close }: { account: string; initi
         </div>
         {info.nameDiffers && <p className="error" role="alert">Tên trong QR là “{info.recipient}”, khác với “{info.matchedName}” trong database. Hãy kiểm tra kỹ.</p>}
         {info.isSelf && <p className="error" role="alert">Đây là tài khoản của bạn. Hãy chọn QR của người khác.</p>}
-        {!chosen.demo && !info.isSelf && <>
-          {!info.matchedName && <label>Tên người nhận (chưa xác minh)<input maxLength={200} placeholder="Không bắt buộc" value={recipient} onChange={event => setRecipient(event.target.value)}/></label>}
+        {unknown && <p className="error" role="alert">Từ chối chuyển tiền: người nhận chưa được khai báo trong database.</p>}
+        {!chosen.demo && !info.isSelf && !unknown && <>
           {!info.amount && <label>Số tiền (₫)<input type="number" inputMode="numeric" required min="1" step="1" placeholder="QR không có số tiền" value={amount} onChange={event => setAmount(event.target.value)}/></label>}
           {!info.memo && <label>Nội dung<input maxLength={200} placeholder="Chuyển tiền" value={memo} onChange={event => setMemo(event.target.value)}/></label>}
         </>}
-        <button className="primary" disabled={request.busy || info.isSelf}>{request.busy ? 'Đang kiểm tra…' : 'Tiếp tục'}</button>
+        <button className="primary" disabled={request.busy || info.isSelf || unknown}>{request.busy ? 'Đang kiểm tra…' : 'Tiếp tục'}</button>
       </form>}
       {transfer && <TransferCard key={transfer.paymentId} account={account} transfer={transfer} again={initial ? 'Đóng' : 'Đọc QR khác'} reset={initial && close ? close : reset}
         edit={() => { request.setError(''); setTransfer(undefined) }}/>}

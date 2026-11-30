@@ -1,4 +1,5 @@
 import re
+from sqlite3 import Connection, Row
 from uuid import uuid4
 
 from ..ai.agent import Agent
@@ -21,6 +22,11 @@ def is_negated(text: str) -> bool:
     """"đừng chuyển" là từ chối, còn "đúng, chuyển" hay "dùng ... chuyển" thì không. fold() giữ nguyên độ dài nên so được với câu gốc."""
     original = nfc(text).lower()
     return any(original[match.start(1):match.end(1)] not in ("đúng", "dùng") for match in _NEGATION.finditer(fold(text)))
+
+
+def _unknown_recipient(field: str | None = None) -> AppError:
+    return AppError(422, "RECIPIENT_NOT_FOUND",
+                    "Từ chối chuyển tiền: người nhận chưa được khai báo trong database. Chưa có tiền nào bị trừ.", field)
 
 
 def read_request(agent: Agent, request: str) -> tuple[set[int], str]:
@@ -55,6 +61,8 @@ def prepare(db: Database, agent: Agent, account: Account, body: PrepareIn) -> Pr
             for field in ("to", "amount", "memo"):
                 if getattr(qr, field) != getattr(expected, field):
                     raise AppError(409, "QR_MISMATCH", "QR không khớp với hóa đơn. Mở lại phần tiền rồi thử lại.", f"qr.{field}")
+        elif not payments.is_demo_payee(conn, qr.ref, qr.to, qr.amount, qr.memo):
+            raise _unknown_recipient("qr.to")
         payments.insert_intent(
             conn, id=payment_id, session_id=account.session_id, account_id=account.id, payee=qr.to, amount=qr.amount,
             memo=qr.memo, ref=qr.ref, source=body.source,
@@ -100,8 +108,11 @@ def prepare_external(db: Database, agent: Agent, account: Account, body: Prepare
         else:
             amount = next(iter(heard), None)
     if not amount:
+        # Kiểm tra người nhận trước, để không hỏi số tiền cho một tài khoản sẽ bị từ chối.
+        with db.read() as conn:
+            _require_recipient(conn, account, qr, "payload")
         raise AppError(422, "AMOUNT_REQUIRED", "QR không có số tiền. Nhập số tiền cần chuyển.", "amount")
-    return _prepare_bank(db, account, qr, amount, qr.memo or body.memo, body.recipient or qr.recipient, source, "payload", provider)
+    return _prepare_bank(db, account, qr, amount, qr.memo or body.memo, source, "payload", provider)
 
 
 def prepare_manual(db: Database, account: Account, body: PrepareManualIn) -> PreparedPayment:
@@ -113,12 +124,21 @@ def prepare_manual(db: Database, account: Account, body: PrepareManualIn) -> Pre
     if not re.fullmatch(r"[A-Za-z0-9]{4,32}", number):
         raise AppError(422, "VALIDATION_ERROR", "Số tài khoản gồm 4 đến 32 chữ cái không dấu hoặc chữ số.", "accountNumber")
     target = vietqr.Transfer(bank_bin, number, False, None, None, None)
-    return _prepare_bank(db, account, target, body.amount, body.memo, None, "manual", "accountNumber")
+    return _prepare_bank(db, account, target, body.amount, body.memo, "manual", "accountNumber")
+
+
+def _require_recipient(conn: Connection, account: Account, target: vietqr.Transfer, field: str) -> Row:
+    """Người nhận phải có trong database của phiên và không phải chính người chuyển."""
+    match = directory.find_recipient(conn, account.session_id, target)
+    if not match:
+        raise _unknown_recipient(field)
+    if match["id"] == account.id:
+        raise AppError(409, "SELF_TRANSFER", "Đây là tài khoản của bạn. Hãy chọn tài khoản của người khác.", field)
+    return match
 
 
 def _prepare_bank(db: Database, account: Account, target: vietqr.Transfer, amount: int, memo: str | None,
-                  recipient: str | None, source: str, field: str,
-                  provider: str = "code") -> PreparedPayment:
+                  source: str, field: str, provider: str = "code") -> PreparedPayment:
     payment_id = str(uuid4())
     details = {
         "memo": memo or "Chuyển tiền", "ref": "vietqr:" + target.bank_bin,
@@ -126,16 +146,13 @@ def _prepare_bank(db: Database, account: Account, target: vietqr.Transfer, amoun
     }
     with db.write() as conn:
         accounts.refresh(conn, account)
-        match = directory.find_recipient(conn, account.session_id, target)
-        if match and match["id"] == account.id:
-            raise AppError(409, "SELF_TRANSFER", "Đây là tài khoản của bạn. Hãy chọn tài khoản của người khác.", field)
-        # Đã tìm thấy trong database thì luôn dùng tên đó, không dùng tên do trình duyệt gửi lên.
-        payee = match["name"] if match else recipient or "Chưa có tên"
+        # Luôn dùng tên trong database, không dùng tên ghi trong QR hay do trình duyệt gửi lên.
+        match = _require_recipient(conn, account, target, field)
         payments.insert_intent(conn, id=payment_id, session_id=account.session_id, account_id=account.id,
-                               payee=payee, amount=amount, source=source,
-                               payee_account_id=match["id"] if match else None, **details)
-    return PreparedPayment(to=payee, amount=amount, payment_id=payment_id, provider=provider,
-                           recipient_verified=False, recipient_matched=True if match else None, **details)
+                               payee=match["name"], amount=amount, source=source,
+                               payee_account_id=match["id"], **details)
+    return PreparedPayment(to=match["name"], amount=amount, payment_id=payment_id, provider=provider,
+                           recipient_verified=False, recipient_matched=True, **details)
 
 
 def confirm(db: Database, account: Account, payment_id: str) -> Receipt:
@@ -163,6 +180,8 @@ def confirm(db: Database, account: Account, payment_id: str) -> Receipt:
                 if not match or (match["id"], match["name"]) != (intent["payee_account_id"], intent["payee"]):
                     raise AppError(409, "RECIPIENT_CHANGED", "Thông tin người nhận đã thay đổi. Tạo lại giao dịch rồi thử lại.")
                 receiver = match["id"]
+            elif not payments.is_demo_payee(conn, intent["ref"], intent["payee"], intent["amount"], intent["memo"]):
+                raise _unknown_recipient()  # ví dụ thẻ được tạo trước khi có quy tắc này
             if current.balance < intent["amount"]:
                 raise AppError(409, "INSUFFICIENT_BALANCE", f"Số dư không đủ. Ví còn {money(current.balance)}.")
             accounts.add_balance(conn, account.id, -intent["amount"])

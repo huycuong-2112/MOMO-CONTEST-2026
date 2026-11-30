@@ -3,11 +3,9 @@ import { providerLabel } from '../lib/consent'
 import { demoApi, money, type PreparedPayment } from '../lib/demo'
 import { useDemoRequest } from './useDemoRequest'
 
-/** Người nhận đã khớp với database hay chưa. Chỉ có khi chuyển tới tài khoản ngân hàng. */
+/** Chỉ người có trong database mới nhận được tiền. Khớp database không phải là xác minh với ngân hàng. */
 export function RecipientNote({ transfer }: { transfer: PreparedPayment }) {
-  if (transfer.recipientMatched) return <small>✓ Khớp với database demo, chưa xác minh với ngân hàng.</small>
-  if (transfer.recipientVerified !== false) return null
-  return <small className="error">Chưa xác minh tên người nhận. Không khớp với ai trong database demo nên không ai được cộng tiền.</small>
+  return transfer.recipientMatched ? <small>✓ Khớp với database demo, chưa xác minh với ngân hàng.</small> : null
 }
 
 /** Ghi rõ khi câu lệnh được AI hiểu. Giao dịch vẫn do app kiểm tra. */

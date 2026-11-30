@@ -37,3 +37,12 @@ export async function openDraft(page: Page, name = 'Mai') {
   await expect(phone.getByRole('button', { name: 'Xem cách chia' })).toBeVisible()
   return phone
 }
+/** Khai báo nhanh một người trong database của phiên đang mở. */
+export async function addUser(page: Page, user: { name: string; balance?: number; bankName?: string; bankAccount?: string }) {
+  await expect(userToggles(page).getByRole('button').first()).toBeVisible()
+  expect(await page.evaluate(async body => {
+    const { token } = JSON.parse(localStorage.getItem('pay-agent-session-v2')!)
+    const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }
+    return (await fetch('/api/v1/users', { method: 'POST', headers, body: JSON.stringify(body) })).status
+  }, { balance: 0, ...user })).toBe(201)
+}

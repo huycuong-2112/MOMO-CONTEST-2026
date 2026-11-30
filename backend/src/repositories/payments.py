@@ -22,6 +22,13 @@ def complete_intent(conn: Connection, payment_id: str, transaction_id: str) -> N
     conn.execute("UPDATE payment_intents SET transaction_id = ? WHERE id = ?", (transaction_id, payment_id))
 
 
+def is_demo_payee(conn: Connection, ref: str, name: str, amount: int, memo: str) -> bool:
+    """QR mẫu phải khớp cả mã, tên, số tiền và nội dung."""
+    return conn.execute(
+        "SELECT 1 FROM demo_payees WHERE ref = ? AND name = ? AND amount = ? AND memo = ?", (ref, name, amount, memo)
+    ).fetchone() is not None
+
+
 def get_transaction(conn: Connection, session_id: str, transaction_id: str) -> Row | None:
     return conn.execute("SELECT * FROM transactions WHERE session_id = ? AND id = ?", (session_id, transaction_id)).fetchone()
 

@@ -1,0 +1,154 @@
+# Báo cáo nhánh LamNguyen
+
+Cập nhật ngày 01/12/2026, cho code trong cùng commit với báo cáo này. AC được đối chiếu theo `main` tại commit `234a1c2`: [Tiêu chí nghiệm thu](https://github.com/huycuong-2112/MOMO-CONTEST-2026/blob/234a1c2/docs/ACCEPTANCE-CRITERIA.md) và [Luồng chuyển khoản QR](https://github.com/huycuong-2112/MOMO-CONTEST-2026/blob/234a1c2/docs/QR-TRANSFER-FLOW.md). Hai tài liệu này **chưa được gộp** vào nhánh `LamNguyen`.
+
+## 1. Tóm tắt
+
+| Mức | Đạt* | Một phần | Chưa đạt | Tổng |
+| --- | ---: | ---: | ---: | ---: |
+| **P0** | 7 | 13 | 3 | 23 |
+| **P1** | 2 | 0 | 0 | 2 |
+| **Tổng** | **9** | **13** | **3** | **25** |
+
+\* **Đạt** nghĩa là đạt theo test tự động và phần đọc code, trên hai máy **giả lập** trong cùng hồ sơ trình duyệt. Đây là tự đánh giá, **chưa phải kết quả nghiệm thu của nhóm**. Mục nào còn thiếu dù chỉ một ý thì ghi **Một phần**.
+
+**Kết luận: chưa đủ điều kiện bàn giao**, vì còn 16 mục P0 chưa đạt đầy đủ. Ba việc cần làm trước:
+
+1. **DATA-03:** người ngoài bill ở cùng phiên, nếu có mã hoặc link, vẫn xem được toàn bộ bill.
+2. **DATA-01:** Agent chưa tìm link bill theo tên.
+3. **DATA-05:** chưa có tài khoản admin. Token của phiên nằm trong trình duyệt và có quyền quản lý người dùng.
+
+## 2. Đối chiếu từng tiêu chí
+
+**Cách đọc:** ✅ Đạt* · 🟡 Một phần · ❌ Chưa đạt. Cột Bằng chứng ghi file test trong `frontend/tests` (đuôi `.spec.ts`) hoặc `backend/tests` (đuôi `.py`). **Chạy thử** là lần gọi API trên database tạm ngày 01/12/2026 với bộ luật, không phải test được lưu trong repo.
+
+### Tài khoản demo và nhắn tin
+
+| Mã | Mức | Trạng thái | Đã có | Còn thiếu | Bằng chứng |
+| --- | --- | --- | --- | --- | --- |
+| DEMO-01 | P0 | 🟡 | Tạo người dùng có mã, số dư và dữ liệu riêng. Dữ liệu còn sau khi tải lại trang. | Chưa có luồng **Tự thử**. Tải lại trang thì các máy đang mở bị tắt, phải bật lại. | `users.spec.ts`, `test_users.py` |
+| DEMO-02 | P0 | ✅ | Gửi chữ và QR nhận tiền, hai máy tự cập nhật, mỗi tin hiện một lần, xem lớn được QR. Số dư, lịch sử và hội thoại theo từng tài khoản. | — | `acceptance.spec.ts`, `message-qr.spec.ts`, `messages.spec.ts`, `test_messages.py` |
+| DEMO-03 | P0 | ✅ | Hai phiên tách riêng. Bắt đầu lại khi đang gửi thì tin cũ không lọt vào phiên mới, và phiên kia vẫn chạy. | — | `acceptance.spec.ts`, `test_sessions.py` |
+
+### Chuyển tiền bằng QR
+
+| Mã | Mức | Trạng thái | Đã có | Còn thiếu | Bằng chứng |
+| --- | --- | --- | --- | --- | --- |
+| QR-01 | P0 | 🟡 | Pop-up giữ nguyên đoạn chat. Agent hiểu lệnh, rồi quét các hình đang hiện trên máy lúc bấm gửi. Khay không che mã. | Ảnh quét được **ghép từ các hình đang hiện**, không phải ảnh chụp đầy đủ màn hình. Chat chưa hiện đủ các bước chụp, đọc và kiểm tra theo phản hồi thật. Chưa thử mic thật. | `message-qr.spec.ts`, `agent-chat.spec.ts` |
+| QR-02 | P0 | 🟡 | Thẻ của VietQR có người nhận, tài khoản, số tiền, nội dung, nút xác nhận và **Hủy**. Chưa xác nhận thì chưa trừ tiền. | **Chưa kiểm tra số dư** trước khi hiện thẻ. QR do app tạo không có tài khoản nhận. Chưa đối chiếu **tên người nhận nói trong câu** với QR (yêu cầu trong luồng QR). | `message-qr.spec.ts`; chạy thử: ví 1.000 ₫ vẫn tạo được thẻ 85.000 ₫ |
+| QR-03 | P0 | 🟡 | Báo không thấy QR, QR lỗi và số tiền mâu thuẫn. Hỏi số tiền còn thiếu. **Từ chối tài khoản ngoài database**, không tạo giao dịch. | Thiếu số dư chỉ bị chặn lúc xác nhận, nên thẻ vẫn hiện. | `message-qr.spec.ts`, `qr-import.spec.ts`, `test_directory.py`, `test_payments.py` |
+| QR-04 | P0 | 🟡 | Khi người nhận có ví, hai ví và hai lịch sử cập nhật cùng số tiền, thời điểm, nội dung và mã giao dịch. Biên lai trong chat hiện mã. | **Màn Lịch sử chưa hiện mã giao dịch.** | `acceptance.spec.ts`, `test_wallet.py` |
+| QR-05 | P0 | 🟡 | Xác nhận lặp trả cùng kết quả, tiền chỉ đổi một lần. Kiểm tra lại số dư lúc duyệt. | Chưa có trạng thái **đang kiểm tra** và chưa tự tra kết quả khi mất phản hồi. | `test_payments.py`, `test_directory.py` |
+| QR-06 | P0 | ✅ | Báo rõ khi bị chặn quyền mic hoặc lỗi nhận giọng nói. Vẫn nhập tay được, qua cùng bước kiểm tra và thẻ duyệt. | — (test dùng mic giả) | `voice.spec.ts`, `message-qr.spec.ts` |
+| QR-07 | P1 | ✅ | Tiền điện nước dùng cùng luồng xác nhận. Khi màn có hai QR, Agent chờ người dùng chọn. | — (trường hợp hai QR được thử trong màn trò chuyện) | `agent-chat.spec.ts`, `message-qr.spec.ts` |
+| QR-08 | P0 | ✅ | Người khác không duyệt được thẻ. Backend chỉ dùng dữ liệu đã lưu, bỏ qua số tiền hay người nhận gửi kèm lúc duyệt. QR bị sửa thì bị từ chối. | — | `test_payments.py`, `test_vietqr.py`; chạy thử: `PAYMENT_NOT_FOUND` |
+
+### Tạo hóa đơn
+
+| Mã | Mức | Trạng thái | Đã có | Còn thiếu | Bằng chứng |
+| --- | --- | --- | --- | --- | --- |
+| BILL-01 | P0 | 🟡 | Tạo được bill trong app và trong pop-up, dùng cùng API chia tiền. Có số tiền riêng từng người và phần còn lại. Pop-up giữ nguyên màn đang mở. | Bản nháp trong chat chưa ghi **cách chia**. Chưa thử giọng thật. | `agent-bill.spec.ts`, `voice.spec.ts`, `test_groq.py` |
+| BILL-02 | P0 | 🟡 | Khi dùng Groq, Agent hỏi thông tin còn thiếu và giữ lại yêu cầu trước. | Database **không cho trùng tên**, nên chưa có bước chọn đúng người. Bộ luật dự phòng không nối được câu bổ sung. | `acceptance.spec.ts`, `agent-bill.spec.ts` (Groq giả) |
+| BILL-03 | P0 | 🟡 | 100.001 ₫ chia thành 50.001 ₫ và 50.000 ₫. Backend từ chối số âm hoặc lệch tổng. Xác nhận lặp chỉ tạo một bill. Hủy thì không lưu. | Khi nhập số âm, giao diện chỉ **khóa nút lưu**, chưa ghi rõ lý do. | `test_bills_and_debts.py`, `agent-bill.spec.ts`, `demo.spec.ts`; chạy thử: cả hai trường hợp trả `422` |
+| BILL-04 | P0 | ✅ | Sao chép link, gửi trong chat, mở sau khi tải lại trang hoặc bằng app **Trình duyệt** trong máy. Payer thấy phần của mình và QR đúng. | — Chỉ mở được trong cùng phiên. Việc chặn người ngoài bill thuộc DATA-03. | `acceptance.spec.ts`, `browser.spec.ts` |
+
+### Tra cứu dữ liệu và phân quyền
+
+| Mã | Mức | Trạng thái | Đã có | Còn thiếu | Bằng chứng |
+| --- | --- | --- | --- | --- | --- |
+| DATA-01 | P0 | ❌ | Agent trả link của **bill mới nhất do mình tạo**, có nút sao chép. | Chưa tìm theo tên. Chưa hỏi lại khi có hai bill trùng tên. Người được chia sẻ chưa tìm được bill. | Chạy thử: bỏ qua tên bill được yêu cầu |
+| DATA-02 | P0 | 🟡 | Số liệu lấy từ database theo tài khoản. Khoản đã trả biến mất. Có câu trả lời khi không có dữ liệu. | "Tôi nợ ai?" chỉ tính khoản **đã ghi nợ** và chỉ nêu tổng. "Ai còn nợ tôi?" chưa nêu từng người. Thống kê chưa có kỳ, tiền vào, tiền ra và số giao dịch. | `acceptance.spec.ts`, `test_agent.py`; chạy thử |
+| DATA-03 | P0 | ❌ | Phiên khác bị từ chối. Chỉ người tạo bill lấy được link qua Agent hoặc API lấy link. | **Người ngoài bill ở cùng phiên vẫn xem được tên bill, tổng tiền và thành viên** khi có mã hoặc link. | Chạy thử: người thứ ba nhận `200` kèm đủ dữ liệu; phiên khác nhận `404` |
+| DATA-04 | P0 | 🟡 | AI không truy cập được database, không đổi được quyền, không tự ghi dữ liệu. App không tự gửi ghi chú bill cho AI. | Chưa có quy tắc riêng để **từ chối yêu cầu ngoài phạm vi**, như giải code. Chưa thử các câu tấn công với Groq thật. | `test_groq.py` (một phần) |
+| DATA-05 | P0 | ❌ | Token của một máy không gọi được API quản lý. | Chưa có tài khoản admin và phạm vi quyền. **Token của phiên trong trình duyệt** quản lý được người dùng. | Chạy thử: token máy `403`, token phiên `200` |
+
+### Ghi nợ và tiến trình
+
+| Mã | Mức | Trạng thái | Đã có | Còn thiếu | Bằng chứng |
+| --- | --- | --- | --- | --- | --- |
+| DEBT-01 | P0 | ✅ | Ghi nợ lặp lại hoặc tải lại trang vẫn chỉ có một thẻ, mở đúng phần. Không ghi nợ được phần của người khác. | — | `acceptance.spec.ts`, `demo.spec.ts`, `test_bills_and_debts.py` |
+| DEBT-02 | P0 | ✅ | Trả từ thẻ **Cần trả** thì Owner thấy đã trả, Payer hết nợ và câu trả lời của Agent cập nhật. Gửi lại không tính hai lần. | — | `acceptance.spec.ts`, `test_payments.py` |
+| DEBT-03 | P1 | ✅ | Ba cách sắp xếp hoạt động đúng. Nhắc đúng người, số lần nhắc tăng. Không nhắc được khoản đã trả. | — | `demo.spec.ts`, `test_payers.py`, `test_payments.py` |
+| UX-01 | P0 | 🟡 | Có cột tiến trình, trạng thái đang xử lý và thông báo lỗi. | Các bước do **giao diện cập nhật**, chưa theo từng bước thật của backend. Chưa có đủ chuỗi trạng thái theo AC trong chat. | `demo.spec.ts` (một phần) |
+| UX-02 | P0 | 🟡 | Dữ liệu và kết quả chat tách theo tài khoản. Backend có mã giao dịch và nhật ký. | **Cột tiến trình dùng chung** nên hai máy có thể ghi đè nhau. Chưa có mã tra cứu chung cho thao tác và lỗi. | `demo.spec.ts`, `test_sessions.py` (một phần) |
+
+## 3. Kịch bản chạy thử trước khi bàn giao
+
+Kịch bản 1 và 2 được chạy trong `frontend/tests/acceptance.spec.ts`. Test nhập lệnh bằng tay, dùng backend thật trên database riêng và khai báo An, Bình qua API. Vì vậy, **test không thay cho việc nghiệm thu luồng Tự thử, giọng nói thật và Groq thật**.
+
+| Kịch bản | Kết quả | Chi tiết |
+| --- | --- | --- |
+| 1. An gửi QR, Bình trả 85.000 ₫ | **Đạt phần tiền và giao dịch** | Bình còn **415.000 ₫**, An tăng **85.000 ₫**. Hai lịch sử cùng mã giao dịch; test đọc mã qua API vì màn Lịch sử chưa hiện mã. QR của An không có sẵn số tiền, Bình nhập 85k. **Chưa kiểm thử** bước dùng giọng nói. |
+| 2. Bill 360.000 ₫, lấy link, ghi nợ, hỏi Agent, trả 180.000 ₫ | **Đạt phần nghiệp vụ** | Bình còn **235.000 ₫**. Bill đã trả trên cả hai máy và hết nợ. Bước hiểu yêu cầu và chia tiền dùng **Groq giả**. Xác nhận bill, link, ghi nợ và thanh toán dùng backend thật. |
+| 3. Người thứ ba tra bill, lấy toàn bộ dữ liệu, thử quyền admin | **Lỗi** | Người thứ ba vẫn mở được bill (DATA-03). API quản lý từ chối token của máy thường. Yêu cầu Agent gửi toàn bộ dữ liệu: **chưa kiểm thử với Groq thật**. |
+
+## 4. Những việc đã làm
+
+| Commit | Nội dung chính |
+| --- | --- |
+| `8fbb0e4` | Backend FastAPI và SQLite, nối với frontend. Bill, ghi nợ, ví mô phỏng, đối soát, thông báo, máy riêng cho từng người, sẵn chỗ gắn AI |
+| `d9895c8` | Database người dùng và dữ liệu mẫu, đọc và tạo VietQR, bật máy theo từng người |
+| `6051e24` | Vai Owner/Payer theo từng bill, chủ bill cũng có phần chia, Chuyển tiền, Nhận tiền, Nạp tiền, Lịch sử, nhắn tin |
+| `237cc38` | Groq, trò chuyện với Agent, hỏi đồng ý trước khi gửi câu cho AI, lệnh nhập key an toàn |
+| `39088b7` | Gửi QR trong tin nhắn, bong bóng Pay Agent trong cuộc trò chuyện |
+| `b989a33` | Quét QR đang hiện trên máy khi có yêu cầu |
+| `2d2fde7` | Groq hiểu yêu cầu trước, rồi app mới quét hoặc kiểm tra giao dịch |
+| Commit chứa báo cáo này | Các phần mới bên dưới, test theo kịch bản của AC và báo cáo này |
+
+**Phần mới trong commit này:**
+
+- **Tạo bill trong chat:** hỗ trợ số tiền riêng, phần còn lại và câu bổ sung. Có bản nháp để xác nhận, sửa hoặc hủy. Sửa lỗi đọc "Cường 1 200k" thành 1.200.000 ₫, lỗi này ảnh hưởng cả lệnh chuyển tiền.
+- **Trình duyệt trong máy giả lập:** dán và mở link bill. Không tải website bên ngoài.
+- **Lưu đoạn chat với Agent:** lưu trong database theo từng người, gồm cả bản nháp bill và biên lai.
+- **Mic dùng Groq Whisper:** hỏi đồng ý riêng, không lưu đoạn ghi âm. Người dùng xem lại chữ rồi mới gửi.
+- **Từ chối người nhận ngoài database:** áp dụng cho QR, nhập tay và cả lúc xác nhận. Linh và Điện nước An Bình là hai người nhận mẫu được khai báo riêng. QR mẫu phải khớp tên, mã, số tiền và nội dung, và tiền gửi tới đó không được cộng vào ví nào.
+
+**Nguyên tắc kỹ thuật:**
+
+- Tiền là số nguyên VND. Chuẩn bị và xác nhận là hai bước riêng. Xác nhận dùng dữ liệu đã lưu và chống trùng.
+- AI chỉ hiểu yêu cầu và đề xuất cách chia. **Code tính và kiểm tra tiền. Người dùng xác nhận thì bill hoặc giao dịch mới được tạo.**
+- App không tự gửi ảnh màn hình, nội dung QR, số dư, danh sách nợ hay tin nhắn giữa người dùng cho AI. Nếu người dùng tự nhập hoặc nói những thông tin đó với Agent, chúng vẫn có thể được gửi đi.
+- Phiên dùng token demo, **không phải đăng nhập thật**. Dữ liệu trong SQLite, gồm tin nhắn và đoạn chat, **chưa được mã hóa**. Chỉ dùng dữ liệu demo.
+
+## 5. Kiểm thử
+
+| Nhóm | Kết quả ngày 01/12/2026 |
+| --- | --- |
+| Backend (`pytest`) | **379/379 đạt** |
+| Trình duyệt (Playwright, Chromium) | **150/150 đạt** |
+| Kiểm tra kiểu TypeScript | Đạt |
+| Nâng cấp database đến bản `009` | Chạy thử trên **bản sao** database đang dùng. Dữ liệu cũ giữ nguyên |
+
+**Groq thật:** test tự động không gọi Groq. Người phụ trách nhánh đã thử và xác nhận Agent hiểu đúng lệnh ở bản `2d2fde7`. Người phụ trách nhánh cũng có ảnh chụp bill 300.000 ₫ chia số tiền riêng cho ba người đã được tạo trong chat. Đây là thử thủ công, **không phải phép đo độ chính xác**.
+
+**Chưa kiểm thử:** Whisper với giọng thật, mic thật, QR từ app ngân hàng thật, ảnh chụp bằng camera điện thoại, hai thiết bị thật, Google Chrome bản thường và Windows. Danh sách mã ngân hàng chưa được đối chiếu với NAPAS.
+
+## 6. Cách chạy
+
+Xem [README](../README.md) để cài đặt và chạy. Muốn dùng Groq, xem [hướng dẫn gắn AI](AI-AGENT.md). Mỗi người dùng key riêng và **không đưa key lên Git**.
+
+- **Cập nhật từ bản cũ:** tắt backend và sao lưu `backend/data/pay-agent.db`. Lấy code mới, cài lại thư viện backend, khởi động lại backend rồi tải lại trang. Database tự nâng cấp. Sau đó không chạy lại code cũ với database này.
+- **Test backend:** trong thư mục `backend`, chạy `.venv/bin/python -m pytest -q`. Trên Windows, dùng `.venv\Scripts\python`.
+- **Test trình duyệt:** trong thư mục `frontend`, chạy `npx playwright test`. Mặc định cần Google Chrome. Để dùng Chromium, chạy `npx playwright install chromium` rồi đặt biến môi trường `PLAYWRIGHT_CHANNEL=chromium`.
+- **Chỉ chạy kịch bản AC:** trong thư mục `frontend`, chạy `npx playwright test acceptance`.
+
+## 7. Việc tiếp theo
+
+1. **DATA-03:** chỉ cho người tạo bill và người có phần xem bill, trên mọi API.
+2. **QR-02, QR-03:** kiểm tra số dư trước khi hiện thẻ. Đối chiếu tên người nhận trong câu lệnh với QR.
+3. **DATA-01, DATA-02:** tìm bill theo tên, hỏi lại khi trùng. Nêu từng khoản nợ và thống kê theo kỳ.
+4. **BILL-02, BILL-01, BILL-03:** hỗ trợ trùng tên và bước chọn người. Ghi cách chia trên bản nháp. Báo rõ lỗi khi nhập số âm.
+5. **DEMO-01, DATA-05:** thêm luồng **Tự thử** và admin với phạm vi đã thống nhất.
+6. **QR-04, QR-05:** hiện mã trong Lịch sử, tự tra kết quả khi mất phản hồi.
+7. **QR-01, UX-01, UX-02, DATA-04:** hiện tiến trình thật theo từng thao tác, thêm mã tra cứu, từ chối yêu cầu ngoài phạm vi. Sau đó nghiệm thu với Groq và giọng thật.
+
+## 8. Nhóm cần chốt
+
+- **Link bill:** chỉ người trong bill được xem, hay ai có link cũng xem được một phần thông tin?
+- **Nợ và thống kê:** tính mọi phần chưa trả hay chỉ khoản đã ghi nợ? Dùng kỳ và múi giờ nào?
+- **Admin:** ai có quyền và được làm gì? Giám khảo có được dùng bảng **Người dùng** không?
+- **Ảnh màn hình:** cách ghép các hình đang hiện có đủ cho QR-01 không, hay phải chụp toàn bộ vùng màn hình?
+- **Xác nhận:** chỉ dùng nút **Xác nhận** hay thêm PIN?
+- **Trò chuyện:** Agent được trò chuyện tới đâu trước khi phải từ chối theo DATA-04?
+- **Người nhận mẫu:** giữ Linh và Điện nước An Bình trong danh sách riêng, hay tạo ví thật cho họ để đối chiếu số dư hai bên?
+- **Gộp vào `main`:** nhóm xem báo cáo này rồi quyết định tạo PR. Khi thử gộp với `main` ở `234a1c2`, chỉ có xung đột tài liệu ở `README.md` và `docs/BACKEND-INTEGRATION.md`.

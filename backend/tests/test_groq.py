@@ -10,7 +10,7 @@ from conftest import LINH_QR, open_phones
 
 from src.ai import setup_groq
 from src.ai.agent import Agent, build_agent
-from src.ai.providers.groq import DEFAULT_MODEL, PAYMENT, QUESTION, SPLIT, URL, GroqProvider
+from src.ai.providers.groq import AUDIO_URL, DEFAULT_MODEL, PAYMENT, QUESTION, SPLIT, URL, GroqProvider
 from src.ai.providers.rules import RulesProvider
 from src.config import Settings, read_env_file
 
@@ -199,6 +199,61 @@ def test_groq_understands_requests_outside_the_rule_keywords(make_client, settin
         assert conn.execute("SELECT COUNT(*) FROM payment_intents").fetchone()[0] == 0
 
 
+# ---- Tạo bill với số tiền riêng từng người
+SAID = "tạo bill cho tôi, và cường 1 và nguyên 2 , số tiền 300k, cường 1 200k, nguyên 2 50k và còn lại của tôi. tạo bill nhóm"
+
+
+def bill_plan(*parts, total=300_000):
+    return {"title": "Bill nhóm", "clarification": None, "members": [name for name, _ in parts], "items": [
+        {"name": "Bill nhóm", "amount": total, "participants": [{"name": name, "weight": 1, "amount": amount} for name, amount in parts]}]}
+
+
+def draft(make_client, plan, text=SAID, users=("Cường 1", "Nguyên 2")):
+    owner, _ = open_phones(make_client(provider(lambda _: reply(plan))))
+    for name in users:
+        owner.control.post("/users", {"name": name, "balance": 0})
+    return owner, owner.post("/agent/split", {"text": text}, headers={"X-AI-Consent": "groq"}).json()
+
+
+@pytest.mark.parametrize("mine", [None, 50_000], ids=["code tính phần còn lại", "AI tính sẵn và đúng"])
+def test_each_person_can_have_their_own_amount(make_client, mine):
+    owner, result = draft(make_client, bill_plan(("tôi", mine), ("cường 1", 200_000), ("nguyên 2", 50_000)))
+    assert (result["provider"], result["total"], result["owner"]) == ("groq", 300_000, "Mai")
+    assert [(item["name"], item["amount"], item["paid"]) for item in result["people"]] == [
+        ("Mai", 50_000, True), ("Cường 1", 200_000, False), ("Nguyên 2", 50_000, False)]
+    assert owner.get("/me/bills").json() == []  # mới là bản nháp
+    result.pop("provider")
+    assert owner.create_bill(result).status_code == 201
+    assert len(owner.control.get("/users").json()) == 4  # không tạo thêm "cường 1" viết thường
+
+
+@pytest.mark.parametrize("parts", [
+    (("tôi", None), ("cường 1", 1_200_000), ("nguyên 2", 50_000)), (("tôi", None), ("cường 1", 199_000), ("nguyên 2", 50_000)),
+    (("tôi", 60_000), ("cường 1", 200_000), ("nguyên 2", 50_000)),
+], ids=["đọc nhầm tên thành tiền", "tự đổi số tiền", "tính sai phần còn lại"])
+def test_amounts_changed_by_ai_are_rejected(make_client, parts):
+    _, result = draft(make_client, bill_plan(*parts))
+    assert result["code"] == "INTENT_UNCLEAR"  # quay về bộ luật, không dùng số sai của AI
+
+
+def test_parts_that_do_not_match_the_total_are_explained(make_client):
+    text = "Tạo bill 300k cho tôi và Lan, Lan 400k, còn lại của tôi"
+    _, result = draft(make_client, bill_plan(("tôi", None), ("Lan", 400_000)), text)
+    assert result["message"].startswith("Các phần đã nói cộng lại là 400.000 ₫, chưa khớp với tổng 300.000 ₫")
+
+
+def test_total_can_be_the_sum_of_every_stated_part(make_client):
+    text = "Tạo bill, Lan trả 200k, tôi trả 100k"
+    _, result = draft(make_client, bill_plan(("Lan", 200_000), ("tôi", 100_000)), text)
+    assert (result["total"], [item["amount"] for item in result["people"]]) == (300_000, [200_000, 100_000])
+
+
+def test_owner_part_is_never_guessed_when_others_have_fixed_amounts(make_client):
+    text = "Tạo bill 300k, Lan 200k, Minh 50k"
+    _, result = draft(make_client, bill_plan(("Lan", 200_000), ("Minh", None)), text)
+    assert (result["code"], "phần của Mai" in result["message"]) == ("INTENT_UNCLEAR", True)
+
+
 # ---- Lệnh nhập key
 @pytest.fixture
 def folder(tmp_path, monkeypatch):
@@ -237,19 +292,21 @@ def test_wrong_key_is_not_saved(folder, monkeypatch, capsys, key):
 
 def test_check_reports_success_wrong_answers_and_errors(capsys):
     def answer(request):
+        if str(request.url) == AUDIO_URL:
+            return httpx.Response(200, json={"text": ""})
         name = json.loads(request.content)["response_format"]["json_schema"]["name"]
         people = [{"name": who, "weight": 2 if who == "Minh" else 1} for who in ("Mai", "Lan", "Minh")]
         text = json.loads(request.content)["messages"][-1]["content"]
         return reply({
             "chat": {"kind": "other", "reply": "Chào bạn!"} if "Chào" in text else {
-                "kind": "transfer" if "bank" in text else "read_qr" if "cái mã" in text else "receivables", "reply": None},
-            "payment": {"wants_transfer": True, "amount": 85_000},             "split": {"title": "Ăn lẩu", "members": ["Mai", "Lan", "Minh"], "clarification": None,
+                "kind": "create_bill" if text == setup_groq.BILL else "transfer" if "bank" in text else "read_qr" if "cái mã" in text else "receivables", "reply": None},
+            "payment": {"wants_transfer": True, "amount": 85_000},             "split": bill_plan(("tôi", None), ("An 1", 200_000), ("Bình 2", 50_000)) if text == setup_groq.BILL else {"title": "Ăn lẩu", "members": ["Mai", "Lan", "Minh"], "clarification": None,
                       "items": [{"name": "Ăn lẩu", "amount": 400_000, "participants": people}]},
         }[name])
 
     assert setup_groq.check(provider(answer)) is True
-    assert capsys.readouterr().out.count("✓") == 6
+    assert capsys.readouterr().out.count("✓") == 9
     assert setup_groq.check(provider(lambda _: reply({"kind": "other"}))) is False
     assert "chưa đúng mong đợi" in capsys.readouterr().out
     assert setup_groq.check(provider(lambda _: httpx.Response(401))) is False
-    assert capsys.readouterr().out.count("Key sai hoặc đã bị xóa") == 6
+    assert capsys.readouterr().out.count("Key sai hoặc đã bị xóa") == 9

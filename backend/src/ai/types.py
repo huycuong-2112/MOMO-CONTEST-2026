@@ -22,6 +22,7 @@ class PaymentIntent(AgentResult):
 class SplitParticipant(AgentResult):
     name: Name
     weight: Annotated[StrictInt, Field(ge=1, le=1000)] = 1  # "gấp đôi" = 2
+    amount: Money | None = None  # số tiền nói rõ cho người này. Không có thì chia phần còn lại theo weight
 
 
 class SplitItem(AgentResult):
@@ -63,6 +64,7 @@ class QuestionKind(StrEnum):
     RECEIVABLES = "receivables"  # ai còn nợ tôi
     DEBTS = "debts"              # tôi nợ ai
     STATS = "stats"              # thống kê
+    CREATE_BILL = "create_bill"  # lập bản nháp bill, chưa lưu gì
     BILL_LINK = "bill_link"      # lấy link bill vừa tạo
     READ_QR = "read_qr"          # quét QR đang hiện, chưa chuyển tiền
     TRANSFER = "transfer"        # muốn chuyển tiền, còn phải qua các bước kiểm tra

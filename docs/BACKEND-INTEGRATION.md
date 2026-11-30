@@ -18,7 +18,7 @@ Tài liệu này ghi yêu cầu và hợp đồng API giữa frontend và backen
 | Phạm vi dữ liệu | Dữ liệu tách riêng theo phiên. Link bill chỉ mở được trong cùng hồ sơ trình duyệt. Việc chia sẻ ra ngoài phiên chưa được hỗ trợ. |
 | Quyền ghi nợ | Mỗi phần được gắn với tài khoản có cùng tên. Tài khoản mới cũng nhận phần còn phải trả trùng tên trong bill mẫu. Lưu phần của người khác trả `SHARE_NOT_ALLOWED`. **Cần trả** chỉ hiện phần của chính tài khoản đó, nên hai khoản mẫu chỉ có trên máy Lan. Trả hộ người khác qua QR được phép. |
 | Xác nhận chuyển | Không dùng PIN. Bước chuẩn bị chỉ kiểm tra. Tiền mô phỏng chỉ bị trừ khi người dùng bấm **Xác nhận chuyển**. |
-| QR và giọng nói | Trình duyệt đọc QR và chuyển giọng nói thành chữ. Với QR của bill, backend đối chiếu người nhận, số tiền còn lại và nội dung. QR khác được xử lý như chuyển khoản thường. |
+| QR và giọng nói | Trình duyệt đọc QR và chuyển giọng nói thành chữ. Với QR của bill, backend đối chiếu người nhận, số tiền còn lại và nội dung. QR khác của app phải khớp hẳn một dòng trong bảng `demo_payees`, nếu không sẽ bị từ chối. |
 | QR ngoài | Trình duyệt đọc ảnh và chỉ gửi nội dung QR. Backend kiểm tra CRC, cấu trúc, ngân hàng và loại dịch vụ theo VietQR. CRC phát hiện mã bị lỗi nhưng không chứng minh người nhận đáng tin. Số tiền và nội dung có sẵn bị khóa. Giao dịch này không dùng để đối soát bill. Số thẻ chỉ lưu 4 số cuối. Backend tìm người nhận trong phiên theo cả ngân hàng và số tài khoản. Nếu có đúng một người khớp, backend dùng tên trong database và cộng tiền demo cho người đó. Trước khi chuyển, backend kiểm tra lại thông tin người nhận. `recipientVerified` luôn là `false`, vì khớp database không phải là xác minh với ngân hàng. |
 | AI | Mặc định dùng bộ luật. Có thể bật Groq. API AI chỉ được gọi khi request có `X-AI-Consent` đúng tên provider, nghĩa là người dùng đã đồng ý. Xem [cách gắn API AI](AI-AGENT.md). |
 | Đồng bộ các máy | Màn đang mở tải lại ngay sau thay đổi trong cùng trang và mỗi 3 giây khi tab đang hiển thị. Bảng tiến trình vẫn dựa trên phản hồi của thao tác trên máy đó, chưa có luồng sự kiện riêng. |
@@ -61,12 +61,14 @@ Mọi đường dẫn bắt đầu bằng `/api/v1`. Trừ `POST /demo/sessions`
 | `POST /me/conversations/{userId}/read` | Đánh dấu đã đọc các tin nhận được tới `lastId`, trả `204` |
 | `POST /payments/prepare` | Gửi `qr`, `request` và `source` (`messages`, `utilities`, `bill` hoặc `upload`), nhận thẻ xác nhận có `paymentId` |
 | `POST /payments/qr/inspect` | Gửi `payload` đọc từ ảnh. Trả `kind` là `transfer` hoặc `unsupported`, kèm thông tin ngân hàng hoặc lý do chưa hỗ trợ. Có thể có `matchedName`, `isSelf` và `nameDiffers`. Không lưu dữ liệu |
-| `POST /payments/external/prepare` | Gửi lại `payload`, có thể kèm `recipient`, `amount` và `memo`. Khi gửi kèm `request` (câu nói với Agent), backend kiểm tra ý định và số tiền trong câu. Nếu QR thiếu số tiền, backend lấy từ câu này và bỏ qua `amount`. Backend đọc lại QR rồi trả thẻ có `paymentId`, `bankName`, `accountNumber` và `recipientVerified: false`. Có `recipientMatched: true` nếu tên lấy từ database, khi đó `recipient` gửi lên không được dùng |
+| `POST /payments/external/prepare` | Gửi lại `payload`, có thể kèm `amount` và `memo`. Khi gửi kèm `request` (câu nói với Agent), backend kiểm tra ý định và số tiền trong câu. Nếu QR thiếu số tiền, backend lấy từ câu này và bỏ qua `amount`. Backend đọc lại QR rồi trả thẻ có `paymentId`, `bankName`, `accountNumber` và `recipientVerified: false`. `recipientMatched` luôn là `true`, vì người nhận ngoài database bị từ chối |
 | `POST /payments/request/check` | Trả `204` nếu `request` là lệnh chuyển tiền, nếu không trả `INTENT_UNCLEAR`. Dùng trước khi hỏi chọn mã QR. Không lưu dữ liệu |
 | `POST /payments/manual/prepare` | Gửi `bankName`, `accountNumber`, `amount` và `memo`. Trả thẻ xác nhận giống QR ngoài và tìm người nhận theo cùng cách. Chưa trừ tiền |
 | `POST /payments/{paymentId}/confirm` | Nhận biên lai có `transactionId` và `simulated: true`. Gửi lại sẽ nhận biên lai cũ |
-| `POST /agent/split` · `POST /agent/messages` | Tạo bản nháp từ câu nói; trò chuyện và trả lời câu hỏi về ví. `/agent/messages` nhận thêm `history` (tối đa 8 câu, gồm `role` và `text`), trả `kind` (gồm `read_qr` và `transfer`), `reply`, `provider` và có thể có `link`. `transfer` chỉ là cách hiểu câu, không tạo giao dịch |
+| `POST /agent/split` · `POST /agent/messages` | Tạo bản nháp từ câu nói; trò chuyện và trả lời câu hỏi về ví. `/agent/messages` nhận thêm `history` (tối đa 8 câu, gồm `role` và `text`), trả `kind` (gồm `create_bill`, `read_qr` và `transfer`), `reply`, `provider` và có thể có `link`. `create_bill` và `transfer` chỉ là cách hiểu câu, không lưu bill hay giao dịch |
 | `POST /simulator/incoming` | Giả lập tiền về với `txnId`, `amount` và `content`. Chưa có màn hình dùng API này |
+| `GET /agent/chat` · `PUT /agent/chat` | Đọc hoặc thay toàn bộ đoạn chat với Agent (`turns`, tối đa 40 lượt). Backend chỉ giữ hộ, không dùng để quyết định giao dịch |
+| `POST /agent/transcriptions` | Gửi đoạn ghi âm trong thân request (WebM, OGG, MP4 hoặc WAV, tối đa 2 MB), nhận `text`. Bắt buộc có `X-AI-Voice-Consent` đúng tên provider. Không lưu đoạn ghi âm |
 | `GET /health` | Kiểm tra backend và xem provider AI được chọn |
 
 ### Trạng thái phần tiền và đối soát
@@ -89,6 +91,11 @@ Lỗi có dạng `{"code", "message"}` và có thể có thêm `field`. Ngoài c
 | `409` | `USER_DUPLICATE` | Trùng tên, số điện thoại hoặc tài khoản ngân hàng |
 | `409` | `USER_IN_USE` | Không được đổi tên hoặc xóa người dùng này |
 | `422` | `BANK_REQUIRED` · `BANK_UNSUPPORTED` | Thiếu ngân hàng và STK, hoặc chưa tạo được QR cho ngân hàng này |
+| `422` | `RECIPIENT_NOT_FOUND` | Từ chối chuyển tiền vì người nhận chưa được khai báo trong database |
+| `403` · `409` | `VOICE_CONSENT_REQUIRED` · `VOICE_UNAVAILABLE` | Chưa đồng ý gửi giọng nói, hoặc backend chưa bật Groq |
+| `413` · `415` | `AUDIO_TOO_LARGE` · `AUDIO_UNSUPPORTED` | Đoạn ghi âm quá lớn hoặc sai định dạng |
+| `422` · `503` | `NO_SPEECH` · `VOICE_FAILED` | Không nghe rõ, hoặc Groq gặp lỗi |
+| `413` | `CHAT_TOO_LARGE` | Đoạn chat quá dài để lưu |
 | `422` | `SELF_MESSAGE` | Không thể nhắn tin cho chính mình |
 | `409` | `SELF_TRANSFER` | Tài khoản nhận là của chính người chuyển |
 | `422` | `BALANCE_LIMIT` | Số dư sau khi nạp vượt quá 1.000 tỷ đồng |

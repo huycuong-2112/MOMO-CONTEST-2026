@@ -97,10 +97,17 @@ def test_inspect_returns_details_without_changing_anything(client, payer, settin
     assert sqlite3.connect(settings.db_path).execute("SELECT COUNT(*) FROM payment_intents").fetchone()[0] == 0
 
 
-def test_external_transfer_is_simulated_once_and_unverified(payer, settings):
-    prepared = prepare(payer, make_qr(amount=150_000, memo="Tien an"), recipient="Anh Ba").json()
+@pytest.fixture
+def known(owner):
+    """Chủ tài khoản của make_qr() có trong database."""
+    owner.control.post("/users", {"name": "Anh Ba", "balance": 0, "bankName": "Vietcombank", "bankAccount": "0000123456789"})
+    return owner
+
+
+def test_external_transfer_is_simulated_once_and_unverified(known, payer, settings):
+    prepared = prepare(payer, make_qr(amount=150_000, memo="Tien an")).json()
     expected = {"to": "Anh Ba", "amount": 150_000, "memo": "Tien an", "bankName": "Vietcombank",
-                "accountNumber": "0000123456789", "recipientVerified": False}
+                "accountNumber": "0000123456789", "recipientVerified": False, "recipientMatched": True}
     assert {key: prepared[key] for key in expected} == expected
     assert payer.wallet()["balance"] == 1_250_000
     first, again = payer.confirm(prepared["paymentId"]).json(), payer.confirm(prepared["paymentId"]).json()
@@ -111,11 +118,11 @@ def test_external_transfer_is_simulated_once_and_unverified(payer, settings):
     assert len(rows) == 1 and rows[0][1] == "receipt" and "Vietcombank 0000123456789" in rows[0][0]
 
 
-def test_missing_values_come_from_user_but_qr_values_are_locked(payer):
+def test_missing_values_come_from_user_but_qr_values_are_locked(known, payer):
     assert prepare(payer, make_qr()).json()["code"] == "AMOUNT_REQUIRED"
     assert prepare(payer, make_qr(), amount=0).json()["code"] == "VALIDATION_ERROR"
     open_qr = prepare(payer, make_qr(), amount=20_000, memo="Cà phê").json()
-    assert (open_qr["to"], open_qr["amount"], open_qr["memo"]) == ("Chưa có tên", 20_000, "Cà phê")
+    assert (open_qr["to"], open_qr["amount"], open_qr["memo"]) == ("Anh Ba", 20_000, "Cà phê")
     fixed = make_qr(amount=150_000, memo="Tien an")
     assert prepare(payer, fixed, amount=1_000).json()["code"] == "QR_MISMATCH"
     assert prepare(payer, fixed, memo="Khac").json()["code"] == "QR_MISMATCH"
@@ -124,15 +131,13 @@ def test_missing_values_come_from_user_but_qr_values_are_locked(payer):
     assert prepare(payer, make_qr()[:-4] + "0000", amount=1).json()["code"] == "QR_UNSUPPORTED"
 
 
-def test_card_number_is_masked_in_database_and_receipt(payer, settings):
-    card = "9704000000001234"
-    prepared = prepare(payer, make_qr(number=card, service="QRIBFTTC", amount=10_000)).json()
-    receipt = payer.confirm(prepared["paymentId"]).json()
-    assert prepared["accountNumber"] == receipt["accountNumber"] == "•••• 1234"
+def test_card_transfers_are_refused_and_never_store_the_number(payer, settings):
+    card = "9704000000001234"  # không lưu số thẻ nên không thể đối chiếu chủ thẻ
+    assert prepare(payer, make_qr(number=card, service="QRIBFTTC", amount=10_000)).json()["code"] == "RECIPIENT_NOT_FOUND"
     assert card not in "\n".join(sqlite3.connect(settings.db_path).iterdump())
 
 
-def test_external_memo_never_settles_a_bill_and_balance_is_checked(payer):
+def test_external_memo_never_settles_a_bill_and_balance_is_checked(known, payer):
     prepared = prepare(payer, make_qr(amount=85_000, memo="ca-phe:lan")).json()
     assert payer.confirm(prepared["paymentId"]).status_code == 200
     assert payer.get("/bills/ca-phe").json()["people"][0]["paid"] is False
@@ -140,6 +145,6 @@ def test_external_memo_never_settles_a_bill_and_balance_is_checked(payer):
     assert payer.confirm(large["paymentId"]).json()["code"] == "INSUFFICIENT_BALANCE"
 
 
-def test_external_payment_belongs_to_one_account(owner, payer):
+def test_external_payment_belongs_to_one_account(known, owner, payer):
     prepared = prepare(payer, make_qr(amount=1_000)).json()
     assert owner.confirm(prepared["paymentId"]).json()["code"] == "PAYMENT_NOT_FOUND"

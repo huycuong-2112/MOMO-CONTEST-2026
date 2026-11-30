@@ -370,3 +370,26 @@ button.homebar:focus-visible { outline-offset: -2px; }
 .screen-qrs button { display: flex; align-items: center; gap: 9px; padding: 6px; text-align: left; }
 .screen-qrs img { width: 40px; height: 40px; flex: none; border-radius: 5px; image-rendering: pixelated; }
 .screen-qrs span { min-width: 0; overflow-wrap: anywhere; }
+.bill-draft ul { display: grid; gap: 5px; margin: 2px 0; padding: 8px 0; border-block: 1px solid var(--line); list-style: none; }
+.bill-draft li { display: flex; justify-content: space-between; gap: 8px; }
+.bill-draft li span { min-width: 0; overflow-wrap: anywhere; }
+.agent-sheet .bill-draft li b { flex: none; white-space: nowrap; }
+.bill-draft p { margin: 0; }
+.bill-draft button { margin-top: 0; }
+.agent-turns:has(.bill-draft) { max-height: 330px; }
+.mic-note { color: var(--deep); }
+.launcher-apps { row-gap: 14px; }
+.browser-app { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 0 12px 12px; }
+.browser-bar { display: flex; gap: 6px; }
+.browser-bar input { flex: 1; min-height: 36px; padding: 6px 10px; border-radius: 18px; background: var(--soft); }
+.browser-bar button { border-radius: 18px; padding-inline: 14px; }
+.web-page { flex: 1; display: grid; align-content: start; gap: 8px; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; overflow-wrap: anywhere; }
+.web-page header { display: flex; align-items: center; gap: 6px; margin: -14px -14px 2px; padding: 10px 14px; border-bottom: 1px solid var(--line); border-radius: 12px 12px 0 0; background: var(--soft); }
+.web-page header .icon { width: 20px; height: 20px; }
+.web-page header small { margin-left: auto; }
+.web-page ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.web-page li { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.web-page li.my-share { border-color: var(--accent); background: #f8e9f2; }
+.web-page li span { min-width: 0; } .web-page li small { display: block; } .web-page li b { flex: none; white-space: nowrap; }
+.web-start { display: grid; justify-items: center; gap: 8px; padding: 34px 6px; text-align: center; color: var(--muted); }
+.web-start .icon { width: 34px; height: 34px; }

@@ -1,6 +1,6 @@
 import QRCode from 'qrcode'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { expectClearIcon, png, toggleUser, upload, vietQr } from './helpers'
+import { addUser, expectClearIcon, png, toggleUser, upload, vietQr } from './helpers'
 
 // Mọi QR ở đây là dữ liệu giả, chỉ dùng để test.
 const full = vietQr({ amount: '150000', memo: 'Tien an trua' })
@@ -42,6 +42,8 @@ async function compose(page: Page, codes: { text: string; x: number; y: number; 
 }
 
 test('reads an outside QR, confirms once and never uploads the image', async ({ page }, info) => {
+  await page.goto('/')
+  await addUser(page, { name: 'Anh Ba', bankName: 'Vietcombank', bankAccount: '0000123456789' })
   const bodies: string[] = []
   page.on('request', request => { if (request.method() === 'POST') bodies.push(request.url() + ' ' + (request.postData() ?? '')) })
   const phone = await openImport(page)
@@ -49,10 +51,9 @@ test('reads an outside QR, confirms once and never uploads the image', async ({ 
   const card = phone.locator('.receipt')
   for (const text of ['Vietcombank', '0000123456789', '150.000 ₫', 'Tien an trua']) await expect(card).toContainText(text)
   await expect(phone.getByLabel('Số tiền (₫)')).toHaveCount(0)
-  await phone.getByLabel(/^Tên người nhận/).fill('Anh Ba')
   await page.screenshot({ path: info.outputPath('details.png'), animations: 'disabled' })
   await phone.getByRole('button', { name: 'Tiếp tục' }).click()
-  await expect(card).toContainText('Chưa xác minh tên người nhận')
+  await expect(card).toContainText('chưa xác minh với ngân hàng')
   await expect(card).toContainText('Anh Ba')
   await phone.getByRole('button', { name: 'Xác nhận chuyển' }).click()
   await expect(card).toContainText('✓ Đã chuyển tiền')
@@ -72,6 +73,8 @@ test('reads an outside QR, confirms once and never uploads the image', async ({ 
   await expect(phone.getByText(/^Cần thu .* · Cần trả/)).toBeVisible()
 })
 test('asks for the amount when the QR has none', async ({ page }) => {
+  await page.goto('/')
+  await addUser(page, { name: 'Chị Tư', bankName: 'MoMo', bankAccount: '0000123456789' })
   const phone = await openImport(page)
   await choose(phone, upload(await png(vietQr({ bank: '971025' }))))
   await expect(phone.locator('.receipt')).toContainText('MoMo')
@@ -80,7 +83,7 @@ test('asks for the amount when the QR has none', async ({ page }) => {
   await phone.getByLabel('Số tiền (₫)').fill('20000')
   await phone.getByLabel('Nội dung').fill('Cà phê')
   await phone.getByRole('button', { name: 'Tiếp tục' }).click()
-  await expect(phone.locator('.receipt')).toContainText('Chưa có tên')
+  await expect(phone.locator('.receipt')).toContainText('Chị Tư')
   await phone.getByRole('button', { name: 'Sửa thông tin' }).click()
   await expect(phone.getByLabel('Số tiền (₫)')).toHaveValue('20000')
   await phone.getByLabel('Số tiền (₫)').fill('30000')
@@ -184,3 +187,20 @@ for (const width of [390, 320]) {
     await page.screenshot({ path: info.outputPath('mobile.png'), fullPage: true, animations: 'disabled' })
   })
 }
+
+test('a QR of someone outside the database is refused everywhere', async ({ page }, info) => {
+  const phone = await openImport(page)
+  const prepares: string[] = []
+  page.on('request', request => { if (/payments\/.*prepare/.test(request.url())) prepares.push(request.url()) })
+  await choose(phone, upload(await png(vietQr({ number: '9999000011', amount: '50000', name: 'LAN' }))))
+  await expect(phone.getByRole('alert')).toContainText('Từ chối chuyển tiền: người nhận chưa được khai báo trong database')
+  await expect(phone.getByRole('button', { name: 'Tiếp tục' })).toBeDisabled()
+  await expect(phone.getByLabel(/^Tên người nhận/)).toHaveCount(0)
+  await page.screenshot({ path: info.outputPath('refused.png'), animations: 'disabled' })
+  expect(prepares).toEqual([])
+  // QR tự chế theo định dạng của app cũng bị backend từ chối.
+  await choose(phone, upload(await png(JSON.stringify({ to: 'Linh', amount: 999000, memo: 'x', ref: 'demo-linh' }))))
+  await phone.getByRole('button', { name: 'Tiếp tục' }).click()
+  await expect(phone.getByRole('alert')).toContainText('Từ chối chuyển tiền')
+  await expect(phone.getByRole('button', { name: 'Xác nhận chuyển' })).toHaveCount(0)
+})

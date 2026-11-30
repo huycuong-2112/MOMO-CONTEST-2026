@@ -103,8 +103,8 @@ test('manual transfer explains unknown, own and unaffordable accounts', async ({
   await prepare('Vietcombank', 'DEMO000001')
   await expect(mai.getByRole('alert')).toContainText('Đây là tài khoản của bạn')
   await prepare('ACB', 'DEMO000002') // đúng STK của Lan nhưng sai ngân hàng
-  await expect(mai.locator('.receipt')).toContainText('Không khớp với ai trong database demo')
-  await mai.getByRole('button', { name: 'Sửa thông tin' }).click()
+  await expect(mai.getByRole('alert')).toContainText('Từ chối chuyển tiền')
+  await expect(mai.locator('.receipt')).toHaveCount(0)
   await prepare('MB Bank', 'DEMO000002', '1250001')
   await mai.getByRole('button', { name: 'Xác nhận chuyển' }).click()
   await expect(mai.getByRole('alert')).toContainText('Số dư không đủ')

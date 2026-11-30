@@ -112,12 +112,24 @@ def test_transfer_credits_matched_user_once_and_ignores_typed_name(filled, payer
     assert [(item["direction"], item["amount"]) for item in hung["transactions"]] == [("in", 150_000)]
 
 
-def test_unknown_recipient_still_works_without_credit(filled, payer):
-    before = sum(item["balance"] for item in filled.control.get("/users").json())
-    prepared = prepare(payer, make_qr(amount=1_000), recipient="Anh Ba").json()
-    assert prepared["to"] == "Anh Ba" and "recipientMatched" not in prepared
-    payer.confirm(prepared["paymentId"])
-    assert sum(item["balance"] for item in filled.control.get("/users").json()) == before - 1_000
+def test_unknown_recipients_are_refused_before_anything_is_stored(filled, payer, settings):
+    before = {item["name"]: item["balance"] for item in filled.control.get("/users").json()}
+    # Tên ghi trong QR hay do trình duyệt gửi lên không làm người lạ thành người quen.
+    for response in (prepare(payer, make_qr(amount=1_000), recipient="Hùng"), prepare(payer, make_qr()),
+                     prepare(payer, make_qr(amount=1_000, name="Hung")), prepare(payer, make_qr(amount=1_000), request="Chuyển tiền")):
+        assert (response.status_code, response.json()["code"]) == (422, "RECIPIENT_NOT_FOUND")
+        assert "Từ chối chuyển tiền" in response.json()["message"]
+    assert {item["name"]: item["balance"] for item in filled.control.get("/users").json()} == before
+    with sqlite3.connect(settings.db_path) as conn:
+        assert conn.execute("SELECT (SELECT COUNT(*) FROM payment_intents) + (SELECT COUNT(*) FROM transactions)").fetchone()[0] == 0
+
+
+def test_cards_prepared_before_this_rule_cannot_be_confirmed(filled, payer, settings):
+    prepared = prepare(payer, user_qr(filled, "Hùng", amount=1_000).json()["payload"]).json()
+    with sqlite3.connect(settings.db_path) as conn:
+        conn.execute("UPDATE payment_intents SET payee_account_id = NULL, payee = 'Người lạ'")
+    assert payer.confirm(prepared["paymentId"]).json()["code"] == "RECIPIENT_NOT_FOUND"
+    assert payer.wallet()["balance"] == 1_250_000
 
 
 def test_cannot_transfer_to_self(filled, payer):

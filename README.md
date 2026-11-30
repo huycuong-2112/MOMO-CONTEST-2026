@@ -4,6 +4,7 @@ Pay Agent là demo có máy riêng cho từng người dùng, gồm ba luồng c
 
 - [Cấu trúc dự án](docs/PROJECT-STRUCTURE.md) ghi nơi đặt mã frontend, backend, AI và bộ đánh giá Agent.
 - [Kế hoạch tích hợp backend](docs/BACKEND-INTEGRATION.md) ghi thứ tự làm, dữ liệu cần thống nhất và tiêu chí nghiệm thu.
+- [Báo cáo nhánh LamNguyen](docs/BAO-CAO-LAMNGUYEN.md) ghi những việc đã làm, trạng thái từng tiêu chí AC, kết quả kiểm thử và phần còn thiếu.
 - [Gắn API AI](docs/AI-AGENT.md) hướng dẫn thay bộ luật có sẵn bằng mô hình của nhóm.
 - [Prototype Figma](https://www.figma.com/proto/60FhU9wo9tetg0vLQuo0x6/Pay-Agent?page-id=0%3A1&node-id=2-374&starting-point-node-id=2%3A374&scaling=contain) là tham chiếu cho màn hình và kịch bản bấm thử.
 
@@ -67,10 +68,30 @@ Bấm **Người dùng** ở đầu trang để thêm, sửa hoặc xóa ngườ
 
 Mở **Pay Agent** trên một máy để dùng bốn nút này. Mọi giao dịch đều là mô phỏng nhưng cập nhật số dư trong database.
 
-- **Chuyển tiền:** có hai chế độ. **Nhập tay** gồm ngân hàng, STK, số tiền và nội dung. Bước xác nhận hiện tên người nhận nếu khớp cả ngân hàng và STK trong database. Nếu không khớp ai, app cảnh báo: bạn vẫn chuyển được nhưng không ai được cộng tiền. **Quét QR** đọc ảnh như phần dưới. Khi máy khác đang mở **Nhận tiền**, bấm **Quét QR trên máy khác** để quét thẳng.
+- **Chuyển tiền:** có hai chế độ. **Nhập tay** gồm ngân hàng, STK, số tiền và nội dung. Bước xác nhận hiện tên người nhận nếu khớp cả ngân hàng và STK trong database. Nếu không khớp ai, app **từ chối chuyển**. **Quét QR** đọc ảnh như phần dưới. Khi máy khác đang mở **Nhận tiền**, bấm **Quét QR trên máy khác** để quét thẳng.
 - **Nhận tiền:** hiện QR từ ngân hàng và STK của chính người đó. Có thể thêm số tiền và nội dung rồi bấm **Tạo QR**. Người chưa có STK cần thêm trong bảng **Người dùng**. Nếu STK không bắt đầu bằng `DEMO`, app hỏi trước khi tạo QR.
 - **Nạp tiền:** cộng thẳng vào số dư, cũng được giữ khi **Bắt đầu lại** như khi sửa số dư trong bảng **Người dùng**. Gửi lại vì lỗi mạng không bị cộng hai lần.
 - **Lịch sử:** mặc định chỉ hiện giao dịch **từ lúc mở web**, nên tải lại trang thì danh sách trống. **Tất cả** hiện 100 giao dịch mới nhất đã lưu. Chỉ **Bắt đầu lại** mới xóa giao dịch. Sửa số dư trong bảng **Người dùng** không tạo giao dịch.
+
+### Tạo bill bằng Pay Agent
+
+Mở Pay Agent rồi nhắn yêu cầu, ví dụ: *"Tạo bill 300k cho tôi, Cường 1 và Nguyên 2, Cường 1 200k, Nguyên 2 50k, còn lại của tôi"*. App hiện **bản nháp** để kiểm tra, có nút **Sửa chi tiết** và **Hủy**. Bấm **Xác nhận tạo bill** thì bill mới được lưu và người trả nhận thông báo. Không nói tên thì bill tên là "Bill nhóm". Thiếu thông tin thì Agent hỏi thêm. Số tiền riêng từng người và câu bổ sung cần Groq. Bộ luật chỉ hiểu câu chia đều.
+
+### Đoạn chat với Pay Agent
+
+Mỗi người có một đoạn chat riêng, dùng chung cho mọi khay Pay Agent trên máy của họ. Đoạn chat được lưu trong database nên **tải lại trang vẫn còn**, gồm cả bản nháp bill và biên lai kèm mã giao dịch. App giữ 40 lượt gần nhất. Bấm **Xóa đoạn chat** để xóa. **Bắt đầu lại** hoặc xóa người dùng cũng xóa đoạn chat. Thẻ chuyển tiền chưa xác nhận không được giữ khi tải lại trang. Nội dung không được mã hóa trong database.
+
+### Mic
+
+Khi backend bật Groq, bấm mic để ghi âm tối đa 30 giây, rồi bấm **Xong**. Groq Whisper chuyển giọng nói thành chữ và app điền vào ô nhập để bạn **xem lại trước khi gửi**. App hỏi đồng ý riêng cho giọng nói, không lưu đoạn ghi âm. Chọn **Chỉ dùng bộ luật** ở nút **AI** sẽ rút lại đồng ý này. Không bật Groq thì app dùng tính năng giọng nói của trình duyệt, tính năng này có thể không chạy trên Brave hoặc Firefox.
+
+### Trình duyệt trong máy demo
+
+Sao chép link bill ở một máy. Trên máy khác, mở **Trình duyệt** rồi bấm **Dán link và mở**, hoặc dán vào ô địa chỉ. Trang nhỏ hiện bill, vai của bạn và phần cần trả. Payer mở được phần của mình để trả hoặc ghi nợ, còn Owner mở được trang quản lý. Trình duyệt này chỉ mở link bill của app trong cùng phiên, không tải website bên ngoài.
+
+### Chỉ chuyển cho người đã khai báo
+
+App chỉ chuyển tiền tới: người dùng có **đúng ngân hàng và STK** trong database, người nhận của bill có trong database, và hai người nhận mẫu **Linh** và **Điện nước An Bình**. QR mẫu phải khớp cả tên, số tiền, nội dung và mã. Người khác bị từ chối ở bước chuẩn bị và cả lúc xác nhận.
 
 ### Nhắn tin giữa người dùng
 
@@ -91,7 +112,7 @@ Bấm biểu tượng quét trong cuộc trò chuyện với Linh ở **Tin nh�
 - Ảnh chỉ được đọc trong trình duyệt. Backend nhận nội dung QR để kiểm tra, và không gửi nội dung này cho AI.
 - Khi bấm **Tiếp tục**, DB trên máy chạy backend lưu tên người nhận, ngân hàng, số tài khoản, số tiền và nội dung. Với thẻ, DB chỉ lưu 4 số cuối.
 - Không sửa được số tiền và nội dung có sẵn trong QR. Nếu QR không có số tiền, bạn cần nhập.
-- App tìm tên theo **cả ngân hàng và số tài khoản** trong database của phiên. Nếu tìm thấy, app hiện tên, và khi xác nhận sẽ cộng tiền demo cho người đó. Nếu không tìm thấy, bạn có thể tự nhập tên. App không tìm tên theo số thẻ.
+- App tìm tên theo **cả ngân hàng và số tài khoản** trong database của phiên. Nếu tìm thấy, app hiện tên, và khi xác nhận sẽ cộng tiền demo cho người đó. Nếu không tìm thấy, app **từ chối chuyển**, kể cả khi QR có ghi tên. QR số thẻ luôn bị từ chối vì app không lưu số thẻ để đối chiếu.
 - App không tra cứu ở ngân hàng, nên tên người nhận luôn là **chưa xác minh với ngân hàng**. Nếu tên trong QR khác tên trong database, app sẽ cảnh báo. QR không bị lỗi không có nghĩa là người nhận đáng tin.
 - Chuyển tiền là mô phỏng và chỉ thay đổi số dư demo. App chưa hỗ trợ QR cửa hàng và QR riêng của MoMo, và không tự mở liên kết trong QR.
 

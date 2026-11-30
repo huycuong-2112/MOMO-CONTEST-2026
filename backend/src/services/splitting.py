@@ -16,3 +16,13 @@ def allocate(total: int, weights: Sequence[int]) -> list[int]:
 
 def split_evenly(total: int, count: int) -> list[int]:
     return allocate(total, [1] * count)
+
+
+def split_item(total: int, parts: Sequence[tuple[int, int | None]]) -> list[int] | None:
+    """Mỗi phần là (hệ số, số tiền đã nói rõ). Người chưa có số tiền chia phần còn lại. Không khớp tổng thì trả None."""
+    rest = total - sum(fixed or 0 for _, fixed in parts)
+    weights = [weight for weight, fixed in parts if fixed is None]
+    if rest < len(weights) or (rest and not weights):
+        return None
+    shares = iter(allocate(rest, weights) if weights else [])
+    return [next(shares) if fixed is None else fixed for _, fixed in parts]

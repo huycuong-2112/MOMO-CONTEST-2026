@@ -11,7 +11,7 @@ from .providers.base import AgentProvider, ProviderError
 from .providers.external import ExternalProvider
 from .providers.groq import GroqProvider
 from .providers.rules import RulesProvider
-from .types import AgentResult, ChatTurn, PaymentIntent, Question, QuestionKind, SplitPlan
+from .types import AgentResult, ChatTurn, PaymentIntent, Question, QuestionKind, SplitItem, SplitPlan
 
 log = logging.getLogger("pay_agent")
 Result = TypeVar("Result", bound=AgentResult)
@@ -29,10 +29,28 @@ def check_split(plan: SplitPlan, text: str) -> None:
             continue
         if not re.search(rf"(?<!\w){re.escape(fold(name))}(?!\w)", folded):
             raise ValueError("có thành viên không xuất hiện trong câu")
-    heard = find_amounts(text)
-    amounts = [item.amount for item in plan.items]
-    if heard and sum(amounts) not in heard and not all(amount in heard for amount in amounts):
+    # Che tên có số ở cuối như "Cường 1" để số đó không bị đọc thành tiền, kể cả khi viết "Cường 1 200 000".
+    spoken = folded
+    for name in sorted((fold(name) for name in plan.members), key=len, reverse=True):
+        if re.search(r"[^\W\d]\s*\d{1,2}$", name):
+            spoken = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", ";", spoken)
+    heard = set(find_amounts(spoken))
+    if not heard:
+        return
+
+    def stated(item: SplitItem) -> bool:
+        """Tổng được nói ra, hoặc là tổng các phần đều được nói rõ."""
+        parts = [part.amount for part in item.participants]
+        return item.amount in heard or (all(part in heard for part in parts) and sum(parts) == item.amount)
+
+    if sum(item.amount for item in plan.items) not in heard and not all(stated(item) for item in plan.items):
         raise ValueError("số tiền không khớp với câu")
+    for item in plan.items:
+        fixed = [part.amount for part in item.participants if part.amount is not None]
+        unheard = [amount for amount in fixed if amount not in heard]
+        # AI có thể tự tính giúp "phần còn lại" của đúng một người. Chỉ nhận khi code tính ra cùng kết quả.
+        if unheard and not (len(unheard) == 1 and len(fixed) == len(item.participants) and sum(fixed) == item.amount):
+            raise ValueError("phần tiền của một người không có trong câu")
 
 
 # AI không thực hiện được thao tác nào trong ví, nên không nhận câu nói rằng mình đã làm.
@@ -93,6 +111,17 @@ class Agent:
                 reason = str(error) if isinstance(error, ProviderError) else type(error).__name__
                 log.warning("Provider %s lỗi ở %s (%s), chuyển sang bộ luật", self.provider.name, method, reason)
         return getattr(self.rules, method)(text, *extra), self.rules.name
+
+    def transcribe(self, audio: bytes, content_type: str) -> str:
+        """Không có phương án dự phòng: lỗi thì báo để người dùng nhập tay. Không ghi nội dung nghe được."""
+        future = self._pool.submit(self.provider.transcribe, audio, content_type)
+        try:
+            return future.result(timeout=self.timeout)
+        except Exception as error:  # noqa: BLE001 - chỉ báo loại lỗi an toàn
+            future.cancel()
+            reason = str(error) if isinstance(error, ProviderError) else type(error).__name__
+            log.warning("Provider %s lỗi ở transcribe (%s)", self.provider.name, reason)
+            raise ProviderError(reason) from None
 
     def parse_payment(self, text: str) -> tuple[PaymentIntent, str]:
         return self._run("parse_payment", text, PaymentIntent)

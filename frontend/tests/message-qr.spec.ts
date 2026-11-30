@@ -209,7 +209,8 @@ test('the chat bubble reads the visible QR, can cancel, and pays after confirmat
   await mai.getByRole('button', { name: 'Đóng Pay Agent' }).click()
   await expect(mai.getByRole('textbox', { name: 'Nhắn cho Lan' })).toBeVisible() // vẫn ở đúng cuộc trò chuyện
   await bubble(mai).click()
-  await expect(card).toHaveCount(0) // mở lại thì không còn thẻ cũ
+  await expect(card).toHaveCount(1) // biên lai vẫn còn trong đoạn chat
+  await expect(mai.getByRole('button', { name: 'Xác nhận chuyển' })).toHaveCount(0)
   await mai.getByRole('button', { name: 'Về màn hình chính' }).click()
   await expect(mai.locator('.launcher-profile')).toContainText('1.230.000 ₫')
 
@@ -303,7 +304,7 @@ for (const way of ['câu nhập tay', 'nút có sẵn']) {
     await page.waitForTimeout(700)
     await expect(seen(lan)).toHaveCount(0)
     const aiCalls: string[] = []
-    page.on('request', request => { if (/\/(agent|payments\/(prepare|external|request))/.test(request.url())) aiCalls.push(request.url()) })
+    page.on('request', request => { if (!request.url().endsWith('/agent/chat') && /\/(agent|payments\/(prepare|external|request))/.test(request.url())) aiCalls.push(request.url()) })
     if (way === 'câu nhập tay') await say(lan, 'quét mã QR trên màn hình')
     else await lan.getByRole('button', { name: scanText }).click()
     await expect(lan.locator('.agent-reply')).toContainText('Mình đã quét màn hình và thấy 1 mã QR')
@@ -420,4 +421,18 @@ test('the scan sentence also works on the bill screen without creating a transfe
   await expect(mai.locator('.receipt')).toHaveCount(0)
   await seen(mai).getByRole('button').click()
   await expect(mai.locator('.receipt')).toContainText('Điện nước An Bình')
+})
+
+test('the agent refuses scanned QRs of people outside the database', async ({ page }) => {
+  const { mai, lan } = await openPair(page)
+  await sendQr(mai, vietQr({ number: '9999000011' }))
+  await expect(lan.locator('.message-qr-image img')).toBeVisible()
+  await bubble(lan).click()
+  for (const text of [scanText, 'Chuyển tiền']) {
+    await say(lan, text)
+    await expect(lan.locator('.agent-reply').last()).toContainText('người nhận chưa được khai báo trong database')
+    await expect(seen(lan)).toHaveCount(0)
+    await expect(lan.locator('.receipt')).toHaveCount(0)
+  }
+  await expect(lan.getByText('Bạn muốn chuyển bao nhiêu?')).toHaveCount(0)
 })

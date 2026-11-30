@@ -16,8 +16,26 @@ export function AiConsent() {
   return <>
     {provider && provider.name !== 'rules' && <button onClick={() => void askConsent(provider)}>
       AI: {savedChoice(provider) === 'yes' ? provider.label : 'Bộ luật'}</button>}
-    {asking && <ConsentDialog provider={asking.provider} answer={asking.answer}/>}
+    {asking?.voice && <VoiceDialog answer={asking.answer}/>}
+    {asking && !asking.voice && <ConsentDialog provider={asking.provider} answer={asking.answer}/>}
   </>
+}
+
+function VoiceDialog({ answer }: { answer: (choice?: 'yes' | 'no') => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => { if (!dialog.current?.open) dialog.current?.showModal() }, [])
+  return <dialog ref={dialog} className="consent-dialog" aria-labelledby="voice-title" onCancel={event => { event.preventDefault(); answer() }}>
+    <h2 id="voice-title">Gửi giọng nói cho Groq?</h2>
+    <p>Khi bạn bấm mic, app ghi âm tối đa <b>30 giây</b> rồi gửi đoạn ghi âm tới Groq (dịch vụ AI tại Mỹ) để chuyển thành chữ. <b>Giọng nói là dữ liệu cá nhân</b>, nên đừng nói thông tin nhạy cảm và tránh thu tiếng người khác.</p>
+    <ul>
+      <li>Mic chỉ bật sau khi bạn bấm, và tắt khi bạn bấm <b>Xong</b>. App không lưu đoạn ghi âm.</li>
+      <li>Bạn xem và sửa chữ trước khi gửi. Giọng nói không tự chuyển tiền.</li>
+      <li>Mặc định Groq không lưu đoạn ghi âm. Groq có thể tạm ghi lại tối đa 30 ngày, hoặc lâu hơn nếu luật yêu cầu, để xử lý sự cố hay điều tra lạm dụng. <a href="https://console.groq.com/docs/your-data" target="_blank" rel="noreferrer">Xem chính sách</a></li>
+      <li>Muốn rút lại, bấm nút <b>AI</b> đầu trang rồi chọn <b>Chỉ dùng bộ luật</b>.</li>
+    </ul>
+    <div className="consent-actions"><button onClick={() => answer('no')}>Không, tôi sẽ nhập tay</button>
+      <button className="primary" onClick={() => answer('yes')}>Đồng ý gửi giọng nói</button></div>
+  </dialog>
 }
 
 function ConsentDialog({ provider, answer }: { provider: AiProvider; answer: (choice?: 'yes' | 'no') => void }) {

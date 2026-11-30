@@ -71,7 +71,10 @@ def test_question_dataset(case):
                  "Kiểm tra mã QR", "scan QR", "Thử QR trên màn hình này", "quét mã bên kia vừa gửi", "Quét đi"]),
     ("transfer", ["Chuyển tiền", "Chuyển tiền theo mã QR", "quét QR rồi chuyển 50k", "Quét mã và thanh toán", "quét mã rồi trả giúp mình",
                   "gửi Linh 85k", "Gửi 50.000 đồng"]),
-    ("other", ["chào", "đừng quét mã QR", "không cần quét QR", "Cách quét mã QR?", "quét QR thế nào", "mã QR là gì", "Trả lời giúp mình"]),
+    ("create_bill", ["tạo bill nhóm cho tôi và Lan", SAMPLE, "Tạo giúp mình một hóa đơn", "chia tiền ăn tối giúp mình",
+                     "tạo bill 300k cho tôi và Lan, Lan trả 200k"]),
+    ("bill_link", ["Lấy link bill vừa tạo"]),
+    ("other", ["đừng tạo bill", "thôi không chia tiền nữa", "Cách tạo bill?", "chào", "đừng quét mã QR", "không cần quét QR", "Cách quét mã QR?", "quét QR thế nào", "mã QR là gì", "Trả lời giúp mình"]),
 ])
 def test_rules_fallback_separates_scans_transfers_and_chat(kind, texts):
     assert {text: RulesProvider().parse_question(text).kind.value for text in texts} == dict.fromkeys(texts, kind)

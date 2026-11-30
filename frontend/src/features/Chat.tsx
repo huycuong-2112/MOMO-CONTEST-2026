@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../components/ui'
 import { demoApi, money, newRequestKey, type ChatMessage, type Contact } from '../lib/demo'
+import { billIdIn } from '../lib/links'
 import { dragQr, qrText, readQrFile } from '../lib/qr'
 import { inspectCodes, type Code } from './QrImport'
 import { useDemoRequest } from './useDemoRequest'
@@ -20,17 +21,6 @@ export function ContactPicker({ account, choose }: { account: string; choose: (c
         <span aria-hidden="true">{contact.name[0]}</span><b>{contact.name}</b></button>)
       : <div className="card soft"><b>Chưa có người khác</b><p>Bấm <b>Người dùng</b> ở đầu trang để thêm.</p></div>}
   </div>
-}
-
-/** Mã bill nếu đây là link bill của chính app. Link khác chỉ hiện thành chữ, không bấm được. */
-function billIn(text: string) {
-  for (const word of text.split(/\s+/)) {
-    try {
-      const url = new URL(word)
-      const id = url.origin === location.origin && url.searchParams.get('bill')
-      if (id) return id
-    } catch { /* Không phải link. */ }
-  }
 }
 
 /** Vẽ lại mã từ nội dung. Bấm để xem lớn, hoặc kéo sang máy khác. */
@@ -118,7 +108,7 @@ export function Chat({ account, contact, openBill, pay, covered, openAgent }: { 
     <div className="stack message-screen" ref={list} role="log" aria-label={'Tin nhắn với ' + contact.name}>
       {!messages ? !error && <p role="status">Đang tải…</p> : !messages.length && <p className="timestamp">Hãy gửi tin nhắn đầu tiên cho {contact.name}.</p>}
       {messages?.map(item => {
-        const bill = billIn(item.text)
+        const bill = billIdIn(item.text)
         return <div key={item.id} className={'bubble chat-bubble' + (item.mine ? ' mine' : '')}>
           {item.text && <span>{item.text}</span>}{item.qr && <MessageQr payload={item.qr} label={item.qrLabel ?? 'Chuyển tiền'}
             pay={item.mine ? undefined : () => pay(item.qr!)}/>}{bill && <button onClick={() => openBill(bill)}>Mở hóa đơn</button>}

@@ -2,12 +2,15 @@
 export type AiProvider = { name: string; label: string }
 type Choice = 'yes' | 'no'
 const storageKey = 'pay-agent-ai-consent-v1'
+// Đồng ý gửi chữ không bao gồm giọng nói. Chỉ nhớ khi đồng ý, nên lần sau bấm mic vẫn hỏi lại nếu chưa đồng ý.
+const voiceKey = 'pay-agent-voice-consent-v1'
 const labels: Record<string, string> = { groq: 'Groq', external: 'API AI của nhóm', rules: 'Bộ luật' }
 export const providerLabel = (name: string) => labels[name] ?? name
 
 let memory = ''
+let voiceMemory = ''
 let loading: Promise<AiProvider> | undefined
-let asking: { provider: AiProvider; promise: Promise<boolean>; answer: (choice?: Choice) => void } | undefined
+let asking: { voice: boolean; provider: AiProvider; promise: Promise<boolean>; answer: (choice?: Choice) => void } | undefined
 const listeners = new Set<() => void>()
 const changed = () => listeners.forEach(listener => listener())
 export function onConsentChange(listener: () => void) {
@@ -30,18 +33,42 @@ export function savedChoice(provider: AiProvider): Choice | undefined {
   try { saved = localStorage.getItem(storageKey) ?? memory } catch { /* Dùng lựa chọn tạm trong bộ nhớ. */ }
   return saved === provider.name + ':yes' ? 'yes' : saved === provider.name + ':no' ? 'no' : undefined
 }
+function saveVoice(value: string) {
+  voiceMemory = value
+  try {
+    if (value) localStorage.setItem(voiceKey, value)
+    else localStorage.removeItem(voiceKey)
+  } catch { /* Chỉ nhớ tới khi tải lại trang. */ }
+}
+function voiceAllowed(provider: AiProvider) {
+  let saved = voiceMemory
+  try { saved = localStorage.getItem(voiceKey) ?? voiceMemory } catch { /* Dùng lựa chọn tạm trong bộ nhớ. */ }
+  return saved === provider.name
+}
+/** Hỏi trước khi ghi âm lần đầu. */
+export async function askVoiceConsent(provider: AiProvider): Promise<boolean> {
+  if (asking) await asking.promise // đang hỏi việc khác thì chờ xong
+  return voiceAllowed(provider) || ask(provider, true)
+}
 /** Hỏi người dùng. Đóng bảng mà không chọn thì giữ lựa chọn cũ. Chưa từng chọn thì lần này dùng bộ luật. */
-export function askConsent(provider: AiProvider): Promise<boolean> {
+export async function askConsent(provider: AiProvider): Promise<boolean> {
+  if (asking?.voice) await asking.promise
+  return ask(provider, false)
+}
+function ask(provider: AiProvider, voice: boolean): Promise<boolean> {
   if (asking) return asking.promise
   let resolve = (_: boolean) => {}
   const promise = new Promise<boolean>(done => { resolve = done })
-  asking = { provider, promise, answer(choice) {
-    if (choice) {
+  asking = { voice, provider, promise, answer(choice) {
+    if (voice) {
+      if (choice === 'yes') saveVoice(provider.name)
+    } else if (choice) {
+      if (choice === 'no') saveVoice('') // tắt AI thì rút luôn đồng ý gửi giọng nói
       memory = provider.name + ':' + choice
       try { localStorage.setItem(storageKey, memory) } catch { /* Chỉ nhớ tới khi tải lại trang. */ }
     }
     asking = undefined
-    resolve(savedChoice(provider) === 'yes')
+    resolve(voice ? voiceAllowed(provider) : savedChoice(provider) === 'yes')
     changed()
   } }
   changed()

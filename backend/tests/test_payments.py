@@ -12,7 +12,9 @@ from src.textutil import find_amounts
 
 @pytest.mark.parametrize(("text", "amounts"), [
     ("Chuyển 85.000 ₫ cho Linh theo QR.", [85_000]), ("85k", [85_000]), ("85 000 đồng", [85_000]),
-    ("85.000đ", [85_000]), ("1,5 triệu", [1_500_000]), ("1.250 nghìn", [1_250_000]), ("2tr5", [2_500_000]),
+    ("85.000đ", [85_000]),
+    ("Cường 1 200k", [200_000]), ("Cường 1 200.000đ", [200_000]), ("cường 1 200 nghìn", [200_000]), ("1 200 000 đồng", [1_200_000]),
+    ("1.200k", [1_200_000]), ("An 1 1,5 triệu", [1_500_000]), ("1,5 triệu", [1_500_000]), ("1.250 nghìn", [1_250_000]), ("2tr5", [2_500_000]),
     ("2 triệu 5 cho Lan", [2_500_000]), ("1 triệu 200 nghìn", [1_200_000]), ("1 triệu rưỡi", [1_500_000]),
     ("100k, không phải 90 nghìn", [100_000, 90_000]), ("chia 2 triệu 3 người", [2_000_000]),
     ("3 người tháng 11", []), ("20 trang", []),
@@ -188,6 +190,7 @@ def test_voice_transfer_by_vietqr_reads_amount_and_finds_recipient(owner):
     ("Chuyển tiền. thôi không chuyển 50k nữa", None, "INTENT_UNCLEAR"),
 ])
 def test_voice_transfer_by_vietqr_keeps_every_check(owner, request_text, amount, code):
+    owner.control.post("/users", profile())
     assert by_voice(owner, request_text, amount).json()["code"] == code
 
 
@@ -202,3 +205,11 @@ def test_request_check_only_accepts_transfer_requests(owner):
     assert owner.post("/payments/request/check", {"request": "Chuyển tiền"}).status_code == 204
     for text in ("chào", "đừng chuyển"):
         assert owner.post("/payments/request/check", {"request": text}).json()["code"] == "INTENT_UNCLEAR"
+
+
+@pytest.mark.parametrize("changes", [
+    {"to": "Người lạ"}, {"amount": 84_000}, {"memo": "Khác"}, {"ref": "demo-khac"}, {"ref": "khong-co:lan"},
+])
+def test_home_made_app_qr_cannot_pretend_to_be_a_sample_payee(payer, changes):
+    assert payer.prepare({**LINH_QR, **changes}, "Chuyển tiền").json()["code"] == "RECIPIENT_NOT_FOUND"
+    assert payer.prepare(LINH_QR, "Chuyển tiền").status_code == payer.prepare(POWER_QR, "Chuyển tiền").status_code == 200

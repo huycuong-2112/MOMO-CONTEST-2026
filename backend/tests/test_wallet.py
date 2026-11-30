@@ -72,14 +72,14 @@ def test_manual_transfer_finds_recipient_and_moves_money_once(owner):
 def test_manual_transfer_needs_both_bank_and_number_to_match(owner):
     owner.control.post("/users", profile())
     for changes in ({"bankName": "BIDV"}, {"accountNumber": "654321"}):
-        prepared = manual(owner, **changes).json()
-        assert prepared["to"] == "Chưa có tên" and "recipientMatched" not in prepared
+        assert manual(owner, **changes).json()["code"] == "RECIPIENT_NOT_FOUND"
+    assert owner.wallet()["balance"] == 1_250_000
 
 
 def test_manual_recipient_is_checked_again_and_stays_in_the_session(client, owner):
     user = owner.control.post("/users", profile()).json()
     stranger, _ = open_phones(client)
-    assert manual(stranger).json()["to"] == "Chưa có tên"
+    assert manual(stranger).json()["code"] == "RECIPIENT_NOT_FOUND"
     prepared = manual(owner).json()
     owner.control.call("DELETE", f"/users/{user['id']}")
     assert owner.confirm(prepared["paymentId"]).json()["code"] == "RECIPIENT_CHANGED"
@@ -96,6 +96,7 @@ def test_invalid_manual_transfer_names_the_field(owner, changes, field):
 
 
 def test_manual_transfer_cannot_exceed_balance(owner):
+    owner.control.post("/users", profile())
     prepared = manual(owner, amount=1_250_001).json()
     assert owner.confirm(prepared["paymentId"]).json()["code"] == "INSUFFICIENT_BALANCE"
 

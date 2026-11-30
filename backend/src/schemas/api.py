@@ -1,5 +1,5 @@
 """Dữ liệu gửi và nhận của API. Tên trường dạng camelCase, khớp với frontend/src/lib/demo.ts."""
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StringConstraints
 from pydantic.alias_generators import to_camel
@@ -307,7 +307,6 @@ class QrInfo(Schema):
 
 class PrepareExternalIn(Schema):
     payload: QrPayload
-    recipient: ShortText = ""
     # Chỉ dùng khi QR không có sẵn.
     amount: Money | None = None
     memo: ShortText = ""
@@ -379,6 +378,15 @@ class AgentSplitOut(Schema):
     people: list[DraftPerson]
     note: str | None = None  # chỉ có khi câu nói nêu nhiều khoản chi
     provider: str
+
+
+class AgentChat(Schema):
+    # Giao diện tự dựng lại từng lượt. Backend chỉ giữ hộ, không dùng để quyết định giao dịch.
+    turns: Annotated[list[dict[str, Any]], Field(max_length=40)]
+
+
+class TranscriptOut(Schema):
+    text: str
 
 
 class AgentMessageIn(Schema):

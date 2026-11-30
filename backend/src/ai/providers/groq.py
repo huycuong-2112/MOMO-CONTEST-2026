@@ -14,6 +14,9 @@ from .base import ProviderError, load_prompt
 
 # Địa chỉ cố định để API key không bị gửi nhầm sang máy chủ khác.
 URL = "https://api.groq.com/openai/v1/chat/completions"
+AUDIO_URL = "https://api.groq.com/openai/v1/audio/transcriptions"
+AUDIO_MODEL = "whisper-large-v3"  # Groq khuyên dùng khi cần ít lỗi, ví dụ tên người và số tiền
+AUDIO_TYPES = {"audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/wav": "wav"}
 DEFAULT_MODEL = "openai/gpt-oss-120b"  # chế độ strict chỉ có ở GPT-OSS 20B và 120B
 
 
@@ -30,7 +33,8 @@ _TEXT, _INTEGER = {"type": "string"}, {"type": "integer"}
 PAYMENT = _object(wants_transfer={"type": "boolean"}, amount={"type": ["integer", "null"]})
 SPLIT = _object(
     title=_TEXT, members=_array(_TEXT),
-    items=_array(_object(name=_TEXT, amount=_INTEGER, participants=_array(_object(name=_TEXT, weight=_INTEGER)))),
+    items=_array(_object(name=_TEXT, amount=_INTEGER, participants=_array(_object(
+        name=_TEXT, weight=_INTEGER, amount={"type": ["integer", "null"]})))),
     clarification={"type": ["string", "null"]},
 )
 QUESTION = _object(kind={"type": "string", "enum": [kind.value for kind in QuestionKind]}, reply={"type": ["string", "null"]})
@@ -78,11 +82,27 @@ class GroqProvider:
             raise ProviderError("câu trả lời chưa hoàn chỉnh")
         return json.loads(choice["message"]["content"])
 
+    def transcribe(self, audio: bytes, content_type: str) -> str:
+        """Chuyển giọng nói tiếng Việt thành chữ. Trả chuỗi rỗng nếu không có tiếng nói."""
+        response = self._client.post(
+            AUDIO_URL,
+            files={"file": ("voice." + AUDIO_TYPES[content_type], audio, content_type)},
+            data={"model": AUDIO_MODEL, "language": "vi", "response_format": "verbose_json", "temperature": "0"},
+        )
+        if response.status_code != 200:
+            raise ProviderError(f"HTTP {response.status_code}")
+        result = response.json()
+        # Khi im lặng, Whisper có thể tự nghĩ ra câu. Bỏ các đoạn nhiều khả năng không có tiếng nói.
+        segments = result.get("segments")
+        if segments:
+            return " ".join(part["text"].strip() for part in segments if part.get("no_speech_prob", 0) < 0.6).strip()
+        return result["text"].strip()
+
     def parse_payment(self, text: str) -> dict[str, Any]:
         return self._complete("payment.v1", PAYMENT, text)
 
     def parse_split(self, text: str) -> dict[str, Any]:
-        return self._complete("split.v2", SPLIT, text)
+        return self._complete("split.v3", SPLIT, text)
 
     def parse_question(self, text: str, history: Sequence[ChatTurn] = ()) -> dict[str, Any]:
-        return self._complete("chat.v2", QUESTION, text, history)
+        return self._complete("chat.v3", QUESTION, text, history)

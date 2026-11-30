@@ -47,7 +47,13 @@ def money(amount: int) -> str:
     return f"{amount:,}".replace(",", ".") + " ₫"
 
 
-_NUMBER = r"\d{1,3}(?:[., ]\d{3})+(?!\d)|\d+(?:[.,]\d{1,2})?(?!\d)"
+# Chỉ dùng một kiểu dấu trong một số. Dấu cách không đi với đơn vị hay dấu chấm, để "Cường 1 200k" và
+# "Cường 1 200.000" là 200.000 của người tên "Cường 1", không phải 1.200.000.
+_NUMBER = (
+    r"\d{1,3}(?:\.\d{3})+(?!\d)|\d{1,3}(?:,\d{3})+(?!\d)"
+    r"|\d{1,3}(?: \d{3})+(?!\d| \d{3}|[.,]\d|\s*(?:k|nghin|ngan|trieu|tr)(?!\w))"
+    r"|\d+(?:[.,]\d{1,2})?(?!\d)"
+)
 _GROUPED = re.compile(r"\d{1,3}(?:[., ]\d{3})+")
 _UNITS = {"trieu": 1_000_000, "tr": 1_000_000, "nghin": 1_000, "ngan": 1_000, "k": 1_000}
 _AMOUNT = re.compile(

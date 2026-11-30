@@ -3,8 +3,10 @@
 Key được nhập ẩn, chỉ lưu vào backend/.env và không hiện ra màn hình.
 """
 import getpass
+import io
 import os
 import sys
+import wave
 from collections.abc import Callable
 from pathlib import Path
 
@@ -16,12 +18,24 @@ from .providers.base import ProviderError
 from .providers.groq import GroqProvider
 from .types import PaymentIntent, Question, SplitPlan
 
+BILL = "Tạo bill cho tôi, An 1 và Bình 2, số tiền 300k, An 1 200k, Bình 2 50k và còn lại của tôi"
 HINTS = {
     "HTTP 401": "Key sai hoặc đã bị xóa. Tạo key mới tại https://console.groq.com/keys",
     "HTTP 403": "Tài khoản hoặc mạng hiện tại không được phép gọi Groq.",
     "HTTP 404": "Không tìm thấy model. Kiểm tra AGENT_MODEL trong backend/.env.",
     "HTTP 429": "Đã hết lượt gọi. Đợi một lúc rồi thử lại.",
 }
+
+
+def silence() -> bytes:
+    """Một giây im lặng, chỉ để kiểm tra key có dùng được model giọng nói."""
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(16_000)
+        file.writeframes(bytes(32_000))
+    return buffer.getvalue()
 
 
 def save(path: Path, values: dict[str, str]) -> None:
@@ -39,12 +53,19 @@ def save(path: Path, values: dict[str, str]) -> None:
 
 
 def check(provider: GroqProvider) -> bool:
-    """Gọi thẳng Groq bằng sáu câu giả, không chuyển sang bộ luật khi có lỗi."""
+    """Gọi thẳng Groq bằng tám câu giả và một giây im lặng, không chuyển sang bộ luật khi có lỗi."""
     def split(text: str) -> bool:
         plan = SplitPlan.model_validate(provider.parse_split(text))
         check_split(plan, text)
         weights = {part.name.casefold(): part.weight for item in plan.items for part in item.participants}
         return weights == {"mai": 1, "lan": 1, "minh": 2}
+
+    def fixed(text: str) -> bool:
+        plan = SplitPlan.model_validate(provider.parse_split(text))
+        check_split(plan, text)
+        parts = {part.name.casefold(): part.amount for part in plan.items[0].participants}
+        return plan.items[0].amount == 300_000 and parts in (
+            {"tôi": None, "an 1": 200_000, "bình 2": 50_000}, {"tôi": 50_000, "an 1": 200_000, "bình 2": 50_000})
 
     def chat(text: str) -> bool:
         question = Question.model_validate(provider.parse_question(text))
@@ -61,7 +82,10 @@ def check(provider: GroqProvider) -> bool:
          lambda text: Question.model_validate(provider.parse_question(text)).kind == "read_qr"),
         ("Hiểu lệnh quét rồi chuyển", "Quét mã đó rồi bank 50k giúp mình",
          lambda text: Question.model_validate(provider.parse_question(text)).kind == "transfer"),
+        ("Hiểu lệnh tạo bill", BILL, lambda text: Question.model_validate(provider.parse_question(text)).kind == "create_bill"),
+        ("Tiền riêng từng người", BILL, fixed),
         ("Trò chuyện", "Chào bạn, bạn giúp được gì cho mình?", chat),
+        ("Dùng được Whisper (chưa thử giọng thật)", "", lambda _: isinstance(provider.transcribe(silence(), "audio/wav"), str)),
     ]
     passed = True
     for label, text, run in cases:
@@ -103,13 +127,13 @@ def main() -> int:
     if key and settings.agent_api_key != key:
         print("Biến môi trường AGENT_API_KEY đang ghi đè key vừa lưu. Hãy bỏ biến này rồi chạy lại.")
         return 1
-    print(f"Đang gọi thử {provider.model} bằng sáu câu mẫu…")
+    print(f"Đang gọi thử {provider.model} bằng tám câu mẫu và một giây im lặng…")
     try:
         passed = check(provider)
     finally:
         provider.close()
     print("Xong. Khởi động lại backend để dùng Groq." if passed
-          else "Chưa đạt cả sáu câu. Khi Groq lỗi, app vẫn dùng bộ luật.")
+          else "Chưa đạt tất cả. Khi Groq lỗi, app vẫn dùng bộ luật.")
     return 0 if passed else 1
 
 

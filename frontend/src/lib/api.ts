@@ -4,7 +4,8 @@ export const control = 'session'
 type Session = { token: string; phones?: Record<string, string> }
 // Bản cũ dùng token của Owner để quản lý phiên. Backend đã đổi token đó thành token của phiên.
 type OldSession = { owner?: { token?: string }; payers?: Record<string, string> }
-type Options = { body?: unknown; headers?: Record<string, string>; signal?: AbortSignal }
+// raw gửi nguyên dữ liệu, ví dụ đoạn ghi âm. Content-Type nằm trong headers.
+type Options = { body?: unknown; raw?: Blob; headers?: Record<string, string>; signal?: AbortSignal }
 
 const base = '/api/v1'
 const storageKey = 'pay-agent-session-v2'
@@ -53,7 +54,7 @@ function writeSession(session: Session | null) {
   } catch { memory = session }
 }
 
-async function send<T>(method: string, path: string, token?: string, { body, headers, signal }: Options = {}): Promise<T> {
+async function send<T>(method: string, path: string, token?: string, { body, raw, headers, signal }: Options = {}): Promise<T> {
   const limit = AbortSignal.timeout(timeout)
   try {
     const response = await fetch(base + path, {
@@ -63,7 +64,7 @@ async function send<T>(method: string, path: string, token?: string, { body, hea
         ...(token ? { Authorization: 'Bearer ' + token } : {}),
         ...headers,
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: raw ?? (body === undefined ? undefined : JSON.stringify(body)),
       signal: signal ? AbortSignal.any([signal, limit]) : limit,
     })
     if (response.ok) return (response.status === 204 ? undefined : await response.json()) as T

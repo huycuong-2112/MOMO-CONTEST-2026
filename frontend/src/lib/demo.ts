@@ -1,5 +1,5 @@
 import { aiHeaders } from './consent'
-import { api, control, notifyDataChange, resetSession } from './api'
+import { api, ApiError, control, notifyDataChange, resetSession } from './api'
 
 /** Vai chỉ có trong từng bill: người tạo là Owner, người có phần cần trả là Payer. */
 export type BillRole = 'owner' | 'payer'
@@ -30,8 +30,11 @@ export type User = UserProfile & {
   receivable: number; payable: number; canRename: boolean; canDelete: boolean
 }
 export type UserDetail = User & { transactions: { id: string; direction: 'in' | 'out'; amount: number; content: string; createdAt: number }[] }
-export type AgentAnswer = { kind: 'receivables' | 'debts' | 'stats' | 'bill_link' | 'read_qr' | 'transfer' | 'other'; reply: string; link?: string; provider: string }
-export type AgentTurn = { text: string; answer: AgentAnswer }
+export type AgentAnswer = { kind: 'receivables' | 'debts' | 'stats' | 'create_bill' | 'bill_link' | 'read_qr' | 'transfer' | 'other'; reply: string; link?: string; provider: string }
+/** Bản nháp bill trong chat. `key` giữ nguyên để một bản nháp chỉ tạo được một bill. */
+export type BillDraft = { bill: Bill; key: string; status: 'draft' | 'cancelled' | 'created'; link?: string }
+/** `unfinished` là yêu cầu tạo bill còn thiếu thông tin, chờ câu sau bổ sung. */
+export type AgentTurn = { text: string; answer: AgentAnswer; draft?: BillDraft; unfinished?: string; receipt?: Receipt }
 
 export const money = (amount: number) => new Intl.NumberFormat('vi-VN').format(amount) + ' ₫'
 export const payments: Record<Source, Payment> = {
@@ -151,11 +154,19 @@ export const demoApi = {
   walletSummary(signal: AbortSignal, account: string) {
     return api<WalletSummary>(account, 'GET', '/me/wallet', { signal })
   },
+  async loadChat(signal: AbortSignal, account: string): Promise<unknown[]> {
+    return (await api<{ turns: unknown[] }>(account, 'GET', '/agent/chat', { signal })).turns
+  },
+  saveChat(turns: AgentTurn[], account: string) {
+    return api<void>(account, 'PUT', '/agent/chat', { body: { turns } })
+  },
   async ask(text: string, turns: AgentTurn[], signal: AbortSignal, account: string, consent?: Record<string, string>): Promise<AgentAnswer> {
     const headers = consent ?? await aiHeaders()
     // Chỉ gửi lại câu trò chuyện mà chính AI này đã trả lời. Không gửi câu có số liệu ví hay câu từng dùng bộ luật.
-    const history = turns.filter(turn => turn.answer.kind === 'other' && turn.answer.provider === headers['X-AI-Consent']).slice(-4)
-      .flatMap(turn => [{ role: 'user', text: turn.text }, { role: 'assistant', text: turn.answer.reply }])
+    // Yêu cầu tạo bill còn dở chỉ gửi lại câu của người dùng, vì câu trả lời của app có thể chứa tên trong database.
+    const history = turns.filter(turn => (turn.answer.kind === 'other' || turn.unfinished) && turn.answer.provider === headers['X-AI-Consent']).slice(-4)
+      .flatMap(turn => [{ role: 'user', text: turn.text },
+        { role: 'assistant', text: turn.unfinished ? 'Bạn bổ sung thông tin còn thiếu để tạo bill nhé.' : turn.answer.reply }])
     const answer = await api<AgentAnswer>(account, 'POST', '/agent/messages', { body: { text, history }, headers, signal })
     return { ...answer, link: answer.link && absolute(answer.link) }
   },
@@ -172,9 +183,30 @@ export const demoApi = {
     const body = { total: draft.total, people: draft.people.map(item => item.name) }
     return (await api<{ amounts: number[] }>(account, 'POST', '/bills/split', { body, signal })).amounts
   },
+  splitFromText(text: string, owner: string, signal: AbortSignal, account: string, headers: Record<string, string>) {
+    return api<Pick<Bill, 'title' | 'owner' | 'total' | 'people'> & { note?: string; provider: string }>(
+      account, 'POST', '/agent/split', { body: { text, owner }, headers, signal })
+  },
+  /** Hỏi Agent. Nếu là yêu cầu tạo bill thì lập luôn bản nháp, hoặc hỏi thông tin còn thiếu. Chưa lưu gì. */
+  async converse(text: string, turns: AgentTurn[], owner: string, signal: AbortSignal, account: string, consent?: Record<string, string>): Promise<AgentTurn> {
+    const headers = consent ?? await aiHeaders()
+    const answer = await demoApi.ask(text, turns, signal, account, headers)
+    if (answer.kind !== 'create_bill') return { text, answer }
+    // Câu nói rõ "tạo bill" là yêu cầu mới. Câu khác thì bổ sung cho yêu cầu đang dở ở ngay lượt trước.
+    const unfinished = turns.at(-1)?.unfinished
+    const command = unfinished && !/(tạo|lập)\s.*(bill|hóa đơn)/i.test(text.normalize('NFC')) ? unfinished + '. ' + text : text
+    try {
+      const { provider, note = '', ...split } = await demoApi.splitFromText(command, owner, signal, account, headers)
+      return { text, answer: { ...answer, provider, reply: 'Mình đã lập bản nháp. Bạn kiểm tra rồi xác nhận thì bill mới được tạo.' },
+        draft: { bill: { ...split, note, id: '' }, key: newRequestKey(), status: 'draft' } }
+    } catch (reason) {
+      if (!(reason instanceof ApiError) || reason.code !== 'INTENT_UNCLEAR') throw reason
+      const reply = reason.message.replace('Bạn có thể dùng câu mẫu bên dưới.', 'Ví dụ: "Ăn tối 360.000 đồng, chia đều Mai, Lan và Minh".')
+      return { text, answer: { ...answer, reply }, unfinished: command }
+    }
+  },
   async draftFromText(text: string, previous: Bill, signal: AbortSignal, account: string): Promise<Bill> {
-    const { title, owner, total, people, note } = await api<Pick<Bill, 'title' | 'owner' | 'total' | 'people'> & { note?: string }>(
-      account, 'POST', '/agent/split', { body: { text, owner: previous.owner }, headers: await aiHeaders(), signal })
+    const { title, owner, total, people, note } = await demoApi.splitFromText(text, previous.owner, signal, account, await aiHeaders())
     const known = [previous, newDraft()].find(item => item.note && item.title === title && item.total === total)
     return { ...previous, title, owner, total, people, note: note ?? known?.note ?? '' }
   },
@@ -201,7 +233,7 @@ export const demoApi = {
     return api<QrInfo>(account, 'POST', '/payments/qr/inspect', { body: { payload }, signal })
   },
   /** `request` là câu nói với Agent. Khi đó backend lấy số tiền còn thiếu từ câu này. */
-  prepareExternal(body: { payload: string; recipient?: string; amount?: number; memo?: string; request?: string }, signal: AbortSignal, account: string, headers?: Record<string, string>) {
+  prepareExternal(body: { payload: string; amount?: number; memo?: string; request?: string }, signal: AbortSignal, account: string, headers?: Record<string, string>) {
     return api<PreparedPayment>(account, 'POST', '/payments/external/prepare', { body, headers, signal })
   },
   /** Báo INTENT_UNCLEAR nếu câu không phải lệnh chuyển tiền. */
