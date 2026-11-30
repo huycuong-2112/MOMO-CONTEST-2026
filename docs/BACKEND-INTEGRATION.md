@@ -65,7 +65,7 @@ Mọi đường dẫn bắt đầu bằng `/api/v1`. Trừ `POST /demo/sessions`
 | `POST /payments/request/check` | Trả `204` nếu `request` là lệnh chuyển tiền, nếu không trả `INTENT_UNCLEAR`. Dùng trước khi hỏi chọn mã QR. Không lưu dữ liệu |
 | `POST /payments/manual/prepare` | Gửi `bankName`, `accountNumber`, `amount` và `memo`. Trả thẻ xác nhận giống QR ngoài và tìm người nhận theo cùng cách. Chưa trừ tiền |
 | `POST /payments/{paymentId}/confirm` | Nhận biên lai có `transactionId` và `simulated: true`. Gửi lại sẽ nhận biên lai cũ |
-| `POST /agent/split` · `POST /agent/messages` | Tạo bản nháp từ câu nói; trò chuyện và trả lời câu hỏi về ví. `/agent/messages` nhận thêm `history` (tối đa 8 câu, gồm `role` và `text`), trả `kind`, `reply`, `provider` và có thể có `link` |
+| `POST /agent/split` · `POST /agent/messages` | Tạo bản nháp từ câu nói; trò chuyện và trả lời câu hỏi về ví. `/agent/messages` nhận thêm `history` (tối đa 8 câu, gồm `role` và `text`), trả `kind` (gồm `read_qr` và `transfer`), `reply`, `provider` và có thể có `link`. `transfer` chỉ là cách hiểu câu, không tạo giao dịch |
 | `POST /simulator/incoming` | Giả lập tiền về với `txnId`, `amount` và `content`. Chưa có màn hình dùng API này |
 | `GET /health` | Kiểm tra backend và xem provider AI được chọn |
 

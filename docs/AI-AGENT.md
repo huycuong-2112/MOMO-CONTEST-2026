@@ -6,7 +6,7 @@ Pay Agent chạy được ngay với bộ luật trong `backend/src/ai/providers
 
 1. Tạo API key tại [Groq Console](https://console.groq.com/keys). Không gửi key qua chat và không đưa key lên Git.
 2. Trong thư mục `backend`, cài thư viện: `python -m pip install -r requirements.txt` (dùng Python trong `.venv`).
-3. Chạy `python -m src.ai.setup_groq` rồi dán key. Key không hiện ra màn hình và chỉ được lưu trong `backend/.env`. Trên Linux và macOS, chỉ chủ máy đọc được file này. Lệnh sẽ gọi thử Groq bằng bốn câu giả. Muốn thử lại với key đã lưu, chạy lại lệnh rồi bấm Enter.
+3. Chạy `python -m src.ai.setup_groq` rồi dán key. Key không hiện ra màn hình và chỉ được lưu trong `backend/.env`. Trên Linux và macOS, chỉ chủ máy đọc được file này. Lệnh sẽ gọi thử Groq bằng sáu câu giả. Muốn thử lại với key đã lưu, chạy lại lệnh rồi bấm Enter.
 4. Khởi động lại backend và tải lại trang. Khi gửi câu đầu tiên, chọn **Đồng ý dùng Groq**.
 
 Mặc định dùng `openai/gpt-oss-120b`. Có thể đặt `AGENT_MODEL=openai/gpt-oss-20b` để chạy nhanh và rẻ hơn. Code dùng [Structured Outputs](https://console.groq.com/docs/structured-outputs) ở chế độ strict, hiện chỉ hai model này hỗ trợ. Xem [lịch ngừng model](https://console.groq.com/docs/deprecations) trước khi đổi. Địa chỉ Groq được cố định trong code để key không bị gửi nhầm sang nơi khác, nên `AGENT_API_URL` không có tác dụng với Groq.
@@ -29,12 +29,12 @@ Mặc định dùng `openai/gpt-oss-120b`. Có thể đặt `AGENT_MODEL=openai/
 | --- | --- | --- | --- |
 | `parse_payment` | `payment.v1.md` | Có muốn chuyển không, số tiền nghe được | Kiểm tra câu từ chối, QR, số tiền và số dư |
 | `parse_split` | `split.v2.md` | Tên bill, thành viên, khoản chi và hệ số | Kiểm tra tên, số tiền rồi tính phần từng người |
-| `parse_question` | `chat.v1.md` | Loại câu hỏi, và câu trả lời nếu chỉ là trò chuyện | Câu về ví hoặc link do code trả lời. Câu trò chuyện phải qua kiểm tra |
+| `parse_question` | `chat.v2.md` | Loại câu hỏi, và câu trả lời nếu chỉ là trò chuyện | Câu về ví hoặc link do code trả lời. Câu trò chuyện phải qua kiểm tra |
 
 ### Trò chuyện
 
-- Mọi khay Pay Agent đều trò chuyện được. Ở màn có QR, app xử lý câu như lệnh chuyển tiền trước. Nếu không phải lệnh chuyển (`INTENT_UNCLEAR`), app chuyển sang trò chuyện và không tạo giao dịch. Lỗi khác như sai số tiền vẫn hiện bình thường.
-- **Quét màn hình không dùng AI.** `isScanRequest` nhận ra câu quét. `captureScreen` vẽ lại các ảnh đang hiện trong màn hình của máy, đúng vị trí và phần bị cắt, bỏ khay Agent ra. Trình duyệt đọc QR từ ảnh đó. Ảnh không được gửi đi hay lưu lại, backend chỉ nhận nội dung mã để kiểm tra. Đây là ảnh ghép từ các thẻ `<img>`, không phải ảnh chụp đầy đủ: không có chữ, và không thấy QR vẽ bằng canvas, SVG hay ảnh nền. Câu không khớp mẫu mà Groq hiểu là `read_qr` cũng được quét theo cách này.
+- Mọi khay Pay Agent đều trò chuyện được. Ở màn có QR, **AI hiểu yêu cầu trước** qua `/agent/messages`: `read_qr` thì app quét màn hình, `transfer` thì app sang bước kiểm tra giao dịch, các loại khác thì trả lời. `transfer` không tạo thẻ. Bước chuẩn bị vẫn gọi `parse_payment` và kiểm tra lại câu từ chối, số tiền. Lỗi khác như sai số tiền vẫn hiện bình thường.
+- **AI chỉ hiểu câu quét, không nhìn màn hình.** Khi chưa đồng ý dùng AI hoặc AI lỗi, `_asks_to_scan` và `_asks_to_pay` trong `rules.py` nhận ra một số mẫu câu. Bấm nút **Quét mã QR trên màn hình** thì không cần AI vì yêu cầu đã rõ. `captureScreen` vẽ lại các ảnh đang hiện trong màn hình của máy, đúng vị trí và phần bị cắt, bỏ khay Agent ra. Trình duyệt đọc QR từ ảnh đó. Ảnh không được gửi đi hay lưu lại, backend chỉ nhận nội dung mã để kiểm tra. Đây là ảnh ghép từ các thẻ `<img>`, không phải ảnh chụp đầy đủ: không có chữ, và không thấy QR vẽ bằng canvas, SVG hay ảnh nền.
 - Trong cuộc trò chuyện giữa hai người dùng, nội dung mã QR và tin nhắn không được gửi cho AI. AI chỉ nhận câu nhập trong khay Pay Agent. Khi Agent đã hỏi số tiền, câu trả lời có chữ số được ghép với lệnh trước rồi mới kiểm tra, để vẫn nhận ra câu từ chối.
 - Cuộc trò chuyện chỉ nằm trong trình duyệt. Rời màn hình hoặc tải lại trang sẽ xóa cuộc trò chuyện. Khay ngoài màn có QR cũng xóa khi đóng.
 - Frontend gửi lại tối đa 4 lượt trò chuyện gần nhất trong `history`. Chỉ gồm các lượt `kind: other` do đúng provider đang dùng trả lời. Các lượt về ví, link, hoặc dùng bộ luật không được gửi lại.

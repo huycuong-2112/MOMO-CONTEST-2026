@@ -76,6 +76,9 @@ def answer(db: Database, agent: Agent, account: Account, body: AgentMessageIn) -
                 reply = "Bạn chưa có bill vừa tạo."
         elif question.kind == QuestionKind.READ_QR:
             reply = "Mình chưa thấy mã QR trên màn hình này. Bạn mở màn hình có mã QR rồi gọi mình lại nhé."
+        elif question.kind == QuestionKind.TRANSFER:
+            # Khay có QR tự chuyển câu này sang bước kiểm tra giao dịch. Ở đây không tạo giao dịch nào.
+            reply = "Hãy mở màn hình có mã QR rồi nhắn lại, hoặc mở ví Pay Agent và bấm Chuyển tiền."
         elif question.kind == QuestionKind.RECEIVABLES:
             reply = (f"Bạn còn cần thu {money(wallet.incoming)} từ các phần chưa thanh toán." if wallet.incoming
                      else "Hiện chưa có khoản nào cần thu.")

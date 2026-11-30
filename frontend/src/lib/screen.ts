@@ -1,13 +1,3 @@
-/** Câu yêu cầu quét QR đang hiện. Câu có lệnh chuyển tiền, câu từ chối và câu hỏi cách dùng không tính. */
-export function isScanRequest(text: string) {
-  const original = text.normalize('NFC').toLowerCase()
-  if (/(đừng|không|chưa|thôi)\s+(?:\S+\s+){0,2}(quét|đọc|tìm|scan|check)/.test(original)) return false
-  const plain = original.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd')
-  if (/\b(chuyen|thanh toan|tra|bank)\b/.test(plain.replace(/kiem tra/g, 'check')) || /\b(cach|lam sao|the nao)\b/.test(plain)) return false
-  return (/\bqr\b/.test(plain) && /\b(quet|scan|doc|tim|check|kiem tra|nhan dien|thu)\b/.test(plain)) ||
-    (/\b(quet|scan)\b/.test(plain) && /\b(ma|man hinh)\b/.test(plain)) || /^(quet|scan)(\s+(di|nhe|giup minh))?[.!]?$/.test(plain.trim())
-}
-
 /**
  * Vẽ lại các ảnh đang hiện trong màn hình máy, đúng vị trí và phần bị cắt, rồi trả về một ảnh.
  * Bỏ khay Pay Agent ra để khay không che mã. Không chụp chữ, và không lấy gì ngoài máy này.

@@ -11,7 +11,7 @@ async function fakeGroq(page: Page, consent = true) {
   await page.route('**/agent/messages', route => {
     const body = route.request().postDataJSON() as Body
     bodies.push(body)
-    const kind = body.text.includes('nợ') ? 'receivables' : body.text.includes('QR') ? 'read_qr' : 'other'
+    const kind = body.text.includes('nợ') ? 'receivables' : /QR|ô vuông/.test(body.text) ? 'read_qr' : /^(Chuyển|Bắn)/.test(body.text) ? 'transfer' : 'other'
     const reply = kind === 'receivables' ? 'Bạn còn cần thu 240.000 ₫' : kind === 'read_qr' ? 'Mình chưa thấy mã QR' : 'Trả lời: ' + body.text
     return route.fulfill({ json: { kind, reply, provider: route.request().headers()['x-ai-consent'] ? 'groq' : 'rules' } })
   })
@@ -64,10 +64,10 @@ test('the tray on a QR screen can chat and still prepares a transfer', async ({ 
   await expect(mai(page).locator(".screen-qrs button")).toHaveText(["Điện nước An Bình · 428.000 ₫"])
   await say(page, 'Chuyển 90k')
   await expect(mai(page).getByRole('alert')).toContainText('QR ghi 428.000 ₫')
-  expect(bodies).toHaveLength(3) // sai số tiền thì báo lỗi, không chuyển sang trò chuyện
+  expect(bodies).toHaveLength(4) // hiểu là chuyển tiền; sai số tiền thì báo lỗi, không trò chuyện
   await say(page, 'Chuyển tiền')
   await expect(mai(page).locator('.receipt')).toContainText('Xác nhận chuyển khoản')
-  expect(bodies).toHaveLength(3)
+  expect(bodies).toHaveLength(5)
 })
 
 test('rules keep the transfer hint and earlier rules turns are not sent after consent', async ({ page }) => {
@@ -77,7 +77,7 @@ test('rules keep the transfer hint and earlier rules turns are not sent after co
   await say(page, 'chào')
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(mai(page).getByRole('alert')).toContainText('Nhập yêu cầu chuyển tiền từ QR')
+  await expect(mai(page).getByRole('alert')).toContainText('Nhập yêu cầu quét hoặc chuyển tiền từ QR')
   await expect(page.getByRole('dialog')).toHaveCount(0) // mỗi câu chỉ hỏi một lần
   await mai(page).getByRole('button', { name: 'Về màn hình chính' }).click()
   await mai(page).getByRole('button', { name: 'Mở Pay Agent' }).click()
@@ -112,4 +112,46 @@ test('a long reply fits a 320px phone', async ({ page }, info) => {
   expect(await mai(page).locator('.phone-screen').evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
   await expect(mai(page).getByRole('textbox', { name: 'Nhắn Pay Agent' })).toBeInViewport()
   await mai(page).screenshot({ path: info.outputPath('long.png'), animations: 'disabled' })
+})
+
+test('Groq decides to scan from a natural sentence, and the app scans locally', async ({ page }, info) => {
+  const bodies = await fakeGroq(page)
+  const posts: string[] = []
+  page.on('request', request => { if (request.method() === 'POST') posts.push(new URL(request.url()).pathname + ' ' + (request.postData() ?? '')) })
+  await mai(page).getByRole('button', { name: 'Tiền điện nước' }).click()
+  await mai(page).getByRole('button', { name: 'Mở Pay Agent' }).click()
+  posts.length = 0
+  await say(page, 'ngó hộ cái ô vuông kia với') // không có từ khóa nào của bộ luật
+  await expect(mai(page).locator('.agent-reply')).toContainText('Mình đã quét màn hình và thấy 1 mã QR')
+  await expect(mai(page).getByText('Hiểu yêu cầu bằng Groq. Nội dung do app trả lời.')).toBeVisible()
+  await expect(mai(page).locator('.screen-qrs button')).toHaveText(['Điện nước An Bình · 428.000 ₫'])
+  await expect(mai(page).locator('.receipt')).toHaveCount(0)
+  expect(bodies.at(-1)).toEqual({ text: 'ngó hộ cái ô vuông kia với', history: [] })
+  expect(posts).toHaveLength(1) // Groq chỉ nhận câu chữ, không nhận ảnh hay nội dung mã
+  await mai(page).scrollIntoViewIfNeeded()
+  await page.screenshot({ path: info.outputPath('understood.png'), animations: 'disabled' })
+  await say(page, 'Chào')
+  expect(bodies.at(-1)!.history).toEqual([]) // kết quả quét không được gửi lại cho Groq
+})
+
+test('a refusal is blocked even if Groq mistakes it for a transfer', async ({ page }) => {
+  await fakeGroq(page)
+  await page.route('**/agent/messages', route => route.fulfill({ json: { kind: 'transfer', reply: '', provider: 'groq' } }))
+  await mai(page).getByRole('button', { name: 'Tiền điện nước' }).click()
+  await mai(page).getByRole('button', { name: 'Mở Pay Agent' }).click()
+  await say(page, 'Đừng chuyển tiền')
+  await expect(mai(page).getByRole('alert')).toContainText('Nhập yêu cầu chuyển tiền từ QR để tiếp tục')
+  await expect(mai(page).locator('.receipt')).toHaveCount(0)
+})
+
+test('the transfer card says when Groq understood the request', async ({ page }) => {
+  await fakeGroq(page)
+  await page.route('**/payments/prepare', async route => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...await response.json(), provider: 'groq' } })
+  })
+  await mai(page).getByRole('button', { name: 'Tiền điện nước' }).click()
+  await mai(page).getByRole('button', { name: 'Mở Pay Agent' }).click()
+  await say(page, 'Chuyển tiền')
+  await expect(mai(page).locator('.receipt')).toContainText('Hiểu yêu cầu bằng Groq. Giao dịch do app kiểm tra.')
 })

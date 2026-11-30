@@ -85,4 +85,4 @@ class GroqProvider:
         return self._complete("split.v2", SPLIT, text)
 
     def parse_question(self, text: str, history: Sequence[ChatTurn] = ()) -> dict[str, Any]:
-        return self._complete("chat.v1", QUESTION, text, history)
+        return self._complete("chat.v2", QUESTION, text, history)

@@ -64,7 +64,8 @@ class QuestionKind(StrEnum):
     DEBTS = "debts"              # tôi nợ ai
     STATS = "stats"              # thống kê
     BILL_LINK = "bill_link"      # lấy link bill vừa tạo
-    READ_QR = "read_qr"          # đọc QR
+    READ_QR = "read_qr"          # quét QR đang hiện, chưa chuyển tiền
+    TRANSFER = "transfer"        # muốn chuyển tiền, còn phải qua các bước kiểm tra
     OTHER = "other"
 
 

@@ -32,7 +32,7 @@ test('nothing is sent until the user agrees, and the choice is remembered', asyn
   await page.waitForTimeout(300)
   expect(sent).toEqual([])
   await dialog.getByRole('button', { name: 'Đồng ý dùng Groq' }).click()
-  await expect(mai(page).getByText('Hiểu câu hỏi bằng Groq. Nội dung do app trả lời.')).toBeVisible()
+  await expect(mai(page).getByText('Hiểu yêu cầu bằng Groq. Nội dung do app trả lời.')).toBeVisible()
   expect(sent).toEqual(['groq'])
   await page.screenshot({ path: info.outputPath('answer.png'), animations: 'disabled' })
   await page.reload()
@@ -81,7 +81,7 @@ test('splitting and on-screen QR requests carry the consent', async ({ page }) =
   await phone.getByRole('button', { name: 'Dùng câu mẫu' }).click()
   await phone.getByRole('button', { name: 'Gửi tin nhắn' }).click()
   await expect(phone.locator('.receipt')).toBeVisible()
-  expect(sent).toEqual(['groq', 'groq'])
+  expect(sent).toEqual(['groq', 'groq', 'groq'])
 })
 
 test('rules never ask and an unknown configuration never sends consent', async ({ page }) => {

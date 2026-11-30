@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { providerLabel } from '../lib/consent'
 import { demoApi, money, type PreparedPayment } from '../lib/demo'
 import { useDemoRequest } from './useDemoRequest'
 
@@ -7,6 +8,12 @@ export function RecipientNote({ transfer }: { transfer: PreparedPayment }) {
   if (transfer.recipientMatched) return <small>✓ Khớp với database demo, chưa xác minh với ngân hàng.</small>
   if (transfer.recipientVerified !== false) return null
   return <small className="error">Chưa xác minh tên người nhận. Không khớp với ai trong database demo nên không ai được cộng tiền.</small>
+}
+
+/** Ghi rõ khi câu lệnh được AI hiểu. Giao dịch vẫn do app kiểm tra. */
+export function ProviderNote({ transfer: { provider } }: { transfer: PreparedPayment }) {
+  if (!provider || provider === 'rules' || provider === 'code') return null
+  return <small>Hiểu yêu cầu bằng {providerLabel(provider)}. Giao dịch do app kiểm tra.</small>
 }
 
 /** Thẻ kiểm tra rồi xác nhận, dùng chung cho quét QR và nhập tay. */

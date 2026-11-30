@@ -23,7 +23,7 @@ function Answer({ answer, latest, openBillTab }: { answer: AgentAnswer; latest: 
   const { kind, reply, link, provider } = answer
   return <div className="card soft stack"><p className="agent-reply" role={latest ? 'status' : undefined}>{reply}</p>
     {provider !== 'rules' && <small>{kind === 'other' ? providerLabel(provider) + ' trả lời, có thể chưa chính xác.'
-      : 'Hiểu câu hỏi bằng ' + providerLabel(provider) + '. Nội dung do app trả lời.'}</small>}
+      : 'Hiểu yêu cầu bằng ' + providerLabel(provider) + '. Nội dung do app trả lời.'}</small>}
     {link && <><input aria-label="Link hóa đơn" readOnly value={link} onFocus={event => event.target.select()}/>
       <button onClick={async () => {
         try { await navigator.clipboard.writeText(link); setCopied(true) }

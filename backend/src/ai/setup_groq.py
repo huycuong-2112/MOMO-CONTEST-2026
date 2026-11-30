@@ -39,7 +39,7 @@ def save(path: Path, values: dict[str, str]) -> None:
 
 
 def check(provider: GroqProvider) -> bool:
-    """Gọi thẳng Groq bằng bốn câu giả, không chuyển sang bộ luật khi có lỗi."""
+    """Gọi thẳng Groq bằng sáu câu giả, không chuyển sang bộ luật khi có lỗi."""
     def split(text: str) -> bool:
         plan = SplitPlan.model_validate(provider.parse_split(text))
         check_split(plan, text)
@@ -57,6 +57,10 @@ def check(provider: GroqProvider) -> bool:
         ("Chia tiền", "Ăn lẩu hết 400 nghìn, chia cho Mai, Lan, Minh, riêng Minh trả gấp đôi", split),
         ("Câu hỏi về ví", "Mấy đứa kia còn thiếu mình bao nhiêu?",
          lambda text: Question.model_validate(provider.parse_question(text)).kind == "receivables"),
+        ("Hiểu lệnh quét", "Xem giúp mình cái mã bên kia vừa gửi là của ai",
+         lambda text: Question.model_validate(provider.parse_question(text)).kind == "read_qr"),
+        ("Hiểu lệnh quét rồi chuyển", "Quét mã đó rồi bank 50k giúp mình",
+         lambda text: Question.model_validate(provider.parse_question(text)).kind == "transfer"),
         ("Trò chuyện", "Chào bạn, bạn giúp được gì cho mình?", chat),
     ]
     passed = True
@@ -99,13 +103,13 @@ def main() -> int:
     if key and settings.agent_api_key != key:
         print("Biến môi trường AGENT_API_KEY đang ghi đè key vừa lưu. Hãy bỏ biến này rồi chạy lại.")
         return 1
-    print(f"Đang gọi thử {provider.model} bằng bốn câu mẫu…")
+    print(f"Đang gọi thử {provider.model} bằng sáu câu mẫu…")
     try:
         passed = check(provider)
     finally:
         provider.close()
     print("Xong. Khởi động lại backend để dùng Groq." if passed
-          else "Chưa đạt cả bốn câu. Khi Groq lỗi, app vẫn dùng bộ luật.")
+          else "Chưa đạt cả sáu câu. Khi Groq lỗi, app vẫn dùng bộ luật.")
     return 0 if passed else 1
 
 

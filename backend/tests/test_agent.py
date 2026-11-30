@@ -66,6 +66,17 @@ def test_question_dataset(case):
     assert RulesProvider().parse_question(case["text"]).kind == case["expected"]
 
 
+@pytest.mark.parametrize(("kind", "texts"), [
+    ("read_qr", ["quét mã QR trên màn hình", "Quét QR", "quet ma qr tren man hinh", "Đọc mã QR này giúp mình", "quét màn hình đi",
+                 "Kiểm tra mã QR", "scan QR", "Thử QR trên màn hình này", "quét mã bên kia vừa gửi", "Quét đi"]),
+    ("transfer", ["Chuyển tiền", "Chuyển tiền theo mã QR", "quét QR rồi chuyển 50k", "Quét mã và thanh toán", "quét mã rồi trả giúp mình",
+                  "gửi Linh 85k", "Gửi 50.000 đồng"]),
+    ("other", ["chào", "đừng quét mã QR", "không cần quét QR", "Cách quét mã QR?", "quét QR thế nào", "mã QR là gì", "Trả lời giúp mình"]),
+])
+def test_rules_fallback_separates_scans_transfers_and_chat(kind, texts):
+    assert {text: RulesProvider().parse_question(text).kind.value for text in texts} == dict.fromkeys(texts, kind)
+
+
 # ---- API của Agent
 def test_split_draft_uses_current_owner_and_code_calculated_amounts(owner):
     draft = owner.post("/agent/split", {"text": "Ăn tối 100.000 đồng, chia đều Lan, Mai và Minh", "owner": "Mai"}).json()

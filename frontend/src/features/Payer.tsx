@@ -9,9 +9,9 @@ import { coffee, demoApi, money, paymentFor, payments, remaining, roleText, same
 import { ApiError } from '../lib/api'
 import { aiHeaders } from '../lib/consent'
 import { readQr, readQrFile } from '../lib/qr'
-import { captureScreen, isScanRequest } from '../lib/screen'
+import { captureScreen } from '../lib/screen'
 import { listen } from '../lib/speech'
-import { RecipientNote } from './TransferCard'
+import { ProviderNote, RecipientNote } from './TransferCard'
 import { useDemoRequest } from './useDemoRequest'
 import { useLiveData } from './useLiveData'
 import { WalletToolScreen, walletTools, type WalletTool } from './WalletTools'
@@ -181,41 +181,59 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
     if (!text || request.busy) return
     // Đang chờ số tiền thì ghép với lệnh trước. Chỉ gõ số thì hiểu là đồng.
     const answersAmount = waiting?.for === 'amount' && /\d/.test(text)
-    if (answersAmount) submit(text, waiting.text + '. ' + (/^\d+$/.test(text) ? text + ' đồng' : text), waiting.qr)
-    else submit(text, text)
+    if (answersAmount) submit(text, { command: waiting.text + '. ' + (/^\d+$/.test(text) ? text + ' đồng' : text), qr: waiting.qr })
+    else submit(text)
   }
   function pickQr(item: ScreenQr) {
     setPickedQr(item)
-    if (waiting?.for === 'qr') submit(waiting.text, waiting.text, item)
+    if (waiting?.for === 'qr') submit(waiting.text, { command: waiting.text, qr: item })
   }
-  /** `text` là câu hiện trong chat, `command` là câu đầy đủ để kiểm tra lệnh. */
-  function submit(text: string, command: string, chosen?: ScreenQr) {
+  /**
+   * Câu nhập hoặc nói: AI hiểu yêu cầu trước, rồi app mới quét hoặc kiểm tra giao dịch.
+   * `scan`: người dùng bấm nút quét. `command`: nối tiếp lệnh chuyển tiền đang chờ chọn mã hoặc số tiền.
+   * Hai trường hợp này đã rõ yêu cầu nên không cần hỏi AI lại.
+   */
+  function submit(text: string, known: { scan?: true; command?: string; qr?: ScreenQr } = {}) {
+    const command = known.command ?? text
     const source = view === 'share' ? 'bill' : view === 'utilities' ? 'utilities' : 'messages'
     const image = view === 'chat' ? undefined : phoneContent.current?.querySelector<HTMLImageElement>('[data-payment-qr]')
     if (view !== 'chat' && !image) return
     const shot = shoot()
     shot.catch(() => { /* Lỗi được báo khi cần dùng ảnh. */ })
-    const scanOnly = !chosen && isScanRequest(command)
-    setScanning(scanOnly)
+    setScanning(!!known.scan)
     setSent(text); setMessage(''); setTransfer(undefined); setPaid(false); setWaiting(undefined)
-    update('qr', 2, scanOnly ? 'Đang quét màn hình…' : 'Đang đọc QR và kiểm tra yêu cầu…')
-    const say = (reply: string): AgentAnswer => ({ kind: 'other', provider: 'rules', reply })
+    update('qr', 2, known.scan ? 'Đang quét màn hình…' : 'Đang hiểu yêu cầu…')
+    const say = (reply: string, understood?: AgentAnswer): AgentAnswer => ({ kind: understood?.kind ?? 'other', provider: understood?.provider ?? 'rules', reply })
     type Result = { prepared?: PreparedPayment; answer?: AgentAnswer; wait?: { for: 'qr' | 'amount'; text: string; qr?: ScreenQr }; found?: ScreenQr[] }
-    async function scanScreen(signal: AbortSignal): Promise<Result> {
+    async function scanScreen(signal: AbortSignal, understood?: AgentAnswer): Promise<Result> {
+      setScanning(true)
       const { found, skipped } = await readShot(shot, signal)
       const ignored = skipped.length ? ' Mình bỏ qua mã không dùng để chuyển tiền: ' + skipped.join(', ') + '.' : ''
-      if (!found.length) return { found, answer: say('Mình đã quét màn hình nhưng không thấy mã QR chuyển tiền. Hãy cuộn để thấy đủ mã rồi quét lại.' + ignored) }
+      if (!found.length) return { found, answer: say('Mình đã quét màn hình nhưng không thấy mã QR chuyển tiền. Hãy cuộn để thấy đủ mã rồi quét lại.' + ignored, understood) }
       // Quét xong chưa tạo thẻ. Người dùng bấm vào mã hoặc nhắn "Chuyển tiền" thì mới kiểm tra giao dịch.
       return { found, wait: { for: 'qr', text: 'Chuyển tiền theo mã QR này' },
         answer: say((found.length === 1 ? 'Mình đã quét màn hình và thấy 1 mã QR. Bấm vào mã hoặc nhắn "Chuyển tiền" để tiếp tục.'
-          : 'Mình đã quét màn hình và thấy ' + found.length + ' mã QR. Hãy chọn mã bạn muốn dùng.') + ignored) }
+          : 'Mình đã quét màn hình và thấy ' + found.length + ' mã QR. Hãy chọn mã bạn muốn dùng.') + ignored, understood) }
     }
     void request.run(async (signal): Promise<Result> => {
-      if (scanOnly) return scanScreen(signal) // không cần gọi AI
+      if (known.scan) return scanScreen(signal)
       const consent = await aiHeaders() // một câu chỉ hỏi đồng ý một lần, dù có thể gọi hai API
       signal.throwIfAborted()
+      /** Trả lời cho mọi yêu cầu không phải chuyển tiền. Không có kết quả nghĩa là chuyển tiền. */
+      async function understand(): Promise<Result | undefined> {
+        const answer = await demoApi.ask(text, turns, signal, account, consent)
+        if (answer.kind === 'transfer') return undefined
+        if (answer.kind === 'read_qr') return scanScreen(signal, answer)
+        // Bộ luật không trò chuyện được, nên hướng dẫn câu có thể dùng trên màn có mã.
+        if (answer.kind === 'other' && answer.provider === 'rules') throw new Error('Nhập yêu cầu quét hoặc chuyển tiền từ QR để tiếp tục.')
+        return { answer }
+      }
+      if (!known.command) {
+        const result = await understand()
+        if (result) return result
+      }
       // Dùng mã đang hiện trong khay. Trong cuộc trò chuyện mà chưa quét lần nào thì quét màn hình trước.
-      let picked = chosen ?? pickedQr
+      let picked = known.qr ?? pickedQr
       let found = screenQrs
       try {
         if (!picked && !found.length && view === 'chat') {
@@ -233,12 +251,10 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
           return { found, answer: say('QR này chưa có số tiền. Bạn muốn chuyển bao nhiêu?'), wait: { for: 'amount', text: command, qr: picked } }
         }
         if (!(reason instanceof ApiError) || reason.code !== 'INTENT_UNCLEAR') throw reason
-        // Không phải lệnh chuyển tiền thì trò chuyện như bình thường. Chưa tạo giao dịch nào.
-        const answer = await demoApi.ask(text, turns, signal, account, consent)
-        if (answer.kind === 'read_qr') return scanScreen(signal)
-        // Bộ luật không trò chuyện được, nên giữ hướng dẫn cách chuyển tiền.
-        if (answer.kind === 'other' && answer.provider === 'rules' && (image || found.length)) throw reason
-        return { answer }
+        // AI hiểu là chuyển tiền nhưng bước kiểm tra không đồng ý, ví dụ câu từ chối: dừng lại, không đoán thêm.
+        const result = known.command ? await understand() : undefined
+        if (!result) throw reason
+        return result
       }
     }, ({ prepared, answer, wait, found }) => {
       if (found && found !== screenQrs) { setScreenQrs(found); setPickedQr(found.length === 1 ? found[0] : undefined) }
@@ -351,14 +367,14 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
             <QrThumb payload={item.payload}/><span>{item.label}</span></button>)}</div>}
         {transfer && <div className="card soft receipt"><h4 className={paid ? 'success' : ''}>{paid ? '✓ Đã chuyển tiền' : 'Xác nhận chuyển khoản'}</h4>
           <p>Người nhận <b>{transfer.to}</b></p>{transfer.bankName && <><p>Ngân hàng <b>{transfer.bankName}</b></p><p>Số tài khoản <b>{transfer.accountNumber}</b></p></>}<p>Số tiền <b>{money(transfer.amount)}</b></p><p>Nội dung <b>{transfer.memo}</b></p>
-          <RecipientNote transfer={transfer}/>
+          <RecipientNote transfer={transfer}/><ProviderNote transfer={transfer}/>
           {paid ? <small>Mô phỏng</small> : <><button className="primary" disabled={request.busy} onClick={confirm}>{request.busy ? 'Đang chuyển…' : 'Xác nhận chuyển'}</button>
             <button type="button" disabled={request.busy} onClick={cancelTransfer}>Hủy</button></>}
         </div>}
         {request.error && <p className="error" role="alert">{request.error}</p>}
         {request.busy && !transfer && <small role="status">{scanning ? 'Đang quét màn hình…' : 'Đang xử lý…'}</small>}
         <div className="agent-suggestions">
-          {view === 'chat' ? <button className="sample" disabled={request.busy} onClick={() => submit('Quét mã QR trên màn hình', 'Quét mã QR trên màn hình')}>Quét mã QR trên màn hình</button>
+          {view === 'chat' ? <button className="sample" disabled={request.busy} onClick={() => submit('Quét mã QR trên màn hình', { scan: true })}>Quét mã QR trên màn hình</button>
             : <button className="sample" aria-label="Dùng câu mẫu" disabled={request.busy} onClick={() => setMessage('Chuyển ' + money(payment.amount) + ' cho ' + payment.to + ' theo QR.')}>Thử QR trên màn hình này</button>}
           <button className="sample" disabled={request.busy} onClick={importQr}>Đưa ảnh QR vào</button>
           <button className="sample" disabled={request.busy} onClick={() => setContext({ initialRequest: 'Lấy link bill vừa tạo' })}>Lấy link bill vừa tạo</button>

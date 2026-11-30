@@ -309,7 +309,8 @@ for (const way of ['câu nhập tay', 'nút có sẵn']) {
     await expect(lan.locator('.agent-reply')).toContainText('Mình đã quét màn hình và thấy 1 mã QR')
     await expect(seen(lan).getByRole('button')).toHaveText(['Vietcombank · DEMO000001 · 20.000 ₫'])
     await expect(lan.locator('.receipt')).toHaveCount(0) // chỉ quét, chưa tạo thẻ
-    expect(aiCalls).toEqual([])
+    // Câu nhập được hiểu trước bằng một lần gọi. Bấm nút thì đã rõ yêu cầu nên không cần gọi.
+    expect(aiCalls.map(url => new URL(url).pathname)).toEqual(way === 'câu nhập tay' ? ['/api/v1/agent/messages'] : [])
     await page.mouse.move(0, 0)
     await page.screenshot({ path: info.outputPath('scanned.png'), animations: 'disabled' })
     if (way === 'câu nhập tay') await say(lan, 'Chuyển tiền')

@@ -12,7 +12,7 @@ export type Bill = { id: string; title: string; owner: string; note: string; tot
 export type Debt = { id: string; billId: string; personId: string; title: string; recipient: string; amount: number; savedAt: number; reminders: number }
 export type Payment = { to: string; amount: number; memo: string; ref: string }
 // Thông tin ngân hàng chỉ có khi chuyển theo QR ngoài hoặc nhập tay.
-export type PreparedPayment = Payment & { paymentId: string; bankName?: string; accountNumber?: string; recipientVerified?: false; recipientMatched?: true }
+export type PreparedPayment = Payment & { paymentId: string; provider?: string; bankName?: string; accountNumber?: string; recipientVerified?: false; recipientMatched?: true }
 export type QrInfo = { kind: 'transfer' | 'unsupported'; label: string; message?: string; bankName?: string; accountNumber?: string; accountType?: 'account' | 'card'; amount?: number; memo?: string; recipient?: string; matchedName?: string; isSelf?: true; nameDiffers?: true }
 export type Receipt = PreparedPayment & { transactionId: string; simulated: true }
 export type WalletSummary = { balance: number; incoming: number; outgoing: number }
@@ -30,7 +30,7 @@ export type User = UserProfile & {
   receivable: number; payable: number; canRename: boolean; canDelete: boolean
 }
 export type UserDetail = User & { transactions: { id: string; direction: 'in' | 'out'; amount: number; content: string; createdAt: number }[] }
-export type AgentAnswer = { kind: 'receivables' | 'debts' | 'stats' | 'bill_link' | 'read_qr' | 'other'; reply: string; link?: string; provider: string }
+export type AgentAnswer = { kind: 'receivables' | 'debts' | 'stats' | 'bill_link' | 'read_qr' | 'transfer' | 'other'; reply: string; link?: string; provider: string }
 export type AgentTurn = { text: string; answer: AgentAnswer }
 
 export const money = (amount: number) => new Intl.NumberFormat('vi-VN').format(amount) + ' ₫'

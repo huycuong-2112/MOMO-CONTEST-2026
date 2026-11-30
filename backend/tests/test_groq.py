@@ -1,6 +1,7 @@
 """Không test nào ở đây gọi Groq thật. Key đều là key giả."""
 import json
 import logging
+import sqlite3
 import stat
 
 import httpx
@@ -10,6 +11,7 @@ from conftest import LINH_QR, open_phones
 from src.ai import setup_groq
 from src.ai.agent import Agent, build_agent
 from src.ai.providers.groq import DEFAULT_MODEL, PAYMENT, QUESTION, SPLIT, URL, GroqProvider
+from src.ai.providers.rules import RulesProvider
 from src.config import Settings, read_env_file
 
 KEY = "gsk_fake"
@@ -186,6 +188,17 @@ def test_invalid_history_is_rejected_before_calling_groq(make_client, history):
     assert (answer["code"], seen) == ("VALIDATION_ERROR", [])
 
 
+@pytest.mark.parametrize(("kind", "text"), [("read_qr", "ngó hộ cái ô vuông kia với"), ("transfer", "bắn cho bạn ấy 50k")])
+def test_groq_understands_requests_outside_the_rule_keywords(make_client, settings, kind, text):
+    assert RulesProvider().parse_question(text).kind == "other"  # bộ luật không hiểu
+    answer, seen = talk(make_client, {"kind": kind, "reply": "Mình đã chuyển 9.000.000 ₫"}, text)
+    assert (answer["kind"], answer["provider"]) == (kind, "groq")
+    assert "9.000.000" not in answer["reply"]  # không dùng lời AI cho yêu cầu cần app thực hiện
+    assert len(seen) == 1
+    with sqlite3.connect(settings.db_path) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM payment_intents").fetchone()[0] == 0
+
+
 # ---- Lệnh nhập key
 @pytest.fixture
 def folder(tmp_path, monkeypatch):
@@ -228,14 +241,15 @@ def test_check_reports_success_wrong_answers_and_errors(capsys):
         people = [{"name": who, "weight": 2 if who == "Minh" else 1} for who in ("Mai", "Lan", "Minh")]
         text = json.loads(request.content)["messages"][-1]["content"]
         return reply({
-            "chat": {"kind": "other", "reply": "Chào bạn!"} if "Chào" in text else {"kind": "receivables", "reply": None},
+            "chat": {"kind": "other", "reply": "Chào bạn!"} if "Chào" in text else {
+                "kind": "transfer" if "bank" in text else "read_qr" if "cái mã" in text else "receivables", "reply": None},
             "payment": {"wants_transfer": True, "amount": 85_000},             "split": {"title": "Ăn lẩu", "members": ["Mai", "Lan", "Minh"], "clarification": None,
                       "items": [{"name": "Ăn lẩu", "amount": 400_000, "participants": people}]},
         }[name])
 
     assert setup_groq.check(provider(answer)) is True
-    assert capsys.readouterr().out.count("✓") == 4
+    assert capsys.readouterr().out.count("✓") == 6
     assert setup_groq.check(provider(lambda _: reply({"kind": "other"}))) is False
     assert "chưa đúng mong đợi" in capsys.readouterr().out
     assert setup_groq.check(provider(lambda _: httpx.Response(401))) is False
-    assert capsys.readouterr().out.count("Key sai hoặc đã bị xóa") == 4
+    assert capsys.readouterr().out.count("Key sai hoặc đã bị xóa") == 6

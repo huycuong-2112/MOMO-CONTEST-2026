@@ -39,4 +39,4 @@ class ExternalProvider:
         return self._complete(load_prompt("split.v2"), text)
 
     def parse_question(self, text: str, history: Sequence[ChatTurn] = ()) -> dict[str, Any]:
-        return self._complete(load_prompt("chat.v1"), text, history)
+        return self._complete(load_prompt("chat.v2"), text, history)
