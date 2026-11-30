@@ -23,15 +23,24 @@ def is_negated(text: str) -> bool:
     return any(original[match.start(1):match.end(1)] not in ("đúng", "dùng") for match in _NEGATION.finditer(fold(text)))
 
 
+def read_request(agent: Agent, request: str) -> tuple[set[int], str]:
+    """Trả (các số tiền nghe được, provider). Gọi AI nên phải chạy trước khi mở transaction."""
+    parsed, provider = agent.parse_payment(request)
+    # Code luôn tự kiểm tra câu phủ định và số tiền, AI không bỏ qua được hai bước này.
+    if not parsed.wants_transfer or is_negated(request):
+        raise AppError(422, "INTENT_UNCLEAR", "Nhập yêu cầu chuyển tiền từ QR để tiếp tục.", "request")
+    return {*find_amounts(request), *([parsed.amount] if parsed.amount is not None else [])}, provider
+
+
+def _check_heard(heard: set[int], amount: int) -> None:
+    if heard - {amount}:
+        raise AppError(422, "AMOUNT_MISMATCH", f"QR ghi {money(amount)}. Kiểm tra số tiền rồi gửi lại.", "request")
+
+
 def prepare(db: Database, agent: Agent, account: Account, body: PrepareIn) -> PreparedPayment:
     qr = body.qr
-    parsed, provider = agent.parse_payment(body.request)  # gọi AI trước khi mở transaction
-    # Code luôn tự kiểm tra câu phủ định và số tiền, AI không bỏ qua được hai bước này.
-    if not parsed.wants_transfer or is_negated(body.request):
-        raise AppError(422, "INTENT_UNCLEAR", "Nhập yêu cầu chuyển tiền từ QR để tiếp tục.", "request")
-    heard = find_amounts(body.request) + ([parsed.amount] if parsed.amount is not None else [])
-    if any(amount != qr.amount for amount in heard):
-        raise AppError(422, "AMOUNT_MISMATCH", f"QR ghi {money(qr.amount)}. Kiểm tra số tiền rồi gửi lại.", "request")
+    heard, provider = read_request(agent, body.request)
+    _check_heard(heard, qr.amount)
 
     payment_id = str(uuid4())
     with db.write() as conn:
@@ -70,7 +79,7 @@ def inspect_qr(db: Database, session_id: str, payload: str, account_id: str = ""
     )
 
 
-def prepare_external(db: Database, account: Account, body: PrepareExternalIn) -> PreparedPayment:
+def prepare_external(db: Database, agent: Agent, account: Account, body: PrepareExternalIn) -> PreparedPayment:
     """Đọc lại QR gốc, không dùng ngân hàng hay số tài khoản do trình duyệt gửi lên."""
     qr = vietqr.read(body.payload)
     if isinstance(qr, vietqr.Unsupported):
@@ -80,10 +89,19 @@ def prepare_external(db: Database, account: Account, body: PrepareExternalIn) ->
         raise AppError(409, "QR_MISMATCH", f"QR ghi {money(qr.amount)}, không thể đổi số tiền.", "amount")
     if qr.memo and body.memo not in ("", qr.memo):
         raise AppError(409, "QR_MISMATCH", "QR đã có nội dung chuyển khoản, không thể đổi.", "memo")
-    amount = qr.amount or body.amount
+    amount, provider, source = qr.amount or body.amount, "code", "upload"
+    if body.request:
+        heard, provider = read_request(agent, body.request)
+        source = "messages"
+        if qr.amount:
+            _check_heard(heard, qr.amount)
+        elif len(heard) > 1:
+            raise AppError(422, "AMOUNT_MISMATCH", "Câu có nhiều số tiền khác nhau. Nhập lại một số tiền cần chuyển.", "request")
+        else:
+            amount = next(iter(heard), None)
     if not amount:
         raise AppError(422, "AMOUNT_REQUIRED", "QR không có số tiền. Nhập số tiền cần chuyển.", "amount")
-    return _prepare_bank(db, account, qr, amount, qr.memo or body.memo, body.recipient or qr.recipient, "upload", "payload")
+    return _prepare_bank(db, account, qr, amount, qr.memo or body.memo, body.recipient or qr.recipient, source, "payload", provider)
 
 
 def prepare_manual(db: Database, account: Account, body: PrepareManualIn) -> PreparedPayment:
@@ -99,7 +117,8 @@ def prepare_manual(db: Database, account: Account, body: PrepareManualIn) -> Pre
 
 
 def _prepare_bank(db: Database, account: Account, target: vietqr.Transfer, amount: int, memo: str | None,
-                  recipient: str | None, source: str, field: str) -> PreparedPayment:
+                  recipient: str | None, source: str, field: str,
+                  provider: str = "code") -> PreparedPayment:
     payment_id = str(uuid4())
     details = {
         "memo": memo or "Chuyển tiền", "ref": "vietqr:" + target.bank_bin,
@@ -115,7 +134,7 @@ def _prepare_bank(db: Database, account: Account, target: vietqr.Transfer, amoun
         payments.insert_intent(conn, id=payment_id, session_id=account.session_id, account_id=account.id,
                                payee=payee, amount=amount, source=source,
                                payee_account_id=match["id"] if match else None, **details)
-    return PreparedPayment(to=payee, amount=amount, payment_id=payment_id, provider="code",
+    return PreparedPayment(to=payee, amount=amount, payment_id=payment_id, provider=provider,
                            recipient_verified=False, recipient_matched=True if match else None, **details)
 
 

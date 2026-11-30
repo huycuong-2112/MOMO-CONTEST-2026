@@ -90,6 +90,17 @@ export function App() {
     const billId = sharedBill()
     if (billId) openPayerFor('debt', { target: 'shared', billId })
   }, [])
+  useEffect(() => {
+    // Thả ảnh ra ngoài chỗ nhận thì bỏ qua, để trình duyệt không mở ảnh và làm mất trang đang demo.
+    function ignore(event: DragEvent) {
+      if (event.defaultPrevented || !event.dataTransfer?.types.includes('Files')) return
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'none'
+    }
+    window.addEventListener('dragover', ignore)
+    window.addEventListener('drop', ignore)
+    return () => { window.removeEventListener('dragover', ignore); window.removeEventListener('drop', ignore) }
+  }, [])
   function start(journey: Journey, target?: Source) {
     setFlow(journey); request.clear()
     if (target) setSource(target)

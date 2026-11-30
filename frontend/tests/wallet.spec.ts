@@ -157,6 +157,7 @@ test('receive needs a bank account and warns before making a QR of a real-lookin
   await dialog.getByLabel('Ngân hàng').fill('ACB')
   await dialog.getByLabel('Số tài khoản').fill('123456')
   await dialog.getByRole('button', { name: 'Lưu thay đổi' }).click()
+  await expect(dialog.getByText('✓ Đã lưu Mai')).toBeVisible() // đóng sớm hơn thì app hỏi bỏ thay đổi
   await dialog.getByRole('button', { name: 'Đóng Người dùng' }).click()
   const create = mai.getByRole('button', { name: 'Tạo QR' })
   await expect(create).toBeDisabled()

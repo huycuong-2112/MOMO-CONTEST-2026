@@ -35,6 +35,20 @@ export function parseDemoQr(text: string): Payment | undefined {
   return { to: value.to, amount: value.amount, memo: value.memo, ref: value.ref }
 }
 
+/** Kiểu dữ liệu riêng để kéo QR từ máy này sang máy khác trong cùng trang. */
+export const qrDragType = 'application/x-pay-agent-qr'
+export function dragQr(event: React.DragEvent<HTMLImageElement>) {
+  event.dataTransfer.setData(qrDragType, event.currentTarget.src)
+  event.dataTransfer.effectAllowed = 'copy'
+}
+/** Đổi ảnh QR do app vẽ thành file. Chỉ nhận ảnh nằm sẵn trong trang, không tải gì từ mạng. */
+export function qrFile(src: string): File | undefined {
+  const prefix = 'data:image/png;base64,'
+  if (!src.startsWith(prefix)) return
+  try { return new File([Uint8Array.from(atob(src.slice(prefix.length)), char => char.charCodeAt(0))], 'qr.png', { type: 'image/png' }) }
+  catch { return }
+}
+
 const maxFileSize = 10 * 1024 * 1024
 const maxPixels = 50_000_000
 const maxCodes = 5

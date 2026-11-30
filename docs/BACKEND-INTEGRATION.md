@@ -56,12 +56,13 @@ Mọi đường dẫn bắt đầu bằng `/api/v1`. Trừ `POST /demo/sessions`
 | `POST /me/notifications/{id}/read` | Đánh dấu đã đọc, trả `204` |
 | `GET /me/contacts` | `id` và `name` của những người khác trong phiên |
 | `GET /me/conversations` | Các cuộc trò chuyện đã có tin, mới nhất đứng trước, gồm `id`, `name`, `text`, `mine`, `unread` và `createdAt` |
-| `GET /me/conversations/{userId}/messages` | 200 tin mới nhất với một người, xếp từ cũ đến mới |
-| `POST /me/conversations/{userId}/messages` | Gửi `text` (tối đa 1.000 ký tự), bắt buộc có header `Idempotency-Key`. `201` khi tạo mới, `200` khi gửi lại |
+| `GET /me/conversations/{userId}/messages` | 200 tin mới nhất với một người, xếp từ cũ đến mới. Tin có mã QR có thêm `qr` và `qrLabel` |
+| `POST /me/conversations/{userId}/messages` | Gửi `text` (tối đa 1.000 ký tự), `qr` hoặc cả hai. `qr` là nội dung mã, không phải ảnh. Backend kiểm tra lại và trả `QR_UNSUPPORTED` nếu không phải VietQR số tài khoản hoặc QR do app tạo. Bắt buộc có header `Idempotency-Key`. `201` khi tạo mới, `200` khi gửi lại |
 | `POST /me/conversations/{userId}/read` | Đánh dấu đã đọc các tin nhận được tới `lastId`, trả `204` |
 | `POST /payments/prepare` | Gửi `qr`, `request` và `source` (`messages`, `utilities`, `bill` hoặc `upload`), nhận thẻ xác nhận có `paymentId` |
 | `POST /payments/qr/inspect` | Gửi `payload` đọc từ ảnh. Trả `kind` là `transfer` hoặc `unsupported`, kèm thông tin ngân hàng hoặc lý do chưa hỗ trợ. Có thể có `matchedName`, `isSelf` và `nameDiffers`. Không lưu dữ liệu |
-| `POST /payments/external/prepare` | Gửi lại `payload`, có thể kèm `recipient`, `amount` và `memo`. Backend đọc lại QR rồi trả thẻ có `paymentId`, `bankName`, `accountNumber` và `recipientVerified: false`. Có `recipientMatched: true` nếu tên lấy từ database, khi đó `recipient` gửi lên không được dùng |
+| `POST /payments/external/prepare` | Gửi lại `payload`, có thể kèm `recipient`, `amount` và `memo`. Khi gửi kèm `request` (câu nói với Agent), backend kiểm tra ý định và số tiền trong câu. Nếu QR thiếu số tiền, backend lấy từ câu này và bỏ qua `amount`. Backend đọc lại QR rồi trả thẻ có `paymentId`, `bankName`, `accountNumber` và `recipientVerified: false`. Có `recipientMatched: true` nếu tên lấy từ database, khi đó `recipient` gửi lên không được dùng |
+| `POST /payments/request/check` | Trả `204` nếu `request` là lệnh chuyển tiền, nếu không trả `INTENT_UNCLEAR`. Dùng trước khi hỏi chọn mã QR. Không lưu dữ liệu |
 | `POST /payments/manual/prepare` | Gửi `bankName`, `accountNumber`, `amount` và `memo`. Trả thẻ xác nhận giống QR ngoài và tìm người nhận theo cùng cách. Chưa trừ tiền |
 | `POST /payments/{paymentId}/confirm` | Nhận biên lai có `transactionId` và `simulated: true`. Gửi lại sẽ nhận biên lai cũ |
 | `POST /agent/split` · `POST /agent/messages` | Tạo bản nháp từ câu nói; trò chuyện và trả lời câu hỏi về ví. `/agent/messages` nhận thêm `history` (tối đa 8 câu, gồm `role` và `text`), trả `kind`, `reply`, `provider` và có thể có `link` |

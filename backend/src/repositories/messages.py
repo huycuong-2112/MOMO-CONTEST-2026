@@ -3,10 +3,10 @@ from sqlite3 import Connection, Row
 from ..db import now_ms
 
 
-def add(conn: Connection, sender_id: str, recipient_id: str, text: str, key: str) -> Row:
+def add(conn: Connection, sender_id: str, recipient_id: str, text: str, qr: str | None, key: str) -> Row:
     cursor = conn.execute(
-        "INSERT INTO messages (sender_id, recipient_id, text, key, created_at) VALUES (?, ?, ?, ?, ?)",
-        (sender_id, recipient_id, text, key, now_ms()),
+        "INSERT INTO messages (sender_id, recipient_id, text, qr, key, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        (sender_id, recipient_id, text, qr, key, now_ms()),
     )
     return conn.execute("SELECT * FROM messages WHERE id = ?", (cursor.lastrowid,)).fetchone()
 

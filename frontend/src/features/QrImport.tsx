@@ -1,23 +1,32 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../components/ui'
 import { demoApi, money, type PreparedPayment, type QrInfo, type Payment } from '../lib/demo'
-import { parseDemoQr, readQrFile } from '../lib/qr'
+import { parseDemoQr, qrFile, readQrFile } from '../lib/qr'
 import { AgentSheet } from './PhoneHome'
 import { TransferCard } from './TransferCard'
 import { useDemoRequest } from './useDemoRequest'
 import { useImageDrop } from './useImageDrop'
 
 // demo: QR do chính app tạo, ví dụ ảnh chụp phần tiền trong bill.
-type Code = { payload: string; info: QrInfo; demo?: Payment }
+export type Code = { payload: string; info: QrInfo; demo?: Payment }
+
+export function inspectCodes(codes: string[], signal: AbortSignal, account: string): Promise<Code[]> {
+  return Promise.all(codes.map(async payload => {
+    const demo = parseDemoQr(payload)
+    if (demo) return { payload, demo, info: { kind: 'transfer', label: demo.to + ' · ' + money(demo.amount) } }
+    return { payload, info: await demoApi.inspectQr(payload, signal, account) }
+  }))
+}
 
 /** QR nhận tiền đang hiện trên các máy khác. Máy đang tắt thì QR không chiếm chỗ nên bị bỏ qua. */
 const openQrs = () => [...document.querySelectorAll<HTMLImageElement>('.phone [data-receive-qr]')]
   .filter(image => image.getClientRects().length > 0).map(image => ({ name: image.dataset.receiveQr!, src: image.src }))
 
-export function QrImport({ account, close }: { account: string; close: () => void }) {
-  return <AgentSheet close={close}><QrTransfer account={account}/></AgentSheet>
+/** `initial` là nội dung QR có sẵn, ví dụ từ tin nhắn. Khi đó không cần chọn ảnh. */
+export function QrImport({ account, close, initial }: { account: string; close: () => void; initial?: string }) {
+  return <AgentSheet close={close}><QrTransfer account={account} initial={initial} close={close}/></AgentSheet>
 }
-export function QrTransfer({ account }: { account: string }) {
+export function QrTransfer({ account, initial, close }: { account: string; initial?: string; close?: () => void }) {
   const [nearby, setNearby] = useState<ReturnType<typeof openQrs>>([])
   const [preview, setPreview] = useState('')
   const [codes, setCodes] = useState<Code[]>([])
@@ -41,21 +50,22 @@ export function QrTransfer({ account }: { account: string }) {
     request.setError(''); setChosen(code)
     setRecipient(code.info.recipient ?? ''); setAmount(''); setMemo('')
   }
-  function load(file?: File | null) { if (file) read(() => file) }
-  function read(getFile: () => File | Promise<File>) {
+  function load(file?: File | null) {
+    if (!file) return
     reset()
     void request.run(async signal => {
-      const image = await readQrFile(await getFile(), signal)
+      const image = await readQrFile(file, signal)
       signal.throwIfAborted()
       setPreview(image.preview)
       if (!image.codes.length) throw new Error('Không tìm thấy mã QR. Hãy dùng ảnh rõ hơn, thấy đủ bốn góc của mã.')
-      return Promise.all(image.codes.map(async (payload): Promise<Code> => {
-        const demo = parseDemoQr(payload)
-        if (demo) return { payload, demo, info: { kind: 'transfer', label: demo.to + ' · ' + money(demo.amount) } }
-        return { payload, info: await demoApi.inspectQr(payload, signal, account) }
-      }))
+      return inspectCodes(image.codes, signal, account)
     }, items => { setCodes(items); if (items.length === 1) choose(items[0]) })
   }
+  function openInitial() {
+    if (initial) void request.run(signal => inspectCodes([initial], signal, account), items => choose(items[0]))
+  }
+  // Máy được bật lại thì giữ nguyên bước đang làm, chỉ đọc lại nếu chưa đọc xong.
+  useEffect(() => { if (!chosen) openInitial() }, [])
   const { dragging, handlers } = useImageDrop(load)
   function prepare(event: React.FormEvent) {
     event.preventDefault()
@@ -67,9 +77,7 @@ export function QrTransfer({ account }: { account: string }) {
         amount: chosen.info.amount ? undefined : Number(amount), memo: chosen.info.memo ? undefined : memo,
       }, signal, account), setTransfer)
   }
-  function scan(src: string) {
-    read(async () => new File([await (await fetch(src)).blob()], 'qr.png', { type: 'image/png' }))
-  }
+  function scan(src: string) { load(qrFile(src)) }
   function scanNearby() {
     reset()
     const found = openQrs()
@@ -79,17 +87,18 @@ export function QrTransfer({ account }: { account: string }) {
   }
   const info = chosen?.info
   const details = transfer ?? chosen?.demo
-  return <div className={'qr-import stack' + (dragging ? ' dragging' : '')} {...handlers}>
+  return <div className={'qr-import stack' + (dragging ? ' dragging' : '')} {...(initial ? {} : handlers)}>
       <input ref={picker} type="file" hidden accept="image/png,image/jpeg,image/webp" aria-label="Ảnh QR"
         onChange={event => { load(event.target.files?.[0]); event.target.value = '' }}/>
-      {!transfer && <button ref={pick} type="button" className="qr-drop dark-icon" onClick={() => picker.current?.click()}>
+      {!transfer && !initial && <button ref={pick} type="button" className="qr-drop dark-icon" onClick={() => picker.current?.click()}>
         {preview ? <img src={preview} alt="Ảnh QR bạn đã chọn"/> : <Icon name="scan"/>}
         <span><b>{preview ? 'Chọn ảnh khác' : 'Chọn ảnh QR'}</b><small>Hoặc kéo thả, dán ảnh vào đây. Ảnh chỉ được đọc trên trình duyệt.</small></span>
       </button>}
-      {!transfer && <button type="button" disabled={request.busy} onClick={scanNearby}>Quét QR trên máy khác</button>}
+      {!transfer && !initial && <button type="button" disabled={request.busy} onClick={scanNearby}>Quét QR trên máy khác</button>}
       {nearby.length > 0 && <div className="stack" role="group" aria-label="Chọn máy để quét"><b>Bạn muốn quét QR của ai?</b>
         {nearby.map(item => <button type="button" key={item.name} onClick={() => scan(item.src)}>{item.name}</button>)}</div>}
-      {request.busy && !chosen && <p role="status">Đang đọc ảnh QR…</p>}
+      {request.busy && !chosen && <p role="status">Đang đọc mã QR…</p>}
+      {initial && !chosen && !request.busy && request.error && <button type="button" onClick={openInitial}>Thử lại</button>}
       {codes.length > 1 && !transfer && <div className="stack" role="group" aria-label="Chọn mã QR"><b>Ảnh có {codes.length} mã QR. Bạn muốn dùng mã nào?</b>
         {codes.map(code => <button key={code.payload} aria-pressed={chosen === code} disabled={request.busy} onClick={() => choose(code)}>{code.info.label}</button>)}</div>}
       {info?.kind === 'unsupported' && <div className="card soft" role="status"><b>{info.label}</b><p>{info.message}</p></div>}
@@ -110,7 +119,7 @@ export function QrTransfer({ account }: { account: string }) {
         </>}
         <button className="primary" disabled={request.busy || info.isSelf}>{request.busy ? 'Đang kiểm tra…' : 'Tiếp tục'}</button>
       </form>}
-      {transfer && <TransferCard key={transfer.paymentId} account={account} transfer={transfer} again="Đọc QR khác" reset={reset}
+      {transfer && <TransferCard key={transfer.paymentId} account={account} transfer={transfer} again={initial ? 'Đóng' : 'Đọc QR khác'} reset={initial && close ? close : reset}
         edit={() => { request.setError(''); setTransfer(undefined) }}/>}
       {request.error && <p className="error" role="alert">{request.error}</p>}
     </div>

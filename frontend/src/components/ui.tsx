@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Payment } from '../lib/demo'
-import { qrImage } from '../lib/qr'
+import { dragQr, qrImage } from '../lib/qr'
 
 export function Icon({ name }: { name: string }) {
   return <img className="icon" src={'/icons/' + name + '.svg'} alt="" />
@@ -14,7 +14,7 @@ export function Qr({ payment }: { payment: Payment }) {
     return () => { active = false }
   }, [payment.to, payment.amount, payment.memo, payment.ref])
   return <div className="qr-picture">{error ? <span>Không tạo được QR.</span> : url
-    ? <img src={url} alt={'Mã QR của ' + payment.to} data-payment-qr /> : <span>Đang tạo QR…</span>}</div>
+    ? <img src={url} alt={'Mã QR của ' + payment.to} data-payment-qr onDragStart={dragQr} /> : <span>Đang tạo QR…</span>}</div>
 }
 export function Phone({ account, name, active, view, children, goHome }: { account: string; name: string; active: boolean; view: string; children: ReactNode; goHome?: () => void }) {
   const scroll = useRef<HTMLDivElement>(null)

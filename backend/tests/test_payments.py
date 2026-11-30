@@ -3,7 +3,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from conftest import COFFEE_QR, LINH_QR, POWER_QR, dinner
+from test_users import profile
 
+from src.services import vietqr
 from src.services.payments import is_negated
 from src.textutil import find_amounts
 
@@ -165,3 +167,38 @@ def test_overpaid_and_unmatched_transactions(owner, payer):
     assert _incoming(owner, "d", 1_000, " ".join(refs.values())).json()["outcome"] == "unmatched"
     assert _incoming(payer, "e", 120_000, refs["minh"]).json()["outcome"] == "unmatched"
     assert owner.get(f"/bills/{result['bill']['id']}").json()["people"][2]["paid"] is False
+
+
+# ---- Nói với Agent để chuyển theo VietQR trên màn hình
+def by_voice(phone, request, amount=None, number="123456"):
+    return phone.post("/payments/external/prepare", {"payload": vietqr.build("970416", number, amount), "request": request})
+
+
+def test_voice_transfer_by_vietqr_reads_amount_and_finds_recipient(owner):
+    owner.control.post("/users", profile())
+    prepared = by_voice(owner, "Chuyển tiền theo QR", 20_000).json()
+    assert (prepared["to"], prepared["amount"], prepared["recipientMatched"], prepared["provider"]) == ("Nguyên", 20_000, True, "rules")
+    assert by_voice(owner, "Chuyển 50k cho bạn mình").json()["amount"] == 50_000
+    assert owner.wallet()["balance"] == 1_250_000  # chưa xác nhận
+
+
+@pytest.mark.parametrize(("request_text", "amount", "code"), [
+    ("chào", 20_000, "INTENT_UNCLEAR"), ("Đừng chuyển 20k", 20_000, "INTENT_UNCLEAR"), ("Chuyển 30k", 20_000, "AMOUNT_MISMATCH"),
+    ("Chuyển tiền", None, "AMOUNT_REQUIRED"), ("Chuyển 30k à nhầm chuyển 40k", None, "AMOUNT_MISMATCH"),
+    ("Chuyển tiền. thôi không chuyển 50k nữa", None, "INTENT_UNCLEAR"),
+])
+def test_voice_transfer_by_vietqr_keeps_every_check(owner, request_text, amount, code):
+    assert by_voice(owner, request_text, amount).json()["code"] == code
+
+
+def test_voice_transfer_ignores_form_amount_and_rejects_own_account(owner):
+    owner.control.post("/users", profile())
+    body = {"payload": vietqr.build("970416", "123456"), "request": "Chuyển tiền", "amount": 999_000}
+    assert owner.post("/payments/external/prepare", body).json()["code"] == "AMOUNT_REQUIRED"
+    assert by_voice(owner.open("Nguyên"), "Chuyển tiền", 20_000).json()["code"] == "SELF_TRANSFER"
+
+
+def test_request_check_only_accepts_transfer_requests(owner):
+    assert owner.post("/payments/request/check", {"request": "Chuyển tiền"}).status_code == 204
+    for text in ("chào", "đừng chuyển"):
+        assert owner.post("/payments/request/check", {"request": text}).json()["code"] == "INTENT_UNCLEAR"

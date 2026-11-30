@@ -34,6 +34,7 @@ Mặc định dùng `openai/gpt-oss-120b`. Có thể đặt `AGENT_MODEL=openai/
 ### Trò chuyện
 
 - Mọi khay Pay Agent đều trò chuyện được. Ở màn có QR, app xử lý câu như lệnh chuyển tiền trước. Nếu không phải lệnh chuyển (`INTENT_UNCLEAR`), app chuyển sang trò chuyện và không tạo giao dịch. Lỗi khác như sai số tiền vẫn hiện bình thường.
+- Trong cuộc trò chuyện giữa hai người dùng, nội dung mã QR và tin nhắn không được gửi cho AI. AI chỉ nhận câu nhập trong khay Pay Agent. Khi Agent đã hỏi số tiền, câu trả lời có chữ số được ghép với lệnh trước rồi mới kiểm tra, để vẫn nhận ra câu từ chối.
 - Cuộc trò chuyện chỉ nằm trong trình duyệt. Rời màn hình hoặc tải lại trang sẽ xóa cuộc trò chuyện. Khay ngoài màn có QR cũng xóa khi đóng.
 - Frontend gửi lại tối đa 4 lượt trò chuyện gần nhất trong `history`. Chỉ gồm các lượt `kind: other` do đúng provider đang dùng trả lời. Các lượt về ví, link, hoặc dùng bộ luật không được gửi lại.
 - `check_reply` từ chối câu trả lời có số tiền viết bằng chữ số mà người dùng chưa nói, câu khớp mẫu "đã làm thay", hoặc liên kết. Khi đó app dùng bộ luật. Đây là kiểm tra theo mẫu, không chặn được mọi thông tin sai (ví dụ số tiền viết bằng chữ), nên giao diện luôn ghi câu trả lời có thể chưa chính xác.

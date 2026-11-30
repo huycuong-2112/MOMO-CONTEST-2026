@@ -131,13 +131,17 @@ class ConversationOut(ContactOut):
 
 
 class MessageIn(Schema):
-    text: RequestText
+    # Cần có ít nhất một trong hai. qr là nội dung đọc từ mã, không phải ảnh.
+    text: LongText = ""
+    qr: Annotated[str, Field(min_length=1, max_length=4300)] | None = None
 
 
 class MessageOut(Schema):
     id: int
     mine: bool
     text: str
+    qr: str | None = None
+    qr_label: str | None = None
     read: bool
     created_at: int
 
@@ -307,6 +311,8 @@ class PrepareExternalIn(Schema):
     # Chỉ dùng khi QR không có sẵn.
     amount: Money | None = None
     memo: ShortText = ""
+    # Câu người dùng nói với Agent. Có câu này thì số tiền còn thiếu lấy từ câu, không lấy từ amount.
+    request: RequestText | None = None
 
 
 class PrepareManualIn(Schema):
@@ -314,6 +320,10 @@ class PrepareManualIn(Schema):
     account_number: Annotated[ShortText, Field(min_length=1, max_length=40)]
     amount: Money
     memo: ShortText = ""
+
+
+class TransferRequestIn(Schema):
+    request: RequestText
 
 
 class BankDetails(PaymentData):

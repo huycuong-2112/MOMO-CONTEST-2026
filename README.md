@@ -77,6 +77,9 @@ Mở **Pay Agent** trên một máy để dùng bốn nút này. Mọi giao dị
 Trên một máy, mở **Tin nhắn**, bấm **+** rồi chọn một người trong database. Cuộc trò chuyện hiện trong danh sách sau khi có tin đầu tiên. Máy người nhận tự cập nhật và hiện số tin chưa đọc ở nút tên, biểu tượng **Tin nhắn** và danh sách. Mở cuộc trò chuyện sẽ đánh dấu tin đã đọc.
 
 - Dán link bill của app vào tin nhắn thì người nhận có nút **Mở hóa đơn**. Link khác chỉ hiện thành chữ.
+- **Gửi mã QR:** kéo thả ảnh vào màn trò chuyện, dán ảnh hoặc bấm biểu tượng quét. Có thể kéo thẳng QR đang hiện trên máy khác trong cùng trang, hoặc bấm biểu tượng nhận tiền để gửi QR của mình. App cho xem trước, bấm gửi thì QR mới được gửi. Người nhận bấm vào mã để xem lớn, hoặc bấm **Chuyển tiền** để kiểm tra rồi xác nhận.
+- **Bong bóng Pay Agent** luôn có trong cuộc trò chuyện. Khi màn hình đang hiện mã QR, bấm bong bóng rồi nói hoặc nhắn "Chuyển tiền". Agent đọc mã và hiện thẻ xác nhận, có nút **Hủy**. Nếu QR chưa có số tiền, Agent sẽ hỏi. Nếu đang hiện nhiều mã, bạn cần chọn một mã. Agent chỉ dùng mã đang nhìn thấy lúc mở bong bóng. Nếu không thấy mã nào, bong bóng mở khung trò chuyện thường.
+- Ảnh chỉ được đọc trong trình duyệt. Database chỉ lưu nội dung mã QR, và máy nhận vẽ lại mã từ nội dung đó. Chỉ gửi được VietQR số tài khoản và QR do app tạo. App từ chối QR Wi-Fi, liên kết và số thẻ. Nếu STK không bắt đầu bằng `DEMO`, app cảnh báo vì mã có thể dùng để chuyển tiền thật.
 - Tin nhắn được lưu trong database và còn nguyên khi tải lại trang. **Bắt đầu lại** xóa mọi tin nhắn. Xóa một người dùng cũng xóa tin nhắn của họ với người khác.
 - Nội dung tin nhắn không được gửi cho AI, không ghi vào nhật ký và không mã hóa trong database.
 - Cuộc trò chuyện với Linh vẫn là dữ liệu mẫu để thử QR.

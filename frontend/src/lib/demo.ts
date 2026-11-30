@@ -19,7 +19,7 @@ export type WalletSummary = { balance: number; incoming: number; outgoing: numbe
 export type PhoneUser = { id: string; name: string; inBills: boolean; unread: number }
 export type Contact = { id: string; name: string }
 export type Conversation = Contact & { text: string; mine: boolean; unread: number; createdAt: number }
-export type ChatMessage = { id: number; mine: boolean; text: string; read: boolean; createdAt: number }
+export type ChatMessage = { id: number; mine: boolean; text: string; qr?: string; qrLabel?: string; read: boolean; createdAt: number }
 export type Transaction = { id: string; direction: 'in' | 'out'; amount: number; title: string; counterparty?: string; bank?: string; createdAt: number }
 export type Profile = UserProfile & { balance: number }
 export type Notice = { id: number; kind: 'bill' | 'reminder'; billId: string; personId: string; title: string; sender: string; amount: number; paid: boolean; read: boolean; createdAt: number }
@@ -137,9 +137,9 @@ export const demoApi = {
   messages(id: string, signal: AbortSignal, account: string) {
     return api<ChatMessage[]>(account, 'GET', '/me/conversations/' + part(id) + '/messages', { signal })
   },
-  sendMessage(id: string, text: string, key: string, signal: AbortSignal, account: string) {
+  sendMessage(id: string, body: { text: string; qr?: string }, key: string, signal: AbortSignal, account: string) {
     return change(api<ChatMessage>(account, 'POST', '/me/conversations/' + part(id) + '/messages', {
-      body: { text }, headers: { 'Idempotency-Key': key }, signal,
+      body, headers: { 'Idempotency-Key': key }, signal,
     }))
   },
   readMessages(id: string, lastId: number, account: string) {
@@ -200,8 +200,13 @@ export const demoApi = {
   inspectQr(payload: string, signal: AbortSignal, account: string) {
     return api<QrInfo>(account, 'POST', '/payments/qr/inspect', { body: { payload }, signal })
   },
-  prepareExternal(body: { payload: string; recipient: string; amount?: number; memo?: string }, signal: AbortSignal, account: string) {
-    return api<PreparedPayment>(account, 'POST', '/payments/external/prepare', { body, signal })
+  /** `request` là câu nói với Agent. Khi đó backend lấy số tiền còn thiếu từ câu này. */
+  prepareExternal(body: { payload: string; recipient?: string; amount?: number; memo?: string; request?: string }, signal: AbortSignal, account: string, headers?: Record<string, string>) {
+    return api<PreparedPayment>(account, 'POST', '/payments/external/prepare', { body, headers, signal })
+  },
+  /** Báo INTENT_UNCLEAR nếu câu không phải lệnh chuyển tiền. */
+  checkTransferRequest(request: string, signal: AbortSignal, account: string, headers: Record<string, string>) {
+    return api<void>(account, 'POST', '/payments/request/check', { body: { request }, headers, signal })
   },
   prepareManual(body: { bankName: string; accountNumber: string; amount: number; memo: string }, signal: AbortSignal, account: string) {
     return api<PreparedPayment>(account, 'POST', '/payments/manual/prepare', { body, signal })

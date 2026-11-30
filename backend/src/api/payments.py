@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from ..schemas.api import InspectQrIn, PrepareExternalIn, PrepareIn, PrepareManualIn, PreparedPayment, QrInfo, Receipt
+from ..schemas.api import InspectQrIn, PrepareExternalIn, PrepareIn, PrepareManualIn, PreparedPayment, QrInfo, Receipt, TransferRequestIn
 from ..services import payments
 from .deps import AgentDep, CurrentAccount, Db
 
@@ -13,8 +13,14 @@ def inspect_qr(body: InspectQrIn, db: Db, account: CurrentAccount) -> QrInfo:
 
 
 @router.post("/external/prepare", response_model_exclude_none=True)
-def prepare_external(body: PrepareExternalIn, db: Db, account: CurrentAccount) -> PreparedPayment:
-    return payments.prepare_external(db, account, body)
+def prepare_external(body: PrepareExternalIn, db: Db, agent: AgentDep, account: CurrentAccount) -> PreparedPayment:
+    return payments.prepare_external(db, agent, account, body)
+
+
+@router.post("/request/check", status_code=204)
+def check_request(body: TransferRequestIn, agent: AgentDep, _: CurrentAccount) -> None:
+    """Kiểm tra câu có phải lệnh chuyển tiền không, dùng trước khi hỏi người dùng chọn mã QR."""
+    payments.read_request(agent, body.request)
 
 
 @router.post("/manual/prepare", response_model_exclude_none=True)

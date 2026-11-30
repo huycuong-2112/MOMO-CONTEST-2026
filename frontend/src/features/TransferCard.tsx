@@ -2,6 +2,13 @@ import { useState } from 'react'
 import { demoApi, money, type PreparedPayment } from '../lib/demo'
 import { useDemoRequest } from './useDemoRequest'
 
+/** Người nhận đã khớp với database hay chưa. Chỉ có khi chuyển tới tài khoản ngân hàng. */
+export function RecipientNote({ transfer }: { transfer: PreparedPayment }) {
+  if (transfer.recipientMatched) return <small>✓ Khớp với database demo, chưa xác minh với ngân hàng.</small>
+  if (transfer.recipientVerified !== false) return null
+  return <small className="error">Chưa xác minh tên người nhận. Không khớp với ai trong database demo nên không ai được cộng tiền.</small>
+}
+
 /** Thẻ kiểm tra rồi xác nhận, dùng chung cho quét QR và nhập tay. */
 export function TransferCard({ account, transfer, again, reset, edit }: { account: string; transfer: PreparedPayment; again: string; reset: () => void; edit: () => void }) {
   const [paid, setPaid] = useState(false)
@@ -15,8 +22,7 @@ export function TransferCard({ account, transfer, again, reset, edit }: { accoun
       <p>Người nhận <b>{transfer.to}</b></p>
       {transfer.bankName && <><p>Ngân hàng <b>{transfer.bankName}</b></p><p>Số tài khoản/thẻ <b>{transfer.accountNumber}</b></p></>}
       <p>Số tiền <b>{money(transfer.amount)}</b></p><p>Nội dung <b>{transfer.memo}</b></p>
-      {transfer.recipientMatched ? <small>✓ Khớp với database demo, chưa xác minh với ngân hàng.</small>
-        : transfer.recipientVerified === false && <small className="error">Chưa xác minh tên người nhận. Không khớp với ai trong database demo nên không ai được cộng tiền.</small>}
+      <RecipientNote transfer={transfer}/>
       <small>Mô phỏng · Không chuyển tiền thật</small>
       {!paid && <button className="primary" disabled={request.busy} onClick={confirm}>{request.busy ? 'Đang chuyển…' : 'Xác nhận chuyển'}</button>}
     </div>
