@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { AppHeader, Icon } from '../components/ui'
-import { demoApi, money, type Role } from '../lib/demo'
+import { demoApi, money, type Notice, type WalletSummary } from '../lib/demo'
 import { listen } from '../lib/speech'
 import { useDemoRequest } from './useDemoRequest'
+import { useLiveData } from './useLiveData'
 
 export type WalletQuestion = 'Ai còn nợ tôi?' | 'Tôi nợ ai?' | 'Thống kê'
 const questions: WalletQuestion[] = ['Ai còn nợ tôi?', 'Tôi nợ ai?', 'Thống kê']
@@ -28,14 +29,17 @@ export function Launcher({ wallet, inbox, utilities, agent }: { wallet: () => vo
   </div>
 }
 
-export function Wallet({ role, back, ask, openBillTab, create }: { role: Role; back: () => void; ask: (question?: WalletQuestion) => void; openBillTab: (tab: WalletTab) => void; create: () => void }) {
-  const [summary, setSummary] = useState({ incoming: 0, outgoing: 180000, balance: 1250000 })
-  useEffect(() => { setSummary(demoApi.walletSummary(role)) }, [role])
+export function Wallet({ account, back, ask, openBillTab, create }: { account: string; back: () => void; ask: (question?: WalletQuestion) => void; openBillTab: (tab: WalletTab) => void; create: () => void }) {
+  const [summary, setSummary] = useState<WalletSummary>()
+  const [error, setError] = useState('')
+  useLiveData(account, signal => demoApi.walletSummary(signal, account), value => { setSummary(value); setError('') }, setError)
+  const amount = (value?: number) => value === undefined ? '…' : money(value)
   return <>
     <AppHeader title="Pay Agent" subtitle="Ví của tôi" back={back}/>
     <div className="stack wallet-content">
+      {error && <p className="error" role="alert">{error}</p>}
       <div className="wallet-balance"><div className="split"><small>Số dư ví</small><Icon name="wallet-ink"/></div>
-        <strong>{money(summary.balance)}</strong><small>VND · Ví cá nhân</small></div>
+        <strong>{amount(summary?.balance)}</strong><small>VND · Ví cá nhân</small></div>
       <div className="wallet-shortcuts" aria-label="Tiện ích ví minh họa">
         {([['transfer','Chuyển tiền'], ['receive','Nhận tiền'], ['add','Nạp tiền'], ['history','Lịch sử']] as const).map(([icon,title]) =>
           <div key={icon}><span><Icon name={icon}/></span>{title}</div>)}
@@ -44,8 +48,8 @@ export function Wallet({ role, back, ask, openBillTab, create }: { role: Role; b
       <div className="wallet-questions">{questions.map(question => <button key={question} onClick={() => ask(question)}>{question}</button>)}</div>
       <h4>Hóa đơn</h4>
       <div className="segments wallet-totals">
-        <button onClick={() => openBillTab('receivables')}><small>Cần thu</small><strong>{money(summary.incoming)}</strong></button>
-        <button onClick={() => openBillTab('debts')}><small>Cần trả</small><strong>{money(summary.outgoing)}</strong></button>
+        <button onClick={() => openBillTab('receivables')}><small>Cần thu</small><strong>{amount(summary?.incoming)}</strong></button>
+        <button onClick={() => openBillTab('debts')}><small>Cần trả</small><strong>{amount(summary?.outgoing)}</strong></button>
       </div>
       <button className="primary" onClick={create}>Tạo bill</button>
     </div>
@@ -53,10 +57,23 @@ export function Wallet({ role, back, ask, openBillTab, create }: { role: Role; b
   </>
 }
 
-export function Inbox({ back, open, agent }: { back: () => void; open: () => void; agent?: () => void }) {
+export const noticeTitle = (notice: Notice) => notice.sender + (notice.kind === 'reminder' ? ' nhắc bạn trả tiền' : ' gửi bạn hóa đơn')
+
+export function NoticeBanner({ notice, open, close }: { notice?: Notice; open: (notice: Notice) => void; close: (notice: Notice) => void }) {
+  return <div className="notice-area" aria-live="polite">{notice && <div className="notice">
+    <button className="notice-open" onClick={() => open(notice)}><Icon name="wallet-ink"/><span><b>{noticeTitle(notice)}</b>
+      <span>{notice.title} · {money(notice.amount)}</span><small>Thông báo mô phỏng · Bấm để xem</small></span></button>
+    <button className="icon-button" aria-label="Đóng thông báo" onClick={() => close(notice)}><Icon name="close"/></button>
+  </div>}</div>
+}
+
+export function Inbox({ back, open, agent, notices = [], openNotice }: { back: () => void; open: () => void; agent?: () => void; notices?: Notice[]; openNotice?: (notice: Notice) => void }) {
   return <>
     <AppHeader title="Tin nhắn" back={back}/>
-    <div className="stack"><button className="conversation" aria-label="Linh" onClick={open}><span aria-hidden="true">L</span><span><b>Linh</b><small>Bạn gửi mình 85.000 ₫…</small></span><time>9:38</time></button></div>
+    <div className="stack">{notices.map(notice => <button key={notice.id} className={'conversation' + (notice.read || notice.paid ? '' : ' highlighted')} onClick={() => openNotice?.(notice)}>
+      <span aria-hidden="true">{notice.sender[0]}</span><span><b>{noticeTitle(notice)}</b><small>{notice.title} · {notice.paid ? '✓ Đã thanh toán' : money(notice.amount)} · Mô phỏng</small></span>
+      <time>{new Date(notice.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</time></button>)}
+      <button className="conversation" aria-label="Linh" onClick={open}><span aria-hidden="true">L</span><span><b>Linh</b><small>Bạn gửi mình 85.000 ₫…</small></span><time>9:38</time></button></div>
     {agent && <button className="agent-float" aria-label="Mở Pay Agent" onClick={agent}><Icon name="wallet"/></button>}
   </>
 }
@@ -69,33 +86,32 @@ export function AgentSheet({ close, children }: { close: () => void; children: R
   </section>
 }
 
-export function ContextAgent({ role, question, initialRequest, close, openBillTab }: { role: Role; question?: WalletQuestion; initialRequest?: string; close: () => void; openBillTab: (tab: WalletTab) => void }) {
+export function ContextAgent({ account, question, initialRequest, close, openBillTab }: { account: string; question?: WalletQuestion; initialRequest?: string; close: () => void; openBillTab: (tab: WalletTab) => void }) {
   const [input, setInput] = useState('')
   const [sent, setSent] = useState(question ?? '')
-  const [reply, setReply] = useState(() => question ? demoApi.walletAnswer(role, question) : '')
+  const [reply, setReply] = useState('')
   const [link, setLink] = useState('')
   const [copied, setCopied] = useState(false)
   const [listening, setListening] = useState(false)
   const mic = useRef<ReturnType<typeof listen> | null>(null)
   const request = useDemoRequest()
-  useEffect(() => () => mic.current?.cancel(), [])
+  useEffect(() => () => { mic.current?.cancel(); setListening(false) }, [])
   function send(value: string) {
     const text = value.trim()
     if (!text) return
     request.clear(); setSent(text); setReply(''); setLink(''); setCopied(false); setInput('')
-    if (/link/i.test(text)) {
-      const bill = demoApi.recentBill(role)
-      if (!bill) { setReply('Bạn chưa có bill vừa tạo.'); return }
-      void request.run(signal => demoApi.link(bill.id, signal), url => {
-        setLink(url); setReply('Đây là link bill của bạn. ' + bill.title)
-      })
-    } else if (/QR/i.test(text)) {
-      setReply('Mình chưa thấy mã QR trên màn hình này. Bạn mở màn hình có mã QR rồi gọi mình lại nhé.')
-    } else {
-      setReply(demoApi.walletAnswer(role, text))
-    }
+    void request.run(signal => demoApi.ask(text, signal, account), answer => {
+      setReply(answer.reply); setLink(answer.link ?? '')
+    }, () => setInput(text))
   }
-  useEffect(() => { if (initialRequest) send(initialRequest) }, [initialRequest])
+  const asked = useRef('')
+  useEffect(() => {
+    const first = question ?? initialRequest ?? ''
+    // Không hỏi lại khi máy được hiện trở lại sau lúc chuyển tab.
+    if (!first || first === asked.current) return
+    asked.current = first
+    send(first)
+  }, [question, initialRequest])
   function record() {
     if (listening) { mic.current?.stop(); return }
     try { mic.current = listen(setInput, request.setError, () => setListening(false)); setListening(true) }
@@ -103,6 +119,7 @@ export function ContextAgent({ role, question, initialRequest, close, openBillTa
   }
   return <AgentSheet close={close}>
     {sent ? <p className="bubble mine">{sent}</p> : <div className="card soft"><b>Chào bạn, mình có thể giúp gì?</b><p>Dùng ô chat hoặc mic để trò chuyện với mình.</p></div>}
+    {request.busy && <p role="status">Đang trả lời…</p>}
     {reply && <div className="card soft stack"><p role="status">{reply}</p>{link && <><input aria-label="Link hóa đơn" readOnly value={link} onFocus={event => event.target.select()}/>
       <button onClick={async () => {
         try { await navigator.clipboard.writeText(link); setCopied(true) }

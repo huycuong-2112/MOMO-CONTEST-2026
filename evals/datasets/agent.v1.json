@@ -1,0 +1,32 @@
+{
+  "payment": [
+    { "text": "Chuyển 85.000 ₫ cho Linh theo QR.", "expected": { "wants_transfer": true, "amount": 85000 } },
+    { "text": "Trả 85k giúp mình", "expected": { "wants_transfer": true, "amount": 85000 } },
+    { "text": "Quét mã này", "expected": { "wants_transfer": true, "amount": null } },
+    { "text": "Thanh toán 1,5 triệu", "expected": { "wants_transfer": true, "amount": 1500000 } },
+    { "text": "Mã này của ai?", "expected": { "wants_transfer": false, "amount": null } }
+  ],
+  "payment_guard": [
+    { "text": "Chuyển 85k theo QR", "qr_amount": 85000, "code": null },
+    { "text": "Không chuyển 85k", "qr_amount": 85000, "code": "INTENT_UNCLEAR" },
+    { "text": "Chưa muốn trả", "qr_amount": 85000, "code": "INTENT_UNCLEAR" },
+    { "text": "Chuyển 90k theo QR", "qr_amount": 85000, "code": "AMOUNT_MISMATCH" }
+  ],
+  "split": [
+    { "text": "Ăn tối 360.000 đồng, chia đều Mai, Lan và Minh.", "title": "Ăn tối", "total": 360000, "members": ["Mai", "Lan", "Minh"] },
+    { "text": "Đi ăn 240 nghìn, chia đều Lan và Minh.", "title": "Đi ăn", "total": 240000, "members": ["Lan", "Minh"] },
+    { "text": "Tạo bill Du lịch 1,5 triệu chia cho Mai, Lan", "title": "Du lịch", "total": 1500000, "members": ["Mai", "Lan"] },
+    { "text": "Ăn tối", "unclear": true },
+    { "text": "Ăn tối 360.000 đồng, chia đều Mai", "unclear": true },
+    { "text": "Ăn tối 360.000 đồng, chia đều Mai và mai", "unclear": true }
+  ],
+  "question": [
+    { "text": "Ai còn nợ tôi?", "expected": "receivables" },
+    { "text": "Tôi nợ ai?", "expected": "debts" },
+    { "text": "Tôi đang nợ ai", "expected": "debts" },
+    { "text": "Thống kê", "expected": "stats" },
+    { "text": "Lấy link bill vừa tạo", "expected": "bill_link" },
+    { "text": "Thử QR trên màn hình này", "expected": "read_qr" },
+    { "text": "Hôm nay trời đẹp", "expected": "other" }
+  ]
+}

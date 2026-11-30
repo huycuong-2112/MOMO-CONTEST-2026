@@ -1,20 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 import { AppHeader, Icon, Phone, Qr } from '../components/ui'
-import { AgentSheet, ContextAgent, Inbox, Launcher, Wallet, WalletTabs, type WalletQuestion, type WalletTab } from './PhoneHome'
+import { AgentSheet, ContextAgent, Inbox, Launcher, NoticeBanner, Wallet, WalletTabs, type WalletQuestion, type WalletTab } from './PhoneHome'
 import { BillManager } from './Owner'
-import { coffee, demoApi, money, paymentFor, payments, type Bill, type Debt, type Payment, type Role, type Sort, type Source } from '../lib/demo'
+import { coffee, demoApi, money, paymentFor, payments, remaining, sameName, type Bill, type Debt, type Notice, type PreparedPayment, type Role, type Sort, type Source } from '../lib/demo'
 import { readQr } from '../lib/qr'
 import { listen } from '../lib/speech'
 import { useDemoRequest } from './useDemoRequest'
+import { useLiveData } from './useLiveData'
 import type { UpdateGuide } from '../routes/App'
 
 type View = 'messages' | 'utilities' | 'bill' | 'share' | 'debts' | 'wallet' | 'launcher' | 'inbox' | 'receivables' | 'manage'
 export type PayerCommand = { serial: number; target: Source | 'debt' | 'shared' | 'group'; billId?: string }
 const sorts: Record<Sort, string> = { recent: 'Mới lưu trước', oldest: 'Chưa trả lâu nhất', amount: 'Số tiền lớn nhất', reminders: 'Được nhắc nhiều nhất' }
 
-export function DemoPhone({ role, active, mobileHidden, command, update }: { role: Role; active: boolean; mobileHidden: boolean; command?: PayerCommand; update: UpdateGuide }) {
-  const [view, setView] = useState<View>(role === 'owner' ? 'manage' : 'messages')
+export function DemoPhone({ role, account, name, active, mobileHidden, command, update }: { role: Role; account: string; name: string; active: boolean; mobileHidden: boolean; command?: PayerCommand; update: UpdateGuide }) {
+  const [view, setView] = useState<View>(role === 'owner' ? 'manage' : 'launcher')
   const [managedBill, setManagedBill] = useState<Bill>()
+  const [managerKey, setManagerKey] = useState(0)
   const [emptyDraft, setEmptyDraft] = useState(false)
   const [shareBack, setShareBack] = useState<View>('bill')
   const [billBack, setBillBack] = useState<View>('messages')
@@ -22,40 +24,59 @@ export function DemoPhone({ role, active, mobileHidden, command, update }: { rol
   const [threadInput, setThreadInput] = useState('')
   const [threadLinks, setThreadLinks] = useState<string[]>([])
   const [bill, setBill] = useState<Bill>(coffee)
+  const [billId, setBillId] = useState(coffee.id)
+  const [notices, setNotices] = useState<Notice[]>([])
   const [personId, setPersonId] = useState('lan')
   const [sort, setSort] = useState<Sort>('recent')
   const [sortOpen, setSortOpen] = useState(false)
   const [debts, setDebts] = useState<Debt[]>([])
+  const [incoming, setIncoming] = useState<Bill[]>()
+  const [incomingError, setIncomingError] = useState('')
   const [highlight, setHighlight] = useState('')
   const [drawer, setDrawer] = useState(false)
   const [message, setMessage] = useState('')
   const [sent, setSent] = useState('')
-  const [transfer, setTransfer] = useState<Payment>()
+  const [transfer, setTransfer] = useState<PreparedPayment>()
   const [paid, setPaid] = useState(false)
   const [listening, setListening] = useState(false)
   const request = useDemoRequest()
   const phoneContent = useRef<HTMLDivElement>(null)
   const mic = useRef<ReturnType<typeof listen> | null>(null)
-  useEffect(() => () => mic.current?.cancel(), [])
+  const handledCommand = useRef(0)
+  useEffect(() => () => { mic.current?.cancel(); setListening(false) }, [])
   const share = bill.people.find(person => person.id === personId)
   const payment = view === 'share' && share ? paymentFor(bill, share) : view === 'utilities' ? payments.utilities : payments.messages
+  // Cập nhật màn đang mở khi máy kia trả tiền, ghi nợ hoặc nhắc trả.
+  useLiveData(view === 'bill' || view === 'share' ? account + ':' + bill.id : '', signal => demoApi.bill(bill.id, signal, account),
+    item => setBill(previous => previous.id === item.id ? item : previous))
+  useLiveData(view === 'debts' ? account + ':' + sort : '', signal => demoApi.debts(sort, signal, account), setDebts)
+  useLiveData(account, signal => demoApi.notices(signal, account), setNotices)
+  useLiveData(view === 'receivables' ? account : '', signal => demoApi.receivedBills(signal, account),
+    items => { setIncoming(items); setIncomingError('') }, setIncomingError)
   function clearAgent() {
     mic.current?.cancel()
     setListening(false); setMessage(''); setSent(''); setTransfer(undefined); setPaid(false)
   }
   function navigate(next: View) { request.clear(); clearAgent(); setDrawer(false); setContext(undefined); setView(next) }
-  function manage(item?: Bill, sample = false) { setManagedBill(item); setEmptyDraft(!item && !sample); navigate('manage') }
+  function manage(item?: Bill, sample = false) { setManagedBill(item); setEmptyDraft(!item && !sample); setManagerKey(value => value + 1); navigate('manage') }
+  function openRecentBill() {
+    request.clear()
+    void request.run(signal => demoApi.receivedBills(signal, account), items => manage(items.at(-1), true),
+      () => update('group', 0, 'Bấm Thử tạo và chia bill để mở lại.', true))
+  }
   function openBill(id: string, source: View = 'messages') {
-    setBillBack(source)
+    setBillBack(source); setBillId(id)
     navigate('bill')
     update('debt', 0, 'Đang mở hóa đơn…')
-    void request.run(signal => demoApi.bill(id, signal), item => {
-      setBill(item); update('debt', 1, 'Chọn tên Lan để xem phần cần trả.')
+    void request.run(signal => demoApi.bill(id, signal, account), item => {
+      setBill(item); update('debt', 1, 'Chọn tên ' + (role === 'payer' ? name : 'của bạn') + ' để xem phần cần trả.')
     }, () => update('debt', 0, 'Thử mở lại hóa đơn.', true))
   }
   useEffect(() => {
-    if (!command) return
-    if (command.target === 'group') manage(demoApi.recentBill(role), true)
+    // Hiện lại máy sau khi chuyển tab cũng chạy effect này, nên mỗi lệnh chỉ xử lý một lần.
+    if (!command || command.serial === handledCommand.current) return
+    handledCommand.current = command.serial
+    if (command.target === 'group') openRecentBill()
     else if (command.target === 'debt' || command.target === 'shared') openBill(command.billId ?? coffee.id, 'launcher')
     else {
       navigate(command.target); setDrawer(true)
@@ -64,7 +85,7 @@ export function DemoPhone({ role, active, mobileHidden, command, update }: { rol
   }, [command])
   function showDebts(nextSort: Sort = sort) {
     setSort(nextSort); setSortOpen(false)
-    void request.run(signal => demoApi.debts(nextSort, signal, role), items => {
+    void request.run(signal => demoApi.debts(nextSort, signal, account), items => {
       setDebts(items); setView('debts')
       if (nextSort !== 'recent') update('debt', 6, 'Đã đổi thứ tự các khoản cần trả.')
     })
@@ -73,16 +94,30 @@ export function DemoPhone({ role, active, mobileHidden, command, update }: { rol
     if (!share || request.busy) return
     update('debt', 3, 'Đang lưu khoản vào Cần trả…')
     void request.run(async signal => {
-      const saved = await demoApi.saveDebt(bill.id, share.id, signal, role)
-      return { saved, items: await demoApi.debts('recent', signal, role) }
+      const saved = await demoApi.saveDebt(bill.id, share.id, signal, account)
+      return { saved, items: await demoApi.debts('recent', signal, account) }
     }, ({ saved, items }) => {
       setHighlight(saved.id); setDebts(items); setSort('recent'); setView('debts')
       update('debt', 5, 'Đã lưu khoản. Bấm Sắp xếp để thử đổi thứ tự.')
     }, () => update('debt', 3, 'Thử lưu lại khoản này.', true))
   }
   function openDebt(debt: Debt) {
-    void request.run(signal => demoApi.bill(debt.billId, signal), item => {
-      setBill(item); setPersonId(debt.personId); setShareBack('debts'); setView('share')
+    void request.run(signal => demoApi.bill(debt.billId, signal, account), item => {
+      setBill(item); setBillId(item.id); setPersonId(debt.personId); setShareBack('debts'); setView('share')
+    })
+  }
+  function closeNotice(notice: Notice) {
+    setNotices(items => items.map(item => item.id === notice.id ? { ...item, read: true } : item))
+    void demoApi.readNotice(notice.id, account).catch(() => { /* Lần tải sau sẽ hiện lại thông báo. */ })
+  }
+  function openNotice(notice: Notice) {
+    const source = view === 'inbox' ? 'inbox' : 'launcher'
+    request.clear()
+    void request.run(signal => demoApi.bill(notice.billId, signal, account), item => {
+      navigate('share')
+      setBill(item); setBillId(item.id); setPersonId(notice.personId); setShareBack(source)
+      if (!notice.read) closeNotice(notice)
+      update('debt', 2, 'Bấm Ghi nợ dưới mã QR, hoặc Trả qua Pay Agent.')
     })
   }
   function openAgent() { setDrawer(true); update('qr', 1, 'Bấm mic hoặc nhập yêu cầu chuyển tiền.') }
@@ -97,6 +132,7 @@ export function DemoPhone({ role, active, mobileHidden, command, update }: { rol
   function send(event: React.FormEvent) {
     event.preventDefault()
     const text = message.trim()
+    const source = view === 'share' ? 'bill' : view === 'utilities' ? 'utilities' : 'messages'
     const image = phoneContent.current?.querySelector<HTMLImageElement>('[data-payment-qr]')
     if (!text || request.busy || !image) return
     setSent(text); setMessage(''); setTransfer(undefined); setPaid(false)
@@ -104,14 +140,14 @@ export function DemoPhone({ role, active, mobileHidden, command, update }: { rol
     void request.run(async signal => {
       const parsed = await readQr(image)
       signal.throwIfAborted()
-      return demoApi.preparePayment(parsed, text, signal)
+      return demoApi.preparePayment(parsed, text, source, signal, account)
     }, item => { setTransfer(item); update('qr', 4, 'Kiểm tra thông tin rồi bấm Xác nhận chuyển.') },
     () => { setMessage(text); update('qr', 2, 'Kiểm tra yêu cầu rồi gửi lại.', true) })
   }
   function confirm() {
     if (!transfer || request.busy || paid) return
     update('qr', 5, 'Đang xử lý giao dịch mô phỏng…')
-    void request.run(signal => demoApi.confirmPayment(transfer, signal), () => {
+    void request.run(signal => demoApi.confirmPayment(transfer, signal, account), () => {
       setPaid(true)
       if (view === 'share') setBill(previous => ({ ...previous, people: previous.people.map(person => person.id === personId ? { ...person, paid: true } : person) }))
       update('qr', 6, 'Đã chuyển tiền mô phỏng. Xem kết quả trong chat.')
@@ -123,30 +159,31 @@ export function DemoPhone({ role, active, mobileHidden, command, update }: { rol
     if (tab === 'debts') { setContext(undefined); showDebts() }
     else navigate('receivables')
   }
-  const incoming = view === 'receivables' ? demoApi.receivedBills(role) : []
-  return <Phone role={role} active={active} hiddenOnMobile={mobileHidden} view={view} goHome={() => navigate('launcher')}>
+  return <Phone role={role} account={account} name={name} active={active} hiddenOnMobile={mobileHidden} view={view} goHome={() => navigate('launcher')}>
     <div ref={phoneContent} className={'screen-content' + (view === 'launcher' ? ' launcher' : '')}>
+      <NoticeBanner notice={notices.find(notice => !notice.read && !notice.paid)} open={openNotice} close={closeNotice}/>
       {titles[view] && <AppHeader title={titles[view]!} subtitle={view === 'messages' ? 'Linh' : undefined}
         back={() => navigate(view === 'share' ? shareBack : view === 'bill' ? billBack : view === 'messages' ? 'inbox' : view === 'debts' || view === 'receivables' ? 'wallet' : 'launcher')}/>}
-      {view === 'manage' && <BillManager key={command?.target === 'group' ? command.serial : 'manual'} role={role} bill={managedBill} empty={emptyDraft} back={() => navigate('receivables')} update={update}/>}
+      {view === 'manage' && <BillManager key={managerKey} account={account} name={name} bill={managedBill} empty={emptyDraft} back={() => navigate('receivables')} update={update}/>}
       {view === 'launcher' && <Launcher wallet={() => navigate('wallet')} inbox={() => navigate('inbox')} utilities={() => navigate('utilities')} agent={() => setContext({})}/>}
-      {view === 'wallet' && <Wallet role={role} back={() => navigate('launcher')} ask={question => setContext({ question })} openBillTab={openBillTab} create={() => manage()}/>}
-      {view === 'inbox' && <Inbox back={() => navigate('launcher')} open={() => navigate('messages')} agent={() => setContext({})}/>}
+      {view === 'wallet' && <Wallet account={account} back={() => navigate('launcher')} ask={question => setContext({ question })} openBillTab={openBillTab} create={() => manage()}/>}
+      {view === 'inbox' && <Inbox back={() => navigate('launcher')} open={() => navigate('messages')} agent={() => setContext({})} notices={notices} openNotice={openNotice}/>}
       {view === 'receivables' && <div className="stack">
         <div className="segments"><button className="primary" aria-current="page">Cần thu</button><button onClick={() => openBillTab('debts')}>Cần trả</button></div>
         <button className="primary" onClick={() => manage()}>Tạo bill</button>
-        {incoming.length ? incoming.map(item => <button key={item.id} className="debt-card" onClick={() => manage(item)}>
-          <b>{item.title}</b><strong>{money(item.people.reduce((total, person) => total + (person.paid ? 0 : person.amount), 0))}</strong><small>Còn phải thu · {item.people.filter(person => person.paid).length}/{item.people.length} người đã trả</small>
+        {incomingError && <p className="error" role="alert">{incomingError}</p>}
+        {!incoming ? !incomingError && <p role="status">Đang tải hóa đơn…</p> : incoming.length ? incoming.map(item => <button key={item.id} className="debt-card" onClick={() => manage(item)}>
+          <b>{item.title}</b><strong>{money(item.people.reduce((total, person) => total + remaining(person), 0))}</strong><small>Còn phải thu · {item.people.filter(person => person.paid).length}/{item.people.length} người đã trả</small>
         </button>) : <div className="card"><b>Chưa có bill cần thu</b><p>Tạo bill để chia tiền với bạn bè.</p></div>}
       </div>}
       {view === 'messages' && <div className="stack message-screen">
         <p className="timestamp">Hôm nay, 9:38</p><div className="bubble">Bạn gửi mình 85.000 ₫ tiền cà phê nha.</div>
         <div className="qr-card"><Qr payment={payments.messages}/><b>Linh · 85.000 ₫</b></div>
-        <button className="bill-preview" onClick={() => openBill(coffee.id)}><strong><Icon name="bill" /> Cà phê</strong><small>Bill chia tiền · 255.000 ₫ · 3 người</small><b>Mở link hóa đơn</b></button>
+        {(role === 'owner' || coffee.people.some(person => sameName(person.name, name))) && <button className="bill-preview" onClick={() => openBill(coffee.id)}><strong><Icon name="bill" /> Cà phê</strong><small>Bill chia tiền · 255.000 ₫ · 3 người</small><b>Mở link hóa đơn</b></button>}
       </div>}
       {view === 'utilities' && <div className="stack"><div className="card soft"><h4>Điện nước An Bình</h4><small>HÓA ĐƠN THÁNG 11</small><p className="amount">{money(payment.amount)}</p><p>{paid ? '✓ Đã thanh toán' : '○ Chưa thanh toán'}</p><p>Hạn 10/12</p></div><div className="qr-card large"><Qr payment={payment}/><b>{money(payment.amount)}</b></div><div className="card">Tiền điện 306.000 ₫<br/>Tiền nước 122.000 ₫</div></div>}
       {view === 'bill' && <div className="stack">
-        {request.busy ? <p role="status">Đang mở hóa đơn…</p> : request.error ? <button onClick={() => openBill(command?.billId ?? coffee.id)}>Thử mở lại</button> : <>
+        {request.busy ? <p role="status">Đang mở hóa đơn…</p> : request.error || bill.id !== billId ? <button onClick={() => openBill(billId, billBack)}>Thử mở lại</button> : <>
           <div className="card soft"><h4>{bill.title}</h4><small>Tổng hóa đơn</small><p className="amount">{money(bill.total)}</p><p>{bill.owner} nhận tiền · {bill.people.length} người chia</p></div>
           <h4>Chọn tên của bạn</h4>
           {bill.people.map(person => <button key={person.id} className="entry" onClick={() => {
@@ -155,8 +192,8 @@ export function DemoPhone({ role, active, mobileHidden, command, update }: { rol
         </>}
       </div>}
       {view === 'share' && share && <div className="stack">
-        <div className="card soft"><h4>{bill.title}</h4><p className="amount">{money(share.amount)}</p><p>{bill.note} · {bill.owner} nhận tiền</p></div>
-        {share.paid ? <p className="success">✓ Đã thanh toán</p> : <><div className="qr-card large"><Qr payment={payment}/><b>{money(share.amount)}</b></div>
+        <div className="card soft"><h4>{bill.title}</h4><p className="amount">{money(payment.amount)}</p><p>{bill.note} · {bill.owner} nhận tiền</p></div>
+        {share.paid ? <p className="success">✓ Đã thanh toán</p> : <><div className="qr-card large"><Qr payment={payment}/><b>{money(payment.amount)}</b></div>
         <button className="primary" disabled={request.busy} onClick={save}>{request.busy ? 'Đang lưu…' : 'Ghi nợ'}</button><button onClick={openAgent}>Trả qua Pay Agent</button></>}
         <button onClick={() => showDebts()}>Mở Cần trả</button>
       </div>}
@@ -177,7 +214,7 @@ export function DemoPhone({ role, active, mobileHidden, command, update }: { rol
         catch { request.setError('Hãy dán link hóa đơn Pay Agent.') }
       }}><input aria-label="Tin nhắn" value={threadInput} onChange={event => setThreadInput(event.target.value)} placeholder="Tin nhắn"/>
       <button className="icon-button" aria-label="Gửi tin nhắn Linh" disabled={!threadInput.trim()}><Icon name="send"/></button></form>}
-      {context && <ContextAgent role={role} question={context.question} initialRequest={context.initialRequest} close={() => setContext(undefined)} openBillTab={openBillTab}/>}
+      {context && <ContextAgent account={account} question={context.question} initialRequest={context.initialRequest} close={() => setContext(undefined)} openBillTab={openBillTab}/>}
 
       {hasQr && !drawer && !context && <button className={'agent-float' + (view === 'messages' ? ' above-compose' : '')} aria-label="Mở Pay Agent" onClick={openAgent}><Icon name="wallet" /></button>}
       {drawer && !context && <AgentSheet close={() => { mic.current?.cancel(); setListening(false); setDrawer(false) }}>

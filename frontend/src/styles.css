@@ -220,3 +220,18 @@ button.homebar:focus-visible { outline-offset: -2px; }
 .bill-share-actions { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: center; }
 .bill-voice textarea { min-height: 76px; padding: 8px; }
 .bill-voice .soft p { margin: 5px 0 8px; }
+.payer-tabs { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
+.payer-tabs button,.mobile-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #a22835; color: #fff; font-size: 11px; font-weight: 750; }
+.primary .badge { background: #fff; color: var(--deep); }
+.workbench.owner-only { grid-template-columns: minmax(0,283px) minmax(284px,365px); justify-content: center; column-gap: 56px; }
+.notice-area { position: sticky; top: 0; z-index: 3; }
+.notice { display: flex; align-items: center; gap: 4px; margin: 4px 10px 8px; padding: 4px 6px 4px 4px; background: #fff; border: 1px solid var(--accent); border-radius: 14px; box-shadow: 0 6px 16px #241d221f; }
+.notice-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 6px; border: 0; text-align: left; font-weight: 400; }
+.notice-open > span { display: grid; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
+.notice small { font-size: 10px; }
+.conversation > span { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 999px) {
+  .payer-tabs { display: none; }
+  .mobile-tabs { flex-wrap: wrap; }
+}

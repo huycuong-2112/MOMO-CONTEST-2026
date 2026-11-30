@@ -1,8 +1,10 @@
-import { useRef, useState } from 'react'
+import { Activity, useEffect, useRef, useState } from 'react'
 import { Icon } from '../components/ui'
 import { DemoPhone, type PayerCommand } from '../features/Payer'
 import { journeys, type Journey } from '../features/journeys'
-import { demoApi, type Role, type Source } from '../lib/demo'
+import { useDemoRequest } from '../features/useDemoRequest'
+import { useLiveData } from '../features/useLiveData'
+import { demoApi, ownerName, sameName, samplePayer, type Payer, type Source } from '../lib/demo'
 
 type Progress = { step: number; hint: string; error?: boolean }
 export type UpdateGuide = (journey: Journey, step: number, hint: string, error?: boolean) => void
@@ -14,34 +16,78 @@ const initial = (): Record<Journey, Progress> => ({
 function sharedBill() { return new URLSearchParams(location.search).get('bill') || undefined }
 export function App() {
   const [epoch, setEpoch] = useState(0)
-  const [active, setActive] = useState<Role>('payer')
-  const [flow, setFlow] = useState<Journey>(() => sharedBill() ? 'debt' : 'qr')
+  // 'owner' hoặc mã người trả. Trên điện thoại chỉ hiện máy đang được chọn.
+  const [active, setActive] = useState('owner')
+  const [payers, setPayers] = useState<Payer[]>([])
+  const [opened, setOpened] = useState<Payer[]>([])
+  const [selected, setSelected] = useState('')
+  const [commands, setCommands] = useState<Record<string, PayerCommand>>({})
+  const serial = useRef(0)
+  const request = useDemoRequest()
+  const [flow, setFlow] = useState<Journey>(() => sharedBill() ? 'debt' : 'group')
   const [source, setSource] = useState<Source>('messages')
   const [pulses, setPulses] = useState(initial)
   const [ownerCommand, setOwnerCommand] = useState<PayerCommand>()
   const guideBody = useRef<HTMLDivElement>(null)
-  const [command, setCommand] = useState<PayerCommand | undefined>(() => {
-    const billId = sharedBill()
-    return billId ? { serial: 1, target: 'shared', billId } : undefined
-  })
   const update: UpdateGuide = (journey, step, hint, error) => {
     setPulses(previous => ({ ...previous, [journey]: { step, hint, error } }))
   }
+  useLiveData('payers' + epoch, signal => demoApi.payers(signal), setPayers)
+  function openPayer(payer: Payer, command?: Omit<PayerCommand, 'serial'>) {
+    setOpened(items => items.some(item => item.id === payer.id) ? items : [...items, payer])
+    setSelected(payer.id); setActive(payer.id)
+    if (command) {
+      const next = { ...command, serial: ++serial.current }
+      setCommands(items => ({ ...items, [payer.id]: next }))
+    }
+  }
+  function choosePayer(payer: Payer) {
+    const billId = sharedBill()
+    // Trang được mở từ link bill thì máy mới mở cũng vào thẳng bill đó.
+    openPayer(payer, billId && !opened.some(item => item.id === payer.id) ? { target: 'shared', billId } : undefined)
+  }
+  /** Mở máy của người có phần chưa trả trong bill. Không có ai phù hợp thì dùng người trả mẫu. */
+  function openPayerFor(journey: Journey, command: Omit<PayerCommand, 'serial'>) {
+    request.clear()
+    void request.run(async signal => {
+      const billId = command.billId
+      const [items, bill] = await Promise.all([
+        demoApi.payers(signal), billId ? demoApi.bill(billId, signal, 'owner').catch(() => undefined) : undefined,
+      ])
+      const payer = items.find(item => bill?.people.some(person => !person.paid && sameName(person.name, item.name))) ??
+        items.find(item => item.name === samplePayer)
+      if (!payer) throw new Error('Không tìm thấy người trả.')
+      return payer
+    }, payer => openPayer(payer, command), () => update(journey, 0, 'Chưa mở được máy người trả. Bấm nút thử lại.', true))
+  }
+  useEffect(() => {
+    const billId = sharedBill()
+    if (billId) openPayerFor('debt', { target: 'shared', billId })
+  }, [])
   function start(journey: Journey, target?: Source) {
-    setFlow(journey)
+    setFlow(journey); request.clear()
     if (journey === 'group') { setActive('owner'); setOwnerCommand(previous => ({ serial: (previous?.serial ?? 0) + 1, target: 'group' })); return }
-    setActive('payer')
     if (target) setSource(target)
-    setCommand(previous => ({ serial: (previous?.serial ?? 0) + 1, target: target ?? 'debt' }))
+    // QR dùng máy đang chọn. Luồng ghi nợ dùng bill mẫu Cà phê nên luôn mở máy Lan.
+    const current = journey === 'qr' ? opened.find(item => item.id === selected) : undefined
+    if (current) openPayer(current, { target: target ?? 'messages' })
+    else openPayerFor(journey, { target: target ?? 'debt' })
   }
   function reset() {
-    demoApi.reset()
+    request.clear(); demoApi.reset()
     if (location.search) history.replaceState(null, '', location.pathname)
-    setActive('payer'); setFlow('qr'); setSource('messages'); setPulses(initial()); setCommand(undefined); setOwnerCommand(undefined)
+    setActive('owner'); setPayers([]); setOpened([]); setSelected(''); setCommands({})
+    setFlow('group'); setSource('messages'); setPulses(initial()); setOwnerCommand(undefined)
     if (guideBody.current) guideBody.current.scrollTop = 0
     setEpoch(value => value + 1)
   }
   const progress = pulses[flow]
+  const isOpened = (payer: Payer) => opened.some(item => item.id === payer.id)
+  const tabs = [...payers.filter(payer => payer.inBills || isOpened(payer)), ...opened.filter(payer => !payers.some(item => item.id === payer.id))]
+  function payerTab(payer: Payer, current: string) {
+    return <button key={payer.id} aria-pressed={current === payer.id} className={current === payer.id ? 'primary' : ''} onClick={() => choosePayer(payer)}
+      aria-label={payer.name + (payer.unread ? ', ' + payer.unread + ' thông báo mới' : '')}>{payer.name}{payer.unread > 0 && <span className="badge">{payer.unread}</span>}</button>
+  }
   function timeline(className: string) {
     return <section className={'timeline ' + className} aria-label="Tiến trình kỹ thuật">
       <div className="split"><h2>Tiến trình kỹ thuật</h2><span className="scroll-cue">↓ Xem thêm</span></div>
@@ -63,13 +109,18 @@ export function App() {
     <main className="wrap" id="demo">
       <div className="intro" data-enter><h1>Chuyển tiền từ QR ngay trên màn hình</h1>
         <p className="desktop-description">Đọc QR đang mở, kiểm tra giao dịch và chia bill trong cùng một trợ lý.</p><p className="mobile-description">Dữ liệu mô phỏng</p></div>
-      <div className="mobile-tabs" aria-label="Chọn điện thoại">{(['owner', 'payer'] as const).map(role =>
-        <button key={role} aria-pressed={active === role} aria-controls={'phone-' + role} className={active === role ? 'primary' : ''} onClick={() => setActive(role)}>{role === 'owner' ? 'Owner' : 'Payer'}</button>)}</div>
-      <div className="workbench">
-        <DemoPhone role="owner" key={'owner' + epoch} active={active === 'owner'} mobileHidden={active !== 'owner'} command={ownerCommand} update={update}/>
-        <DemoPhone role="payer" key={'payer' + epoch} active={active === 'payer'} mobileHidden={active !== 'payer'} command={command} update={update}/>
+      <div className="mobile-tabs" aria-label="Chọn điện thoại"><button aria-pressed={active === 'owner'} className={active === 'owner' ? 'primary' : ''} onClick={() => setActive('owner')}>Owner</button>
+        {tabs.map(payer => payerTab(payer, active))}</div>
+      <div className={'workbench' + (selected ? '' : ' owner-only')}>
+        {tabs.length > 0 && <div className="payer-tabs" role="group" aria-label="Chọn người trả"><b>Người trả</b>{tabs.map(payer => payerTab(payer, selected))}
+          {!selected && <small>Chọn một người để mở máy của họ.</small>}</div>}
+        <DemoPhone role="owner" account="owner" name={ownerName} key={'owner' + epoch} active={active === 'owner'} mobileHidden={active !== 'owner'} command={ownerCommand} update={update}/>
+        {opened.map(payer => <Activity key={payer.id} mode={payer.id === selected ? 'visible' : 'hidden'}>
+          <DemoPhone role="payer" account={payer.id} name={payer.name} active={active === payer.id} mobileHidden={active !== payer.id} command={commands[payer.id]} update={update}/>
+        </Activity>)}
         <aside className="guide" id="guide"><header className="split guide-header"><h2>Dùng thử Pay Agent</h2><button className="reset" onClick={reset}>Bắt đầu lại</button></header>
           <div className="guide-body" ref={guideBody} tabIndex={0} aria-label="Hướng dẫn và tiến trình">
+            {request.error && <p className="error" role="alert">{request.error}</p>}
             {(Object.keys(journeys) as Journey[]).map(key => {
               const item = journeys[key]
               const expanded = flow === key

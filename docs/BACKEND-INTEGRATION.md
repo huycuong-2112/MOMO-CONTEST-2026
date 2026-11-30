@@ -1,8 +1,80 @@
 # Kế hoạch tích hợp backend Pay Agent
 
-Tài liệu này dùng để bàn giao bản frontend đang chạy và thống nhất hợp đồng API trước khi nối backend. Tên endpoint và dữ liệu trong phần hợp đồng v1 là đề xuất để frontend và backend review cùng nhau.
+Tài liệu này ghi yêu cầu và hợp đồng API giữa frontend và backend. Backend v1 đã được nối vào frontend. Phần **Bản tích hợp v1** mô tả cách hệ thống đang chạy. Các phần sau giữ yêu cầu và tiêu chí nghiệm thu ban đầu.
 
-## Hiện trạng demo
+## Bản tích hợp v1
+
+### Các điểm đã chọn
+
+| Chủ đề | Cách làm |
+| --- | --- |
+| Công nghệ | FastAPI, Python 3.12 và SQLite. Backend chạy ở cổng 8010. |
+| Phiên demo | Backend cấp một phiên gồm hai token: Owner là Mai, người trả mẫu là Lan. Người trả khác có tài khoản khi bill có tên họ được tạo, với số dư demo 1.250.000 ₫. Token của từng người trả được cấp khi Owner mở máy của họ. Frontend gửi `Authorization: Bearer <token>`. Backend xác định tài khoản từ token và không dùng vai trò do trình duyệt gửi. Owner mở được mọi máy người trả trong cùng phiên, nên đây là danh tính demo, không phải đăng nhập thật. |
+| Máy người trả | Lúc đầu chỉ hiện Owner. Tab lấy từ người trả trong các bill đã tạo. Tên giống nhau, không phân biệt hoa thường, dùng chung một tài khoản trong phiên. Chuyển tab giữ nguyên màn đang xem. Hai kịch bản QR và ghi nợ mẫu sẽ mở máy Lan khi cần. |
+| Chủ bill | Phần mang tên chủ bill hoặc tên tài khoản tạo bill thuộc về người tạo bill. Các phần còn lại thuộc về người trả. Bill cần ít nhất một người trả. |
+| Thông báo | Người trả nhận thông báo khi có bill mới và khi được nhắc. Mở một thông báo sẽ đánh dấu đã đọc cả các thông báo cũ hơn của cùng phần tiền. Phần đã trả đủ không còn tính là thông báo mới. Mọi thông báo đều là mô phỏng. |
+| Phạm vi dữ liệu | Dữ liệu tách riêng theo phiên. Link bill chỉ mở được trong cùng hồ sơ trình duyệt. Việc chia sẻ ra ngoài phiên chưa được hỗ trợ. |
+| Quyền ghi nợ | Mỗi phần được gắn với tài khoản có cùng tên. Tài khoản mới cũng nhận phần còn phải trả trùng tên trong bill mẫu. Lưu phần của người khác trả `SHARE_NOT_ALLOWED`. Thẻ mẫu đã có vẫn mở lại được. Trả hộ người khác qua QR được phép. |
+| Xác nhận chuyển | Không dùng PIN. Bước chuẩn bị chỉ kiểm tra. Tiền mô phỏng chỉ bị trừ khi người dùng bấm **Xác nhận chuyển**. |
+| QR và giọng nói | Trình duyệt đọc QR và chuyển giọng nói thành chữ. Với QR của bill, backend đối chiếu người nhận, số tiền còn lại và nội dung. QR khác được xử lý như chuyển khoản thường. |
+| AI | Mặc định dùng bộ luật. Xem [cách gắn API AI](AI-AGENT.md). |
+| Đồng bộ các máy | Màn đang mở tải lại ngay sau thay đổi trong cùng trang và mỗi 3 giây khi tab đang hiển thị. Bảng tiến trình vẫn dựa trên phản hồi của thao tác trên máy đó, chưa có luồng sự kiện riêng. |
+
+### API
+
+Mọi đường dẫn bắt đầu bằng `/api/v1`. Trừ `POST /demo/sessions` và `GET /health`, các API đều cần token. Xem kiểu dữ liệu đầy đủ tại `http://127.0.0.1:8010/docs`.
+
+| Endpoint | Việc làm |
+| --- | --- |
+| `POST /demo/sessions` · `DELETE /demo/session` | Tạo hoặc xóa phiên demo |
+| `GET /bills/{billId}` | Mở bill |
+| `POST /bills/split` | Chia đều tổng tiền |
+| `POST /bills` | Tạo bill, bắt buộc có header `Idempotency-Key`. Trả `bill`, `link` và `payments` của các phần chưa trả. `201` khi tạo mới, `200` khi gửi lại |
+| `GET /bills/{billId}/link` | Lấy lại link, chỉ dành cho người tạo bill |
+| `POST /bills/{billId}/shares/{personId}/reminders` | Nhắc trả mô phỏng, chỉ dành cho người tạo bill |
+| `GET /me/bills` | Danh sách Cần thu |
+| `PUT /me/debts/{billId}/{personId}` · `GET /me/debts?sort=recent` | Ghi nợ và xem Cần trả |
+| `GET /me/wallet` | Số dư, tổng cần thu và cần trả |
+| `GET /demo/payers` | Danh sách người trả gồm `id`, `name`, `inBills` và `unread`. Chỉ Owner dùng được |
+| `POST /demo/payers/{payerId}/tokens` | Cấp token để mở máy của một người trả. Chỉ Owner dùng được |
+| `GET /me/notifications` | 50 thông báo mới nhất. `kind` là `bill` hoặc `reminder`, `amount` là số tiền còn phải trả |
+| `POST /me/notifications/{id}/read` | Đánh dấu đã đọc, trả `204` |
+| `POST /payments/prepare` | Gửi `qr`, `request` và `source` (`messages`, `utilities` hoặc `bill`), nhận thẻ xác nhận có `paymentId` |
+| `POST /payments/{paymentId}/confirm` | Nhận biên lai có `transactionId` và `simulated: true`. Gửi lại sẽ nhận biên lai cũ |
+| `POST /agent/split` · `POST /agent/messages` | Tạo bản nháp từ câu nói, trả lời câu hỏi về ví |
+| `POST /simulator/incoming` | Giả lập tiền về với `txnId`, `amount` và `content`. Chưa có màn hình dùng API này |
+| `GET /health` | Kiểm tra backend và xem provider AI được chọn |
+
+### Trạng thái phần tiền và đối soát
+
+- Phần bình thường có JSON như ví dụ bên dưới. Phần trả thiếu hoặc dư có thêm `status` (`partial` hoặc `overpaid`) và `paidAmount`.
+- Thẻ **Cần trả** và QR dùng số tiền còn lại. Khoản đã trả đủ sẽ biến mất khỏi **Cần trả** trên cả hai máy.
+- API giả lập tiền về tìm mã `billId:personId` trong nội dung và chỉ nhận bill do tài khoản hiện tại tạo. `outcome` là `matched`, `partial`, `overpaid`, `surplus` (phần đã trả từ trước) hoặc `unmatched` (cần đối soát tay).
+- Gửi lại cùng `txnId` và nội dung sẽ trả kết quả cũ. Cùng mã nhưng khác nội dung trả `IDEMPOTENCY_CONFLICT`.
+
+### Mã lỗi bổ sung
+
+Lỗi có dạng `{"code", "message"}` và có thể có thêm `field`. Ngoài các mã ở phần Ghi nợ v1, API dùng:
+
+| HTTP | `code` | Ý nghĩa |
+| --- | --- | --- |
+| `403` | `BILL_NOT_ALLOWED` | Không phải người tạo bill |
+| `403` | `OWNER_REQUIRED` | Chỉ Owner mới xem danh sách và mở máy người trả |
+| `404` | `PAYER_NOT_FOUND` | Không có người trả này trong phiên |
+| `404` | `NOTIFICATION_NOT_FOUND` | Không có thông báo này trong tài khoản hiện tại |
+| `404` | `PAYMENT_NOT_FOUND` | Không có yêu cầu chuyển tiền này |
+| `409` | `IDEMPOTENCY_CONFLICT` | Mã đã dùng cho nội dung khác |
+| `409` | `QR_MISMATCH` | QR không khớp phần phải trả |
+| `409` | `INSUFFICIENT_BALANCE` | Số dư không đủ |
+| `409` hoặc `422` | `AMOUNT_MISMATCH` | Số còn phải trả đã đổi, hoặc câu nói lệch số tiền trên QR |
+| `422` | `INTENT_UNCLEAR` | Câu chưa đủ ý, hoặc là câu từ chối chuyển tiền |
+| `422` | `VALIDATION_ERROR` | Dữ liệu chưa hợp lệ |
+
+### Phần chưa làm
+
+PIN, VietQR, đăng ký bằng OTP, đọc ảnh hóa đơn, chống giả giọng, nhắc tự động, hạn trả, tranh chấp, hủy khoản, màn giả lập tiền về và màn đối soát tay.
+
+## Hiện trạng demo trước khi nối backend
 
 Prototype Figma mô phỏng tương tác giữa hai máy và cập nhật bảng **Tiến trình kỹ thuật** theo thao tác. Bản web hiện giữ trạng thái màn hình riêng cho hai máy, lưu hóa đơn và khoản nợ bằng localStorage. Trình duyệt đọc QR từ ảnh mẫu bằng jsQR, xử lý câu lệnh bằng quy tắc cục bộ và nhận giọng nói khi trình duyệt hỗ trợ. Kết quả chuyển khoản là giả lập. Việc lưu lâu dài, đối soát và đồng bộ kết quả giữa hai tài khoản cần backend.
 
@@ -60,20 +132,22 @@ Luồng đề xuất tham chiếu tài liệu `flow.html` nội bộ của nhóm
 
 Mỗi sự kiện cần đủ thông tin để gắn đúng lượt thử, máy và bước. Nghiệm thu bằng cách tạo độ trễ và lỗi cho thao tác lưu khoản, rồi kiểm tra các trạng thái **Đang làm**, **Xong** và lỗi. Bắt đầu lại phiên thử đưa bảng về trạng thái chờ. Hai lượt thử song song phải hiện sự kiện đúng máy.
 
-## Các điểm cần hai bên chốt trước khi nối backend
+## Các điểm đã nêu trước khi nối backend
+
+Xem lựa chọn hiện tại ở phần **Bản tích hợp v1**.
 
 - Framework, cơ sở dữ liệu, cách chạy local và nguồn dữ liệu demo. Chốt cách cấp phiên Owner/Payer và cách xác định phần Payer được lưu hoặc thanh toán.
 - Tên endpoint, trường bắt buộc, mã lỗi và ví dụ phản hồi cho ba luồng ưu tiên 1. Chuẩn bị dữ liệu cố định để frontend tích hợp và backend nghiệm thu cùng một kịch bản.
 - Cách lấy tiến trình giữa hai máy. Phản hồi trực tiếp có thể đủ cho thao tác do chính máy đó gửi. Các cập nhật phát sinh từ máy còn lại cần cách truy vấn hoặc nhận sự kiện đã thống nhất.
 - Phạm vi nhà cung cấp AI và giao dịch demo. Chốt nơi nhận dạng giọng nói, nơi đọc QR, thời điểm mô phỏng ghi giao dịch và loại dữ liệu được đưa vào sự kiện tiến trình.
 
-## Hợp đồng API Ghi nợ v1 · Đề xuất để hai bên review
+## Hợp đồng API Ghi nợ v1
 
-Phần này mô tả API dự kiến. Frontend hiện vẫn dùng dịch vụ mẫu trong [demo.ts](../frontend/src/lib/demo.ts). Các tên endpoint, cách cấp phiên và ví dụ JSON dưới đây cần hai bên xác nhận trước khi nối HTTP.
+Backend đã làm theo các endpoint, JSON và mã lỗi dưới đây. Frontend gọi chúng qua [demo.ts](../frontend/src/lib/demo.ts) và [api.ts](../frontend/src/lib/api.ts).
 
 ### Điểm vào và quyền truy cập
 
-| Thao tác | Endpoint đề xuất | Phản hồi |
+| Thao tác | Endpoint | Phản hồi |
 | --- | --- | --- |
 | Mở bill theo mã từ link | `GET /api/v1/bills/{billId}` | `200` với thông tin bill và các phần đã chia. |
 | Ghi nợ một phần | `PUT /api/v1/me/debts/{billId}/{personId}` | `201` khi lưu mới, `200` nếu phần này đã được lưu vào tài khoản hiện tại. Cả hai trả cùng cấu trúc thẻ nợ. |
@@ -120,7 +194,7 @@ Phần này mô tả API dự kiến. Frontend hiện vẫn dùng dịch vụ m�
 
 ### Mã lỗi và cách frontend hiển thị
 
-| HTTP | `code` đề xuất | Hành vi |
+| HTTP | `code` | Hành vi |
 | --- | --- | --- |
 | `401` | `SESSION_REQUIRED` | Yêu cầu mở lại phiên demo. |
 | `403` | `SHARE_NOT_ALLOWED` | Báo phần này không thuộc tài khoản đang thử. |
@@ -133,9 +207,9 @@ Ví dụ lỗi trả JSON `{"code":"SHARE_CLOSED","message":"Phần này đã đ
 
 **Kịch bản nghiệm thu chung:** Đăng nhập phiên Payer của Lan, mở bill Cà phê và lưu phần **85.000 ₫**. Tải lại rồi kiểm tra có đúng một khoản. Gửi lại cùng thao tác và kiểm tra mã khoản cùng `savedAt` giữ nguyên. Thử lưu phần Minh bằng phiên Lan để kiểm tra quyền. Dùng thêm các khoản **Vé xem phim** và **Taxi** để kiểm tra ba cách sắp xếp trên cùng bộ dữ liệu.
 
-## Bản frontend đang chạy
+## Dữ liệu frontend sử dụng
 
-Frontend gọi các phương thức bất đồng bộ trong `frontend/src/lib/demo.ts`. Đây là hợp đồng dữ liệu của bản thử, dùng để đối chiếu trước khi chọn đường dẫn HTTP với backend.
+Frontend gọi các phương thức bất đồng bộ trong `frontend/src/lib/demo.ts`. Các phương thức này gọi API ở phần **Bản tích hợp v1**.
 
 | Luồng | Dữ liệu vào | Kết quả frontend sử dụng |
 | --- | --- | --- |
@@ -143,13 +217,13 @@ Frontend gọi các phương thức bất đồng bộ trong `frontend/src/lib/d
 | Chuyển tiền từ QR | Dữ liệu QR đã đọc trong trình duyệt, nội dung yêu cầu, thông tin đã duyệt | Thẻ xác nhận gồm người nhận, số tiền, nội dung và mã tham chiếu. Sau xác nhận, frontend nhận biên lai mô phỏng. |
 | Hóa đơn nhóm | Bản nháp, mã bill, mã thành viên | Bill đã lưu, link của bill, trạng thái thành viên và số lần nhắc. |
 
-Dữ liệu mẫu gồm bill **Cà phê · 255.000 ₫** với phần của Lan **85.000 ₫**, QR **Điện nước An Bình · 428.000 ₫** và bản nháp **Ăn tối · 360.000 ₫**. API thật cần xác định danh tính Payer theo phiên. Demo hiện chuyển mã phần đã chọn để minh họa.
+Dữ liệu mẫu gồm bill **Cà phê · 255.000 ₫** với phần của Lan **85.000 ₫**, QR **Điện nước An Bình · 428.000 ₫** và bản nháp **Ăn tối · 360.000 ₫**. Backend xác định danh tính Payer theo phiên và kiểm tra quyền với phần đã chọn.
 
-Nếu yêu cầu lỗi, hàm trả lỗi để UI hiển thị lý do tại màn hình hiện tại. Frontend chuyển bước dịch vụ sang hoàn thành sau khi nhận kết quả. Khi bắt đầu lại hoặc đổi luồng đang chờ, frontend hủy yêu cầu cũ qua `AbortSignal`. Backend cần duy trì tính lặp an toàn cho lưu nợ và xác nhận chuyển khoản khi nhận lại yêu cầu đã hoàn tất.
+Nếu yêu cầu lỗi, hàm trả lỗi để UI hiển thị lý do tại màn hình hiện tại. Frontend chuyển bước dịch vụ sang hoàn thành sau khi nhận kết quả. Khi bắt đầu lại hoặc đổi luồng đang chờ, frontend hủy yêu cầu cũ qua `AbortSignal`. Backend trả kết quả cũ khi nhận lại yêu cầu lưu nợ, tạo bill hoặc xác nhận chuyển khoản đã hoàn tất.
 
 ### Các điểm vào bổ sung khi đối chiếu Figma
 
-- Hai máy dùng chung màn hình chính điện thoại, trang ví và khay hỏi Agent. Cần thu lấy bill do máy hiện tại tạo. Cần trả lấy danh sách lưu riêng theo vai trò demo. Các số dư và trả lời thống kê hiện lấy từ dữ liệu mẫu trong trình duyệt.
-- Màn số dư, thống kê và danh sách hóa đơn cần được nối theo tài khoản khi backend có phiên người dùng. Bốn tiện ích ví trên trang chủ được minh họa như trong Figma.
-- Luồng chia sẻ tạo và sao chép link rồi mô phỏng bấm Dán và Gửi trong Tin nhắn của Linh. Luồng nhắc trả có màn xác nhận trước khi gọi dịch vụ. Việc gửi tin và nhắc trả đang nằm trong demo.
+- Hai máy dùng chung màn hình chính điện thoại, trang ví và khay hỏi Agent. Cần thu lấy bill do máy hiện tại tạo. Cần trả lấy danh sách lưu riêng theo tài khoản demo. Số dư, thống kê và danh sách hóa đơn lấy từ backend.
+- Bốn tiện ích ví trên trang chủ được minh họa như trong Figma.
+- Luồng chia sẻ tạo và sao chép link rồi mô phỏng bấm Dán và Gửi trong Tin nhắn của Linh. Luồng nhắc trả có màn xác nhận trước khi gọi API. Backend lưu số lần nhắc, còn việc gửi tin và nhắc trả là mô phỏng.
 - Các trạng thái Figma dùng chung thành phần, ví dụ khay Agent đổi phản hồi tùy màn hiện tại và danh sách Cần trả đổi cách sắp xếp. Mỗi biến thể thiết kế có thể dùng chung một màn React.

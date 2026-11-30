@@ -18,6 +18,8 @@ MOMO-CONTEST-2026/
 │   └── tests/                Kiểm thử frontend
 ├── backend/
 │   ├── src/
+│   │   ├── main.py           Khởi tạo ứng dụng
+│   │   ├── config.py, db.py, errors.py, textutil.py
 │   │   ├── api/              Điểm vào HTTP
 │   │   ├── schemas/          Kiểu dữ liệu gửi và nhận của API
 │   │   ├── services/         Quy tắc nghiệp vụ
@@ -32,7 +34,8 @@ MOMO-CONTEST-2026/
 │   └── datasets/             Ca đánh giá Agent bằng dữ liệu mẫu
 └── docs/
     ├── PROJECT-STRUCTURE.md
-    └── BACKEND-INTEGRATION.md
+    ├── BACKEND-INTEGRATION.md
+    └── AI-AGENT.md
 ```
 
 `frontend/src/routes/` là chỗ dự kiến cho các điểm vào màn hình. Tên và vị trí thư mục định tuyến sẽ theo framework khi nhóm khởi tạo frontend. Mỗi bên đặt tệp phụ thuộc và cấu hình ở gốc `frontend/` hoặc `backend/`. Những thư mục trống dùng `.gitkeep`.
@@ -55,6 +58,7 @@ Bộ đánh giá AI kiểm tra các tình huống như câu có đủ người n
 ## Tài liệu tham chiếu
 
 - Dùng [kế hoạch tích hợp backend](BACKEND-INTEGRATION.md) để xem thứ tự triển khai, hợp đồng dữ liệu và tiêu chí nghiệm thu.
+- Dùng [hướng dẫn AI Agent](AI-AGENT.md) để gắn API của mô hình.
 - Dùng `flow.html` của nhóm để đối chiếu luồng hệ thống và [prototype Figma](https://www.figma.com/proto/60FhU9wo9tetg0vLQuo0x6/Pay-Agent?page-id=0%3A1&node-id=2-374&starting-point-node-id=2%3A374&scaling=contain) để đối chiếu màn hình.
 - Bố cục frontend và backend tham khảo một mẫu full-stack chính thức có mã ứng dụng, tài nguyên tĩnh, bộ kiểm thử và migration. [FastAPI Full Stack Template · Frontend](https://github.com/fastapi/full-stack-fastapi-template/blob/master/frontend/README.md) · [FastAPI Full Stack Template · Backend](https://github.com/fastapi/full-stack-fastapi-template/blob/master/backend/README.md)
 - Phần AI tham khảo việc đặt cấu hình mô hình trong module AI của một ứng dụng thật. [Vercel Chatbot](https://github.com/vercel/chatbot)

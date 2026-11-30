@@ -1,0 +1,119 @@
+from dataclasses import dataclass
+from sqlite3 import Connection, Row
+
+from ..db import now_ms
+
+
+@dataclass(frozen=True)
+class Share:
+    bill_id: str
+    person_id: str
+    name: str
+    amount: int
+    paid_amount: int
+    status: str
+    reminders: int
+    account_id: str | None
+
+    @property
+    def closed(self) -> bool:
+        return self.status in ("paid", "overpaid")
+
+    @property
+    def remaining(self) -> int:
+        return max(0, self.amount - self.paid_amount)
+
+
+@dataclass(frozen=True)
+class Bill:
+    id: str
+    title: str
+    owner: str
+    note: str
+    total: int
+    occurred_at: str | None
+    created_by: str | None
+    created_by_role: str | None
+    shares: list[Share]
+
+    def share(self, person_id: str) -> Share | None:
+        return next((share for share in self.shares if share.person_id == person_id), None)
+
+
+_SELECT = "SELECT bills.*, accounts.role AS creator_role FROM bills LEFT JOIN accounts ON accounts.id = bills.created_by"
+
+
+def _bill(conn: Connection, row: Row) -> Bill:
+    shares = conn.execute(
+        "SELECT * FROM shares WHERE session_id = ? AND bill_id = ? ORDER BY position", (row["session_id"], row["id"])
+    )
+    return Bill(
+        row["id"], row["title"], row["owner"], row["note"], row["total"], row["occurred_at"],
+        row["created_by"], row["creator_role"],
+        [Share(s["bill_id"], s["person_id"], s["name"], s["amount"], s["paid_amount"], s["status"],
+               s["reminders"], s["account_id"]) for s in shares],
+    )
+
+
+def get(conn: Connection, session_id: str, bill_id: str) -> Bill | None:
+    row = conn.execute(f"{_SELECT} WHERE bills.session_id = ? AND bills.id = ?", (session_id, bill_id)).fetchone()
+    return _bill(conn, row) if row else None
+
+
+def created_by(conn: Connection, account_id: str) -> list[Bill]:
+    rows = conn.execute(f"{_SELECT} WHERE bills.created_by = ? ORDER BY bills.seq", (account_id,)).fetchall()
+    return [_bill(conn, row) for row in rows]
+
+
+def insert(conn: Connection, session_id: str, bill: Bill) -> None:
+    conn.execute(
+        "INSERT INTO bills (session_id, id, title, owner, note, total, occurred_at, created_by, created_at)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (session_id, bill.id, bill.title, bill.owner, bill.note, bill.total, bill.occurred_at, bill.created_by, now_ms()),
+    )
+    conn.executemany(
+        "INSERT INTO shares (session_id, bill_id, person_id, position, name, amount, paid_amount, status,"
+        " paid_source, reminders, account_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [(session_id, bill.id, s.person_id, position, s.name, s.amount, s.paid_amount, s.status,
+          "owner_declared" if s.closed else None, s.reminders, s.account_id)
+         for position, s in enumerate(bill.shares)],
+    )
+
+
+def claim_shares(conn: Connection, session_id: str, account_id: str, name: str) -> None:
+    """Gắn các phần còn phải trả mang đúng tên này, ví dụ phần của Minh trong bill mẫu Cà phê."""
+    conn.execute(
+        "UPDATE shares SET account_id = ? WHERE session_id = ? AND account_id IS NULL"
+        " AND status IN ('open', 'partial') AND name_key(name) = name_key(?)",
+        (account_id, session_id, name),
+    )
+
+
+def update_payment(conn: Connection, session_id: str, share: Share, paid_amount: int, status: str, source: str) -> None:
+    conn.execute(
+        "UPDATE shares SET paid_amount = ?, status = ?, paid_source = ?"
+        " WHERE session_id = ? AND bill_id = ? AND person_id = ?",
+        (paid_amount, status, source, session_id, share.bill_id, share.person_id),
+    )
+
+
+def add_reminder(conn: Connection, session_id: str, share: Share, account_id: str) -> None:
+    conn.execute(
+        "UPDATE shares SET reminders = reminders + 1 WHERE session_id = ? AND bill_id = ? AND person_id = ?",
+        (session_id, share.bill_id, share.person_id),
+    )
+    conn.execute(
+        "INSERT INTO reminders (session_id, bill_id, person_id, account_id, created_at) VALUES (?, ?, ?, ?, ?)",
+        (session_id, share.bill_id, share.person_id, account_id, now_ms()),
+    )
+
+
+def find_key(conn: Connection, account_id: str, key: str) -> Row | None:
+    return conn.execute("SELECT * FROM idempotency_keys WHERE account_id = ? AND key = ?", (account_id, key)).fetchone()
+
+
+def save_key(conn: Connection, account_id: str, key: str, request_hash: str, bill_id: str) -> None:
+    conn.execute(
+        "INSERT INTO idempotency_keys (account_id, key, request_hash, bill_id, created_at) VALUES (?, ?, ?, ?, ?)",
+        (account_id, key, request_hash, bill_id, now_ms()),
+    )

@@ -1,0 +1,197 @@
+import json
+import logging
+import threading
+from pathlib import Path
+
+import pytest
+from conftest import LINH_QR, dinner, open_phones
+
+from src.ai.agent import Agent, build_agent
+from src.ai.providers.external import ExternalProvider
+from src.ai.providers.rules import RulesProvider
+from src.config import BACKEND_DIR, Settings, load_settings
+
+DATASET = json.loads((BACKEND_DIR.parent / "evals/datasets/agent.v1.json").read_text(encoding="utf-8"))
+SAMPLE = "Ăn tối 360.000 đồng, chia đều Mai, Lan và Minh."
+
+
+class FakeProvider:
+    name = "external"
+
+    def __init__(self, **results):
+        self.results = results
+        self.seen = []
+
+    def _result(self, method, text):
+        self.seen.append(text)
+        result = self.results[method]
+        if isinstance(result, Exception):
+            raise result
+        return result() if callable(result) else result
+
+    def parse_payment(self, text):
+        return self._result("payment", text)
+
+    def parse_split(self, text):
+        return self._result("split", text)
+
+    def parse_question(self, text):
+        return self._result("question", text)
+
+
+# ---- Bộ câu mẫu chạy với rules
+@pytest.mark.parametrize("case", DATASET["payment"], ids=lambda case: case["text"])
+def test_payment_dataset(case):
+    assert RulesProvider().parse_payment(case["text"]).model_dump() == case["expected"]
+
+
+@pytest.mark.parametrize("case", DATASET["payment_guard"], ids=lambda case: case["text"])
+def test_payment_guard_dataset(payer, case):
+    response = payer.prepare({**LINH_QR, "amount": case["qr_amount"]}, case["text"])
+    assert response.json().get("code") == case["code"]
+
+
+@pytest.mark.parametrize("case", DATASET["split"], ids=lambda case: case["text"])
+def test_split_dataset(case):
+    plan = RulesProvider().parse_split(case["text"])
+    if case.get("unclear"):
+        assert plan.clarification
+    else:
+        assert (plan.title, plan.members, sum(item.amount for item in plan.items)) == (
+            case["title"], case["members"], case["total"])
+
+
+@pytest.mark.parametrize("case", DATASET["question"], ids=lambda case: case["text"])
+def test_question_dataset(case):
+    assert RulesProvider().parse_question(case["text"]).kind == case["expected"]
+
+
+# ---- API của Agent
+def test_split_draft_uses_current_owner_and_code_calculated_amounts(owner):
+    draft = owner.post("/agent/split", {"text": "Ăn tối 100.000 đồng, chia đều Lan, Mai và Minh", "owner": "Mai"}).json()
+    assert draft["owner"] == "Mai"
+    assert [(p["id"], p["amount"], p["paid"]) for p in draft["people"]] == [
+        ("lan", 33_334, False), ("person-1", 33_333, True), ("person-2", 33_333, False)]
+    assert owner.create_bill({key: value for key, value in draft.items() if key != "provider"}).status_code == 201
+
+
+def test_unclear_split_asks_user(owner):
+    response = owner.post("/agent/split", {"text": "Ăn tối"})
+    assert (response.status_code, response.json()["code"]) == (422, "INTENT_UNCLEAR")
+    assert response.json()["message"].startswith("Nhập tên bill, tổng tiền")
+
+
+def test_answers_use_account_data(owner, payer):
+    def ask(phone, text):
+        return phone.post("/agent/messages", {"text": text}).json()
+
+    assert ask(owner, "Lấy link bill vừa tạo")["reply"] == "Bạn chưa có bill vừa tạo."
+    assert ask(owner, "Ai còn nợ tôi?")["reply"] == "Hiện chưa có khoản nào cần thu."
+    bill = owner.create_bill(dinner()).json()
+    link = ask(owner, "Lấy link bill vừa tạo")
+    assert (link["reply"], link["link"]) == ("Đây là link bill của bạn. Ăn tối", bill["link"])
+    assert "240.000 ₫" in ask(owner, "Ai còn nợ tôi?")["reply"]
+    assert ask(payer, "Tôi nợ ai?")["reply"] == "Bạn cần trả Linh, Minh, tổng 180.000 ₫."
+    assert ask(owner, "Thống kê")["reply"] == "Cần thu 240.000 ₫ · Cần trả 180.000 ₫."
+    assert "link" not in ask(payer, "Thống kê")
+
+
+# ---- Provider ngoài
+def _plan(**changes):
+    return {
+        "title": "Ăn tối", "members": ["Mai", "Lan", "Minh"],
+        "items": [
+            {"name": "Món chính", "amount": 300_000, "participants": [{"name": "Mai"}, {"name": "Lan"}, {"name": "Minh"}]},
+            {"name": "Nước", "amount": 60_000, "participants": [{"name": "Mai"}, {"name": "Minh", "weight": 2}]},
+        ],
+        **changes,
+    }
+
+
+def test_external_rules_are_calculated_by_code(make_client):
+    provider = FakeProvider(split=_plan())
+    owner, _ = open_phones(make_client(provider))
+    text = "Ăn tối gồm món chính 300 nghìn, nước 60 nghìn, Mai, Lan, Minh, Lan không uống, Minh gấp đôi tiền nước"
+    draft = owner.post("/agent/split", {"text": text, "owner": "Mai"}).json()
+    assert draft["provider"] == "external"
+    assert [person["amount"] for person in draft["people"]] == [120_000, 100_000, 140_000]
+    assert draft["note"] == "Món chính 300.000 ₫ · Nước 60.000 ₫"
+    assert provider.seen == [text]  # chỉ nhận câu của người dùng
+
+
+@pytest.mark.parametrize("bad", [
+    RuntimeError("lỗi có khóa bí-mật"),
+    None,
+    {"title": "Ăn tối"},
+    {**_plan(), "amounts": [1, 2, 3]},
+    _plan(members=["Mai", "Lan", "Hùng"]),
+    _plan(members=["Mai", "Lan", "Minh", "Hùng"]),
+    _plan(members=["Mai", "Lan"], items=[{"name": "Ăn", "amount": 999_000, "participants": [{"name": "Mai"}, {"name": "Lan"}]}]),
+    _plan(members=["Mai", "Hùng"], items=[{"name": "Ăn", "amount": 360_000, "participants": [{"name": "Mai"}, {"name": "Hùng"}]}]),
+], ids=["lỗi", "rỗng", "thiếu trường", "tự tính tiền", "người lạ trong khoản", "người không có khoản", "sai tổng", "tên không có trong câu"])
+def test_bad_external_split_falls_back_to_rules(make_client, caplog, bad):
+    owner, _ = open_phones(make_client(FakeProvider(split=bad)))
+    with caplog.at_level(logging.WARNING, logger="pay_agent"):
+        draft = owner.post("/agent/split", {"text": SAMPLE, "owner": "Mai"}).json()
+    assert (draft["provider"], draft["total"]) == ("rules", 360_000)
+    assert "chuyển sang bộ luật" in caplog.text
+    assert "bí-mật" not in caplog.text and "Ăn tối" not in caplog.text
+
+
+def test_slow_provider_times_out():
+    release = threading.Event()
+    agent = Agent(FakeProvider(question=lambda: release.wait(5)), timeout=0.05)
+    try:
+        result, provider = agent.parse_question("Thống kê")
+        assert (result.kind, provider) == ("stats", "rules")
+    finally:
+        release.set()
+        agent.close()
+
+
+def test_empty_slot_falls_back_to_rules():
+    agent = build_agent(Settings(agent_provider="external"))
+    try:
+        assert isinstance(agent.provider, ExternalProvider)
+        assert agent.parse_payment("Chuyển 85k")[1] == "rules"
+        assert agent.parse_split(SAMPLE)[1] == "rules"
+        assert agent.parse_question("Thống kê")[1] == "rules"
+    finally:
+        agent.close()
+
+
+def test_external_slot_receives_prompt_and_user_text_only(monkeypatch):
+    calls = []
+    monkeypatch.setattr(ExternalProvider, "_complete", lambda self, prompt, text: calls.append((prompt, text)) or {"kind": "stats"})
+    agent = build_agent(Settings(agent_provider="external", agent_api_key="bi-mat"))
+    try:
+        assert agent.parse_question("Tổng quan giúp mình")[1] == "external"
+    finally:
+        agent.close()
+    assert calls[0][1] == "Tổng quan giúp mình" and "receivables" in calls[0][0]
+
+
+@pytest.mark.parametrize(("text", "code"), [
+    ("Không chuyển", "INTENT_UNCLEAR"), ("Đừng trả", "INTENT_UNCLEAR"), ("Chuyển 90k", "AMOUNT_MISMATCH"),
+])
+def test_external_provider_cannot_bypass_payment_checks(make_client, text, code):
+    provider = FakeProvider(payment={"wants_transfer": True, "amount": 85_000})
+    _, payer = open_phones(make_client(provider))
+    assert payer.prepare(LINH_QR, text).json()["code"] == code
+    allowed = payer.prepare(LINH_QR, "Bank cho Linh đi").json()
+    assert allowed["provider"] == "external"
+    assert payer.wallet()["balance"] == 1_250_000  # vẫn phải xác nhận
+
+
+def test_health_and_settings_do_not_expose_key(make_client, monkeypatch, tmp_path):
+    monkeypatch.setattr("src.config.BACKEND_DIR", tmp_path)
+    Path(tmp_path / ".env").write_text("# ghi chú\nAGENT_PROVIDER=external\nAGENT_API_KEY='bi-mat'\n", encoding="utf-8")
+    for name in ("AGENT_PROVIDER", "AGENT_API_KEY", "AGENT_TIMEOUT_SECONDS"):
+        monkeypatch.delenv(name, raising=False)
+    settings = load_settings()
+    assert (settings.agent_provider, settings.agent_api_key) == ("external", "bi-mat")
+    assert "bi-mat" not in repr(settings)
+    assert make_client().get("/api/v1/health").json() == {"status": "ok", "agentProvider": "rules"}
+    monkeypatch.setenv("AGENT_TIMEOUT_SECONDS", "30")
+    with pytest.raises(ValueError):
+        load_settings()
