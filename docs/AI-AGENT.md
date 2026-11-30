@@ -34,6 +34,7 @@ Mặc định dùng `openai/gpt-oss-120b`. Có thể đặt `AGENT_MODEL=openai/
 ### Trò chuyện
 
 - Mọi khay Pay Agent đều trò chuyện được. Ở màn có QR, app xử lý câu như lệnh chuyển tiền trước. Nếu không phải lệnh chuyển (`INTENT_UNCLEAR`), app chuyển sang trò chuyện và không tạo giao dịch. Lỗi khác như sai số tiền vẫn hiện bình thường.
+- **Quét màn hình không dùng AI.** `isScanRequest` nhận ra câu quét. `captureScreen` vẽ lại các ảnh đang hiện trong màn hình của máy, đúng vị trí và phần bị cắt, bỏ khay Agent ra. Trình duyệt đọc QR từ ảnh đó. Ảnh không được gửi đi hay lưu lại, backend chỉ nhận nội dung mã để kiểm tra. Đây là ảnh ghép từ các thẻ `<img>`, không phải ảnh chụp đầy đủ: không có chữ, và không thấy QR vẽ bằng canvas, SVG hay ảnh nền. Câu không khớp mẫu mà Groq hiểu là `read_qr` cũng được quét theo cách này.
 - Trong cuộc trò chuyện giữa hai người dùng, nội dung mã QR và tin nhắn không được gửi cho AI. AI chỉ nhận câu nhập trong khay Pay Agent. Khi Agent đã hỏi số tiền, câu trả lời có chữ số được ghép với lệnh trước rồi mới kiểm tra, để vẫn nhận ra câu từ chối.
 - Cuộc trò chuyện chỉ nằm trong trình duyệt. Rời màn hình hoặc tải lại trang sẽ xóa cuộc trò chuyện. Khay ngoài màn có QR cũng xóa khi đóng.
 - Frontend gửi lại tối đa 4 lượt trò chuyện gần nhất trong `history`. Chỉ gồm các lượt `kind: other` do đúng provider đang dùng trả lời. Các lượt về ví, link, hoặc dùng bộ luật không được gửi lại.

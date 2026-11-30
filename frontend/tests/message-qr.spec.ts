@@ -173,6 +173,8 @@ async function say(device: Locator, text: string) {
   await device.getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
 }
 const bubble = (device: Locator) => device.getByRole('button', { name: 'Mở Pay Agent' })
+const seen = (device: Locator) => device.getByRole('group', { name: 'Mã QR vừa quét' })
+const scanText = 'Quét mã QR trên màn hình'
 const lanQr = (amount = '') => vietQr({ bank: '970422', number: 'DEMO000002', amount })
 
 test('the chat bubble reads the visible QR, can cancel, and pays after confirmation', async ({ page }, info) => {
@@ -187,12 +189,11 @@ test('the chat bubble reads the visible QR, can cancel, and pays after confirmat
   await page.mouse.move(0, 0)
   await page.screenshot({ path: info.outputPath('bubble.png'), animations: 'disabled' })
   await bubble(mai).click()
-  await expect(mai.getByText(/^Mình thấy mã QR: MB Bank · DEMO000002 · 20\.000 ₫/)).toBeVisible()
+  await expect(seen(mai)).toHaveCount(0) // chưa yêu cầu thì chưa quét
   await expect(mai.getByRole('textbox', { name: 'Nhắn cho Lan' })).toBeHidden()
   await say(mai, 'Chuyển 30k')
   await expect(mai.getByRole('alert')).toContainText('QR ghi 20.000 ₫')
-  await mai.getByRole('button', { name: 'Dùng câu mẫu' }).click()
-  await mai.getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
+  await say(mai, 'Chuyển tiền theo mã QR này')
   const card = mai.locator('.receipt')
   await expect(card).toContainText('Người nhận Lan')
   await expect(card).toContainText('MB Bank')
@@ -245,10 +246,10 @@ test('with two visible QRs the agent waits for a choice', async ({ page }, info)
   await sendQr(mai, vietQr({ bank: '970407', number: 'DEMO000003', amount: '30000' }))
   await mai.locator('.message-qr img').first().scrollIntoViewIfNeeded()
   await bubble(mai).click()
-  const choices = mai.getByRole('group', { name: 'Chọn mã QR trên màn hình' })
-  await expect(choices.getByRole('button')).toHaveText([/DEMO000002/, /DEMO000003/])
+  const choices = seen(mai)
   await say(mai, 'Chuyển tiền')
-  await expect(mai.getByText('Mình thấy 2 mã QR trên màn hình. Bạn muốn dùng mã nào?')).toBeVisible()
+  await expect(choices.getByRole('button')).toHaveCount(2)
+  await expect(mai.getByText('Mình thấy 2 mã QR. Bạn muốn dùng mã nào?')).toBeVisible()
   await expect(mai.locator('.receipt')).toHaveCount(0)
   await mai.screenshot({ path: info.outputPath('choice.png'), animations: 'disabled' })
   await choices.getByRole('button', { name: /DEMO000003/ }).click()
@@ -261,7 +262,8 @@ test('a QR scrolled out of view is ignored and the bubble still opens a chat', a
   await setup(page)
   const mai = await openChat(page, 'Mai', 'Lan')
   await bubble(mai).click() // chưa có QR
-  await expect(mai.getByText('Chào bạn, mình có thể giúp gì?')).toBeVisible()
+  await expect(mai.getByText(/^Chào bạn, mình có thể giúp gì\?/)).toBeVisible()
+  await expect(seen(mai)).toHaveCount(0)
   await expect(mai.getByRole('textbox', { name: 'Nhắn cho Lan' })).toBeHidden()
   await mai.getByRole('button', { name: 'Đóng Pay Agent' }).click()
   await sendQr(mai, lanQr('20000'))
@@ -278,5 +280,143 @@ test('a QR scrolled out of view is ignored and the bubble still opens a chat', a
   const last = (await mai.locator('.chat-bubble').last().boundingBox())!
   expect(last.y + last.height).toBeLessThanOrEqual((await bubble(mai).boundingBox())!.y + 1)
   await bubble(mai).click()
-  await expect(mai.getByText('Chào bạn, mình có thể giúp gì?')).toBeVisible()
+  await say(mai, scanText)
+  await expect(mai.locator('.agent-reply')).toContainText('không thấy mã QR chuyển tiền')
+  await expect(seen(mai)).toHaveCount(0)
+})
+
+async function openPair(page: Page) {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await setup(page)
+  return { mai: await openChat(page, 'Mai', 'Lan'), lan: await openChat(page, 'Lan', 'Mai') }
+}
+const maiQr = (amount = '20000') => vietQr({ bank: '970436', number: 'DEMO000001', amount })
+const hungQr = vietQr({ bank: '970407', number: 'DEMO000003', amount: '30000' })
+
+for (const way of ['câu nhập tay', 'nút có sẵn']) {
+  test('tray opened first, QR sent later, then scanned by ' + way, async ({ page }, info) => {
+    const { mai, lan } = await openPair(page)
+    await bubble(lan).click()
+    await sendQr(mai, maiQr())
+    await expect(lan.locator('.message-qr-image img')).toHaveCount(1)
+    // Mã chỉ được quét khi có yêu cầu.
+    await page.waitForTimeout(700)
+    await expect(seen(lan)).toHaveCount(0)
+    const aiCalls: string[] = []
+    page.on('request', request => { if (/\/(agent|payments\/(prepare|external|request))/.test(request.url())) aiCalls.push(request.url()) })
+    if (way === 'câu nhập tay') await say(lan, 'quét mã QR trên màn hình')
+    else await lan.getByRole('button', { name: scanText }).click()
+    await expect(lan.locator('.agent-reply')).toContainText('Mình đã quét màn hình và thấy 1 mã QR')
+    await expect(seen(lan).getByRole('button')).toHaveText(['Vietcombank · DEMO000001 · 20.000 ₫'])
+    await expect(lan.locator('.receipt')).toHaveCount(0) // chỉ quét, chưa tạo thẻ
+    expect(aiCalls).toEqual([])
+    await page.mouse.move(0, 0)
+    await page.screenshot({ path: info.outputPath('scanned.png'), animations: 'disabled' })
+    if (way === 'câu nhập tay') await say(lan, 'Chuyển tiền')
+    else await seen(lan).getByRole('button').click()
+    await lan.getByRole('button', { name: 'Xác nhận chuyển' }).click()
+    await expect(lan.locator('.receipt')).toContainText('✓ Đã chuyển tiền')
+  })
+}
+
+test('a QR fully behind the tray is scanned', async ({ page }, info) => {
+  const { mai, lan } = await openPair(page)
+  for (let number = 1; number <= 3; number++) {
+    await mai.getByRole('textbox', { name: 'Nhắn cho Lan' }).fill('Tin ' + number)
+    await mai.getByRole('button', { name: 'Gửi tin nhắn' }).click()
+    await expect(lan.getByText('Tin ' + number, { exact: true })).toBeVisible()
+  }
+  await sendQr(mai, maiQr())
+  const code = lan.locator('.message-qr-image img')
+  await expect(code).toBeVisible()
+  const before = (await code.boundingBox())!
+  await bubble(lan).click()
+  const after = (await code.boundingBox())!
+  expect(Math.abs(after.y - before.y)).toBeLessThan(2) // mở khay không làm nội dung xê dịch
+  const tray = (await lan.locator('.agent-sheet').boundingBox())!
+  expect(after.y + after.height).toBeGreaterThan(tray.y + 20)
+  await say(lan, scanText)
+  await expect(seen(lan).getByRole('button')).toHaveText([/DEMO000001/])
+  await page.mouse.move(0, 0)
+  await page.screenshot({ path: info.outputPath('covered.png'), animations: 'disabled' })
+})
+
+test('each scan uses only what is displayed at that moment', async ({ page }) => {
+  const { mai, lan } = await openPair(page)
+  await sendQr(mai, maiQr())
+  await expect(lan.locator('.message-qr-image img')).toBeVisible()
+  await bubble(lan).click()
+  await say(lan, scanText)
+  await expect(seen(lan).getByRole('button')).toHaveText([/DEMO000001/])
+  await sendQr(mai, hungQr)
+  await expect(lan.locator('.message-qr-image img')).toHaveCount(2)
+  const screen = lan.locator('.phone-screen')
+  // Cuộn xuống cuối: mã đầu bị khuất hoặc chỉ còn một phần.
+  await screen.evaluate(element => { element.scrollTop = element.scrollHeight })
+  await say(lan, scanText)
+  await expect(seen(lan).getByRole('button')).toHaveText([/DEMO000003/])
+  // Cuộn lên đầu: mã thứ hai không còn hiện đủ.
+  await screen.evaluate(element => { element.scrollTop = 0 })
+  await say(lan, scanText)
+  await expect(seen(lan).getByRole('button')).toHaveText([/DEMO000001/])
+  // Cắt ngang mã bằng phần đầu màn hình: mã không đủ thì không đọc.
+  await screen.evaluate(element => {
+    const image = element.querySelector('.message-qr-image img')!.getBoundingClientRect()
+    element.scrollTop += image.top + image.height / 2 - element.querySelector('.app-header')!.getBoundingClientRect().bottom
+  })
+  await say(lan, scanText)
+  await expect(lan.locator('.agent-reply')).toHaveCount(4)
+  await expect(seen(lan).getByRole('button', { name: /DEMO000001/ })).toHaveCount(0)
+})
+
+test('scanning reads pixels, not labels, and skips codes that are not transfers', async ({ page }) => {
+  const { lan } = await openPair(page)
+  // Ảnh lạ, không có nhãn nào để app dựa vào.
+  const add = async (text: string) => lan.locator('.message-screen').evaluate(async (element, src) => {
+    const image = document.createElement('img')
+    image.src = src; image.width = 130
+    await image.decode()
+    element.append(image)
+  }, 'data:image/png;base64,' + (await png(text)).toString('base64'))
+  await add('WIFI:S:nha;P:matkhau;;')
+  await bubble(lan).click()
+  await say(lan, scanText)
+  await expect(lan.locator('.agent-reply')).toContainText('không thấy mã QR chuyển tiền')
+  await expect(lan.locator('.agent-reply')).toContainText('QR Wi-Fi')
+  await expect(lan.getByText('matkhau')).toHaveCount(0)
+  await add(hungQr)
+  await say(lan, scanText)
+  await expect(seen(lan).getByRole('button')).toHaveText(['Techcombank · DEMO000003 · 30.000 ₫'])
+})
+
+test('transfers use the scanned code and an amount reply stays with it', async ({ page }) => {
+  const { mai, lan } = await openPair(page)
+  await bubble(lan).click()
+  await say(lan, 'Chuyển tiền')
+  await expect(lan.locator('.agent-reply')).toContainText('không thấy mã QR chuyển tiền')
+  await sendQr(mai, maiQr(''))
+  await expect(lan.locator('.message-qr-image img')).toHaveCount(1)
+  await page.waitForTimeout(500)
+  await expect(lan.locator('.receipt')).toHaveCount(0) // mã mới không tự tạo thẻ
+  await say(lan, scanText)
+  await expect(seen(lan).getByRole('button')).toHaveCount(1)
+  await sendQr(mai, hungQr)
+  await say(lan, 'Chuyển tiền') // vẫn là mã đang hiện trong khay, không phải mã mới của Hùng
+  await expect(lan.getByText('QR này chưa có số tiền. Bạn muốn chuyển bao nhiêu?')).toBeVisible()
+  await say(lan, '50k')
+  await expect(lan.locator('.receipt')).toContainText('Người nhận Mai')
+  await expect(lan.locator('.receipt')).toContainText('50.000 ₫')
+})
+
+test('the scan sentence also works on the bill screen without creating a transfer', async ({ page }) => {
+  await page.goto('/')
+  await toggleUser(page, 'Mai')
+  const mai = phone(page, 'Mai')
+  await mai.getByRole('button', { name: 'Tiền điện nước' }).click()
+  await bubble(mai).click()
+  await say(mai, scanText)
+  await expect(seen(mai).getByRole('button')).toHaveText(['Điện nước An Bình · 428.000 ₫'])
+  await expect(mai.locator('.receipt')).toHaveCount(0)
+  await seen(mai).getByRole('button').click()
+  await expect(mai.locator('.receipt')).toContainText('Điện nước An Bình')
 })

@@ -61,7 +61,7 @@ test('the tray on a QR screen can chat and still prepares a transfer', async ({ 
   await expect(mai(page).locator('.receipt')).toHaveCount(0)
   expect(bodies[1].history).toHaveLength(2)
   await say(page, 'Bạn thấy QR nào?')
-  await expect(mai(page).getByText(/^Mình thấy mã QR: Điện nước An Bình, 428\.000 ₫/)).toBeVisible()
+  await expect(mai(page).locator(".screen-qrs button")).toHaveText(["Điện nước An Bình · 428.000 ₫"])
   await say(page, 'Chuyển 90k')
   await expect(mai(page).getByRole('alert')).toContainText('QR ghi 428.000 ₫')
   expect(bodies).toHaveLength(3) // sai số tiền thì báo lỗi, không chuyển sang trò chuyện

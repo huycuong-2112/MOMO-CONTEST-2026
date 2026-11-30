@@ -45,7 +45,7 @@ function MessageQr({ payload, label, pay }: { payload: string; label: string; pa
   }, [payload])
   return <div className="message-qr">
     <button type="button" className="message-qr-image" aria-label={'Xem lớn mã QR ' + label} disabled={!url} onClick={() => large.current?.showModal()}>
-      {url ? <img src={url} alt={'Mã QR ' + label} data-chat-qr={label} onDragStart={dragQr}/> : <span>{error ? 'Không vẽ được mã QR.' : 'Đang vẽ mã QR…'}</span>}</button>
+      {url ? <img src={url} alt={'Mã QR ' + label} onDragStart={dragQr}/> : <span>{error ? 'Không vẽ được mã QR.' : 'Đang vẽ mã QR…'}</span>}</button>
     <b>{label}</b>
     {pay && <button type="button" className="primary" onClick={pay}>Chuyển tiền</button>}
     <dialog ref={large} className="qr-dialog" aria-label={'Mã QR ' + label} onClick={event => { if (event.target === large.current) large.current.close() }}>
@@ -125,7 +125,8 @@ export function Chat({ account, contact, openBill, pay, covered, openAgent }: { 
           <time>{new Date(item.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</time></div>
       })}
     </div>
-    <div className="chat-bottom" hidden={covered}>
+    {/* Chỉ ẩn đi chứ không bỏ chỗ, để mở khay không làm nội dung phía sau xê dịch. */}
+    <div className="chat-bottom" style={covered ? { visibility: 'hidden' } : undefined}>
       <button type="button" className="agent-float" aria-label="Mở Pay Agent" onClick={openAgent}><Icon name="wallet"/></button>
       {dragging && <p className="chat-drop" role="status">Thả ảnh QR vào đây</p>}
       {reading.busy && <p className="chat-note" role="status">Đang đọc mã QR…</p>}
@@ -134,7 +135,7 @@ export function Chat({ account, contact, openBill, pay, covered, openAgent }: { 
         {choices.map(code => <button type="button" key={code.payload} onClick={() => choose(code)}>{code.info.label}</button>)}
         <button type="button" onClick={() => attach()}>Hủy</button></div>}
       {attached && <div className="chat-attachment" role="group" aria-label="Mã QR sắp gửi">
-        <AttachmentImage payload={attached.payload}/><span><b>{attached.label}</b>
+        <QrThumb payload={attached.payload}/><span><b>{attached.label}</b>
           {attached.real && <small className="error">Có thể là STK thật. Người nhận có thể dùng mã này để chuyển tiền thật trong app ngân hàng.</small>}</span>
         <button type="button" className="icon-button" aria-label="Bỏ mã QR" disabled={request.busy} onClick={() => attach()}><Icon name="close"/></button></div>}
       {(request.error || error) && <p className="error" role="alert">{request.error || error}</p>}
@@ -151,7 +152,8 @@ export function Chat({ account, contact, openBill, pay, covered, openAgent }: { 
   </div>
 }
 
-function AttachmentImage({ payload }: { payload: string }) {
+/** Ảnh nhỏ vẽ từ nội dung mã. */
+export function QrThumb({ payload }: { payload: string }) {
   const [url, setUrl] = useState('')
   useEffect(() => {
     let active = true

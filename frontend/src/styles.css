@@ -361,5 +361,12 @@ button.homebar:focus-visible { outline-offset: -2px; }
 .qr-dialog img { width: 100%; image-rendering: pixelated; }
 .chat-bottom > .agent-float { position: absolute; top: -44px; right: 13px; bottom: auto; height: 38px; margin: 0; }
 .chat-area > .message-screen { padding-bottom: 52px; }
+.sheet-plain { display: contents; }
+.sheet-layer { position: sticky; bottom: 0; height: 0; z-index: 2; }
+.sheet-layer > .agent-sheet { position: absolute; right: 0; bottom: 0; left: 0; max-height: calc(var(--phone-height) - 130px); overflow-y: auto; scrollbar-width: thin; }
 .agent-sheet [aria-pressed=true] { border-color: var(--accent); background: #f8e9f2; }
 .agent-sheet .receipt b { min-width: 0; text-align: right; overflow-wrap: anywhere; }
+.screen-qrs { max-height: 150px; overflow-y: auto; scrollbar-width: thin; }
+.screen-qrs button { display: flex; align-items: center; gap: 9px; padding: 6px; text-align: left; }
+.screen-qrs img { width: 40px; height: 40px; flex: none; border-radius: 5px; image-rendering: pixelated; }
+.screen-qrs span { min-width: 0; overflow-wrap: anywhere; }
