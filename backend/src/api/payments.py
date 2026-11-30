@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from ..schemas.api import InspectQrIn, PrepareExternalIn, PrepareIn, PreparedPayment, QrInfo, Receipt
+from ..schemas.api import InspectQrIn, PrepareExternalIn, PrepareIn, PrepareManualIn, PreparedPayment, QrInfo, Receipt
 from ..services import payments
 from .deps import AgentDep, CurrentAccount, Db
 
@@ -9,12 +9,17 @@ router = APIRouter(prefix="/payments", tags=["Chuyển tiền mô phỏng"])
 
 @router.post("/qr/inspect", response_model_exclude_none=True)
 def inspect_qr(body: InspectQrIn, db: Db, account: CurrentAccount) -> QrInfo:
-    return payments.inspect_qr(db, account, body.payload)
+    return payments.inspect_qr(db, account.session_id, body.payload, account.id)
 
 
 @router.post("/external/prepare", response_model_exclude_none=True)
 def prepare_external(body: PrepareExternalIn, db: Db, account: CurrentAccount) -> PreparedPayment:
     return payments.prepare_external(db, account, body)
+
+
+@router.post("/manual/prepare", response_model_exclude_none=True)
+def prepare_manual(body: PrepareManualIn, db: Db, account: CurrentAccount) -> PreparedPayment:
+    return payments.prepare_manual(db, account, body)
 
 
 @router.post("/prepare", response_model_exclude_none=True)

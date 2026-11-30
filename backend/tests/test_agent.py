@@ -92,7 +92,7 @@ def test_answers_use_account_data(owner, payer):
     assert (link["reply"], link["link"]) == ("Đây là link bill của bạn. Ăn tối", bill["link"])
     assert "240.000 ₫" in ask(owner, "Ai còn nợ tôi?")["reply"]
     assert ask(payer, "Tôi nợ ai?")["reply"] == "Bạn cần trả Linh, Minh, tổng 180.000 ₫."
-    assert ask(owner, "Thống kê")["reply"] == "Cần thu 240.000 ₫ · Cần trả 180.000 ₫."
+    assert ask(owner, "Thống kê")["reply"] == "Cần thu 240.000 ₫ · Cần trả 0 ₫."
     assert "link" not in ask(payer, "Thống kê")
 
 
@@ -117,6 +117,23 @@ def test_external_rules_are_calculated_by_code(make_client):
     assert [person["amount"] for person in draft["people"]] == [120_000, 100_000, 140_000]
     assert draft["note"] == "Món chính 300.000 ₫ · Nước 60.000 ₫"
     assert provider.seen == [text]  # chỉ nhận câu của người dùng
+
+
+def test_missing_owner_is_added_only_when_their_part_is_clear(make_client):
+    def split(*items):
+        provider = FakeProvider(split={"title": "Ăn tối", "members": ["Lan", "Minh"], "items": [
+            {"name": name, "amount": amount, "participants": [{"name": who, "weight": weight} for who, weight in parts]}
+            for name, amount, parts in items]})
+        owner, _ = open_phones(make_client(provider))
+        return owner.post("/agent/split", {"text": "Ăn tối 300 nghìn, nước 60 nghìn, Lan, Minh", "owner": "Mai"}).json()
+
+    both = [("Lan", 1), ("Minh", 1)]
+    draft = split(("Món chính", 300_000, both), ("Nước", 60_000, [("Minh", 1)]))
+    assert [(person["name"], person["amount"]) for person in draft["people"]] == [
+        ("Mai", 100_000), ("Lan", 100_000), ("Minh", 160_000)]  # nước chỉ của Minh
+    assert draft["total"] == 360_000
+    assert split(("Món chính", 300_000, [("Lan", 1), ("Minh", 2)]))["code"] == "INTENT_UNCLEAR"
+    assert split(("Món chính", 300_000, [("Lan", 1)]), ("Nước", 60_000, [("Minh", 1)]))["code"] == "INTENT_UNCLEAR"
 
 
 @pytest.mark.parametrize("bad", [

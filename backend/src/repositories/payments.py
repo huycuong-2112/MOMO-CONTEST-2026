@@ -33,3 +33,19 @@ def insert_transaction(conn: Connection, **values) -> None:
         " :payee_account_id, :amount, :content, :bill_id, :person_id, :outcome, :created_at)",
         {**values, "created_at": now_ms()},
     )
+
+
+def history(conn: Connection, session_id: str, account_id: str) -> list[Row]:
+    """Kèm nội dung và người nhận từ yêu cầu chuyển, cùng tên người chuyển."""
+    return conn.execute(
+        """
+        SELECT transactions.*, payment_intents.memo, payment_intents.payee, payment_intents.bank_name,
+          payment_intents.account_number, payer.name AS payer_name
+        FROM transactions
+        LEFT JOIN payment_intents ON payment_intents.session_id = transactions.session_id
+          AND payment_intents.transaction_id = transactions.id
+        LEFT JOIN accounts AS payer ON payer.id = transactions.payer_account_id
+        WHERE transactions.session_id = ? AND (transactions.payer_account_id = ? OR transactions.payee_account_id = ?)
+        ORDER BY transactions.rowid DESC LIMIT 100
+        """, (session_id, account_id, account_id),
+    ).fetchall()

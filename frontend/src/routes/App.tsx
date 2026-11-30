@@ -1,11 +1,11 @@
 import { Activity, useEffect, useRef, useState } from 'react'
 import { Icon } from '../components/ui'
-import { DemoPhone, type PayerCommand } from '../features/Payer'
+import { DemoPhone, type PhoneCommand } from '../features/Payer'
 import { journeys, type Journey } from '../features/journeys'
 import { useDemoRequest } from '../features/useDemoRequest'
 import { useLiveData } from '../features/useLiveData'
 import { UsersDialog } from '../features/UsersDialog'
-import { demoApi, sameName, samplePayer, type PhoneUser, type Source, type User } from '../lib/demo'
+import { demoApi, sameName, sampleName, type PhoneUser, type Source, type User } from '../lib/demo'
 
 type Progress = { step: number; hint: string; error?: boolean }
 export type UpdateGuide = (journey: Journey, step: number, hint: string, error?: boolean) => void
@@ -30,7 +30,7 @@ export function App() {
   const [opened, setOpened] = useState<PhoneUser[]>([])
   const [shown, setShown] = useState<string[]>([])
   const [active, setActive] = useState('')
-  const [commands, setCommands] = useState<Record<string, PayerCommand>>({})
+  const [commands, setCommands] = useState<Record<string, PhoneCommand>>({})
   const serial = useRef(0)
   const request = useDemoRequest()
   const [flow, setFlow] = useState<Journey>(() => sharedBill() ? 'debt' : 'group')
@@ -41,18 +41,18 @@ export function App() {
     setPulses(previous => ({ ...previous, [journey]: { step, hint, error } }))
   }
   useLiveData('phones' + epoch, signal => demoApi.phones(signal), items => { setUsers(items); setUsersError('') }, setUsersError)
-  function turnOn(payer: PhoneUser, command?: Omit<PayerCommand, 'serial'>) {
-    setOpened(items => items.some(item => item.id === payer.id) ? items : [...items, payer])
-    setShown(items => items.includes(payer.id) ? items : [...items, payer.id])
-    setActive(payer.id)
+  function turnOn(user: PhoneUser, command?: Omit<PhoneCommand, 'serial'>) {
+    setOpened(items => items.some(item => item.id === user.id) ? items : [...items, user])
+    setShown(items => items.includes(user.id) ? items : [...items, user.id])
+    setActive(user.id)
     if (command) {
       const next = { ...command, serial: ++serial.current }
-      setCommands(items => ({ ...items, [payer.id]: next }))
+      setCommands(items => ({ ...items, [user.id]: next }))
     }
   }
   function openUser(user: User) {
     setUsersOpen(false)
-    turnOn({ id: user.role === 'owner' ? 'owner' : user.id, role: user.role, name: user.name, inBills: user.billCount > 0, unread: 0 })
+    turnOn({ id: user.id, name: user.name, inBills: user.billCount > 0, unread: 0 })
   }
   function turnOff(id: string) {
     setShown(items => items.filter(item => item !== id))
@@ -63,23 +63,24 @@ export function App() {
     setUsers(items => items?.filter(item => item.id !== id))
     turnOff(id)
   }
-  function toggle(payer: PhoneUser) {
-    if (shown.includes(payer.id)) return turnOff(payer.id)
+  function toggle(user: PhoneUser) {
+    if (shown.includes(user.id)) return turnOff(user.id)
     const billId = sharedBill()
     // Trang được mở từ link bill thì máy mới mở cũng vào thẳng bill đó.
-    turnOn(payer, billId && !opened.some(item => item.id === payer.id) ? { target: 'shared', billId } : undefined)
+    turnOn(user, billId && !opened.some(item => item.id === user.id) ? { target: 'shared', billId } : undefined)
   }
-  /** Mở máy của người có phần chưa trả trong bill. Không có ai phù hợp thì dùng người trả mẫu. */
-  function openPayerFor(journey: Journey, command: Omit<PayerCommand, 'serial'>) {
+  /** Mở máy của người có phần chưa trả trong bill. Không có ai phù hợp thì mở máy Lan, người có phần trong các bill mẫu. */
+  function openPayerFor(journey: Journey, command: Omit<PhoneCommand, 'serial'>) {
     request.clear()
     void request.run(async signal => {
       const billId = command.billId
-      const [items, bill] = await Promise.all([
-        demoApi.phones(signal), billId ? demoApi.bill(billId, signal, 'owner').catch(() => undefined) : undefined,
-      ])
-      const payers = items.filter(item => item.role === 'payer')
-      const payer = payers.find(item => bill?.people.some(person => !person.paid && sameName(person.name, item.name))) ??
-        payers.find(item => item.name === samplePayer)
+      const items = await demoApi.phones(signal)
+      // Máy nào trong phiên cũng xem được bill, nên đọc bằng máy đầu tiên.
+      const bill = billId && items[0] ? await demoApi.bill(billId, signal, items[0].id).catch(() => undefined) : undefined
+      const owes = (name: string) => bill?.people.some(person => !person.paid && sameName(person.name, name))
+      const joined = (name: string) => bill?.people.some(person => sameName(person.name, name))
+      const payer = items.find(item => owes(item.name)) ?? items.find(item => joined(item.name)) ??
+        items.find(item => sameName(item.name, sampleName))
       if (!payer) throw new Error('Không tìm thấy người trả.')
       return payer
     }, payer => turnOn(payer, command), () => update(journey, 0, 'Chưa mở được máy người trả. Bấm nút thử lại.', true))
@@ -90,19 +91,18 @@ export function App() {
   }, [])
   function start(journey: Journey, target?: Source) {
     setFlow(journey); request.clear()
-    if (journey === 'group') {
-      void request.run(async signal => {
-        const owner = (await demoApi.phones(signal)).find(item => item.role === 'owner')
-        if (!owner) throw new Error('Không tìm thấy Owner.')
-        return owner
-      }, owner => turnOn(owner, { target: 'group' }), () => update('group', 0, 'Chưa mở được máy Owner. Bấm nút thử lại.', true))
-      return
-    }
     if (target) setSource(target)
-    // QR dùng máy đang chọn. Luồng ghi nợ dùng bill mẫu Cà phê nên luôn mở máy Lan.
-    const current = journey === 'qr' ? opened.find(item => item.id === active) : undefined
-    if (current) turnOn(current, { target: target ?? 'messages' })
-    else openPayerFor(journey, { target: target ?? 'debt' })
+    // Ghi nợ cần người có phần trong bill mẫu Cà phê.
+    if (journey === 'debt') return openPayerFor(journey, { target: 'debt' })
+    // Ai cũng tạo bill và quét QR được, nên dùng máy đang chọn. Chưa bật máy nào thì dùng người đầu tiên.
+    const command = { target: journey === 'group' ? 'group' : target ?? 'messages' } as const
+    const current = opened.find(item => item.id === active)
+    if (current) return turnOn(current, command)
+    void request.run(async signal => {
+      const first = (await demoApi.phones(signal))[0]
+      if (!first) throw new Error('Chưa có người dùng nào.')
+      return first
+    }, first => turnOn(first, command), () => update(journey, 0, 'Chưa mở được máy. Bấm nút thử lại.', true))
   }
   function reset() {
     request.clear(); demoApi.reset()
@@ -118,10 +118,10 @@ export function App() {
     try { localStorage.setItem(guideKey, next ? 'open' : 'closed') } catch { /* Không lưu được thì chỉ đổi trong lần mở này. */ }
   }
   const progress = pulses[flow]
-  function userToggle(payer: PhoneUser) {
-    const on = shown.includes(payer.id)
-    return <button key={payer.id} aria-pressed={on} className={on ? 'primary' : ''} onClick={() => toggle(payer)}
-      aria-label={payer.name + (payer.unread ? ', ' + payer.unread + ' thông báo mới' : '')}>{payer.name}{payer.unread > 0 && <span className="badge">{payer.unread}</span>}</button>
+  function userToggle(user: PhoneUser) {
+    const on = shown.includes(user.id)
+    return <button key={user.id} aria-pressed={on} className={on ? 'primary' : ''} onClick={() => toggle(user)}
+      aria-label={user.name + (user.unread ? ', ' + user.unread + ' thông báo mới' : '')}>{user.name}{user.unread > 0 && <span className="badge">{user.unread}</span>}</button>
   }
   function timeline(className: string) {
     return <section className={'timeline ' + className} aria-label="Tiến trình kỹ thuật">
@@ -153,11 +153,11 @@ export function App() {
         <div className="phones">
           {usersError && !users && <p className="error" role="alert">{usersError}</p>}
           {!shown.length && !usersError && <p className="phones-empty">{users ? 'Chọn người dùng ở trên để bật máy của họ.' : 'Đang tải người dùng…'}</p>}
-          {opened.map(payer => {
-            const name = users?.find(item => item.id === payer.id)?.name ?? payer.name
-            const others = (users ?? []).filter(item => item.id !== payer.id).map(item => item.name)
-            return <Activity key={payer.id + epoch + name} mode={shown.includes(payer.id) ? 'visible' : 'hidden'}>
-              <DemoPhone role={payer.role} account={payer.id} name={name} others={others} active={active === payer.id} command={commands[payer.id]} update={update}/>
+          {opened.map(user => {
+            const name = users?.find(item => item.id === user.id)?.name ?? user.name
+            const others = (users ?? []).filter(item => item.id !== user.id).map(item => item.name)
+            return <Activity key={user.id + epoch + name} mode={shown.includes(user.id) ? 'visible' : 'hidden'}>
+              <DemoPhone account={user.id} name={name} others={others} active={active === user.id} command={commands[user.id]} update={update}/>
             </Activity>
           })}
         </div>

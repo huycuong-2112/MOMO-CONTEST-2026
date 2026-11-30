@@ -1,10 +1,15 @@
-// Tài khoản là 'owner' hoặc mã của một người trả. Token của từng người trả được lấy khi mở máy của họ.
-type Session = { owner: { token: string }; payers?: Record<string, string> }
+/** Dùng token của phiên: quản lý người dùng và mở máy. Không phải máy của ai. */
+export const control = 'session'
+// `phones` giữ token từng máy theo mã tài khoản, được lấy khi máy đó mở lần đầu.
+type Session = { token: string; phones?: Record<string, string> }
+// Bản cũ dùng token của Owner để quản lý phiên. Backend đã đổi token đó thành token của phiên.
+type OldSession = { owner?: { token?: string }; payers?: Record<string, string> }
 type Options = { body?: unknown; headers?: Record<string, string>; signal?: AbortSignal }
 
 const base = '/api/v1'
-const storageKey = 'pay-agent-session-v1'
-// Token Owner của phiên vừa bỏ. Giữ tới khi phiên mới đã chép xong người dùng.
+const storageKey = 'pay-agent-session-v2'
+const oldStorageKey = 'pay-agent-session-v1'
+// Token của phiên vừa bỏ. Giữ tới khi phiên mới đã chép xong người dùng.
 const restartKey = 'pay-agent-restart-v1'
 const timeout = 15000
 const unavailable = 'Không kết nối được máy chủ. Kiểm tra backend rồi thử lại.'
@@ -32,18 +37,19 @@ function writeRestart(token: string) {
 
 function readSession(): Session | null {
   let saved: string | null
-  try { saved = localStorage.getItem(storageKey) } catch { return memory }
+  try { saved = localStorage.getItem(storageKey) ?? localStorage.getItem(oldStorageKey) } catch { return memory }
   if (!saved) return memory
   try {
-    const session = JSON.parse(saved) as Partial<Session> | null
-    return session?.owner?.token ? session as Session : null
+    const session = JSON.parse(saved) as Partial<Session> & OldSession | null
+    const token = session?.token ?? session?.owner?.token
+    return token ? { token, phones: session?.phones ?? session?.payers } : null
   } catch { return null }
 }
 function writeSession(session: Session | null) {
   memory = null
   try {
     if (session) localStorage.setItem(storageKey, JSON.stringify(session))
-    else localStorage.removeItem(storageKey)
+    else { localStorage.removeItem(storageKey); localStorage.removeItem(oldStorageKey) }
   } catch { memory = session }
 }
 
@@ -86,13 +92,13 @@ function openSession(): Promise<Session> {
     const previous = readRestart()
     const pending: Promise<Session> = send<Session>('POST', '/demo/sessions', previous).then(session => {
       if (started !== generation) {
-        closeSession(session.owner.token)
+        closeSession(session.token)
         throw new ApiError('Phiên demo đã được bắt đầu lại. Thử lại nhé.', 'SESSION_REQUIRED')
       }
       // Tab khác có thể đã tạo xong phiên và xóa phiên cũ. Dùng phiên đó, vì phiên vừa tạo ở đây có thể thiếu người dùng.
       const saved = readSession()
       if (saved) {
-        closeSession(session.owner.token)
+        closeSession(session.token)
         return saved
       }
       // Phải lưu phiên mới trước khi xóa phiên cũ.
@@ -104,22 +110,22 @@ function openSession(): Promise<Session> {
   }
   return opening
 }
-const openingPayers = new Map<string, Promise<string>>()
+const openingPhones = new Map<string, Promise<string>>()
 async function tokenFor(account: string, session: Session) {
-  if (account === 'owner') return session.owner.token
-  const saved = session.payers?.[account]
+  if (account === control) return session.token
+  const saved = session.phones?.[account]
   if (saved) return saved
-  const key = session.owner.token + account
-  let pending = openingPayers.get(key)
+  const key = session.token + account
+  let pending = openingPhones.get(key)
   if (!pending) {
-    pending = send<{ token: string }>('POST', '/demo/payers/' + encodeURIComponent(account) + '/tokens', session.owner.token)
+    pending = send<{ token: string }>('POST', '/demo/accounts/' + encodeURIComponent(account) + '/tokens', session.token)
       .then(({ token }) => {
         const current = readSession()
         // Không lưu token vào phiên mới nếu người dùng vừa bấm Bắt đầu lại.
-        if (current?.owner.token === session.owner.token) writeSession({ ...current, payers: { ...current.payers, [account]: token } })
+        if (current?.token === session.token) writeSession({ ...current, phones: { ...current.phones, [account]: token } })
         return token
-      }).finally(() => openingPayers.delete(key))
-    openingPayers.set(key, pending)
+      }).finally(() => openingPhones.delete(key))
+    openingPhones.set(key, pending)
   }
   return pending
 }
@@ -133,7 +139,7 @@ export function resetSession() {
   const old = readSession()
   generation++
   opening = undefined
-  if (old) writeRestart(old.owner.token)
+  if (old) writeRestart(old.token)
   writeSession(null)
 }
 

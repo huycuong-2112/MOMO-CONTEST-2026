@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { AppHeader, Icon } from '../components/ui'
-import { demoApi, money, type Notice, type Profile, type WalletSummary } from '../lib/demo'
+import { demoApi, money, type Contact, type Conversation, type Notice, type Profile, type WalletSummary } from '../lib/demo'
 import { listen } from '../lib/speech'
 import { useDemoRequest } from './useDemoRequest'
 import { useLiveData } from './useLiveData'
+import { walletTools, type WalletTool } from './WalletTools'
 
 export type WalletQuestion = 'Ai còn nợ tôi?' | 'Tôi nợ ai?' | 'Thống kê'
 const questions: WalletQuestion[] = ['Ai còn nợ tôi?', 'Tôi nợ ai?', 'Thống kê']
@@ -26,12 +27,12 @@ export function ProfileDetails({ profile }: { profile?: Profile }) {
     <dl>{rows.filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>
 }
 
-export function Launcher({ profile, wallet, inbox, utilities, agent }: { profile?: Profile; wallet: () => void; inbox: () => void; utilities: () => void; agent: () => void }) {
+export function Launcher({ profile, unread, wallet, inbox, utilities, agent }: { profile?: Profile; unread: number; wallet: () => void; inbox: () => void; utilities: () => void; agent: () => void }) {
   return <div className="launcher-content">
     <div className="launcher-clock"><strong>9:41</strong><span>Thứ tư, 2 tháng 12</span></div>
     <div className="launcher-apps">
       <button onClick={wallet}><span className="app-square launcher-pay"><Icon name="wallet"/></span>Pay Agent</button>
-      <button onClick={inbox}><span className="app-square"><Icon name="messages"/></span>Tin nhắn</button>
+      <button onClick={inbox} aria-label={'Tin nhắn' + (unread ? ', ' + unread + ' tin mới' : '')}><span className="app-square"><Icon name="messages"/>{unread > 0 && <span className="badge">{unread}</span>}</span>Tin nhắn</button>
       <button onClick={utilities}><span className="app-square"><Icon name="power"/></span>Tiền điện nước</button>
     </div>
     {profile && <button className="launcher-profile" aria-label={'Thông tin của ' + profile.name} onClick={wallet}><span><b>{profile.name}</b>
@@ -40,7 +41,7 @@ export function Launcher({ profile, wallet, inbox, utilities, agent }: { profile
   </div>
 }
 
-export function Wallet({ account, profile, back, scan, ask, openBillTab, create }: { account: string; profile?: Profile; back: () => void; scan: () => void; ask: (question?: WalletQuestion) => void; openBillTab: (tab: WalletTab) => void; create: () => void }) {
+export function Wallet({ account, profile, back, scan, ask, openBillTab, openTool, create }: { account: string; profile?: Profile; back: () => void; scan: () => void; ask: (question?: WalletQuestion) => void; openBillTab: (tab: WalletTab) => void; openTool: (tool: WalletTool) => void; create: () => void }) {
   const [summary, setSummary] = useState<WalletSummary>()
   const [error, setError] = useState('')
   useLiveData(account, signal => demoApi.walletSummary(signal, account), value => { setSummary(value); setError('') }, setError)
@@ -51,9 +52,9 @@ export function Wallet({ account, profile, back, scan, ask, openBillTab, create 
       {error && <p className="error" role="alert">{error}</p>}
       <div className="wallet-balance"><div className="split"><small>Số dư ví</small><Icon name="wallet-ink"/></div>
         <strong>{amount(summary?.balance)}</strong><small>VND · Ví cá nhân</small></div>
-      <div className="wallet-shortcuts" aria-label="Tiện ích ví minh họa">
-        {([['transfer','Chuyển tiền'], ['receive','Nhận tiền'], ['add','Nạp tiền'], ['history','Lịch sử']] as const).map(([icon,title]) =>
-          <div key={icon}><span><Icon name={icon}/></span>{title}</div>)}
+      <div className="wallet-shortcuts" role="group" aria-label="Tiện ích ví">
+        {(Object.keys(walletTools) as WalletTool[]).map(tool =>
+          <button key={tool} onClick={() => openTool(tool)}><span><Icon name={tool}/></span>{walletTools[tool]}</button>)}
       </div>
       <button className="wallet-ask" onClick={() => ask()}><span><Icon name="wallet-ink"/></span><span><b>Hỏi Pay Agent</b><small>Nhắn hoặc nói với trợ lý</small></span><Icon name="mic"/></button>
       <div className="wallet-questions">{questions.map(question => <button key={question} onClick={() => ask(question)}>{question}</button>)}</div>
@@ -79,12 +80,16 @@ export function NoticeBanner({ notice, open, close }: { notice?: Notice; open: (
   </div>}</div>
 }
 
-export function Inbox({ back, open, agent, notices = [], openNotice }: { back: () => void; open: () => void; agent?: () => void; notices?: Notice[]; openNotice?: (notice: Notice) => void }) {
+export function Inbox({ back, open, agent, notices = [], openNotice, conversations = [], openChat, compose }: { back: () => void; open: () => void; agent?: () => void; notices?: Notice[]; openNotice?: (notice: Notice) => void; conversations?: Conversation[]; openChat?: (contact: Contact) => void; compose?: () => void }) {
   return <>
-    <AppHeader title="Tin nhắn" back={back}/>
+    <AppHeader title="Tin nhắn" back={back} action={compose && <button className="icon-button" aria-label="Tin nhắn mới" title="Tin nhắn mới" onClick={compose}><Icon name="add"/></button>}/>
     <div className="stack">{notices.map(notice => <button key={notice.id} className={'conversation' + (notice.read || notice.paid ? '' : ' highlighted')} onClick={() => openNotice?.(notice)}>
       <span aria-hidden="true">{notice.sender[0]}</span><span><b>{noticeTitle(notice)}</b><small>{notice.title} · {notice.paid ? '✓ Đã thanh toán' : money(notice.amount)} · Mô phỏng</small></span>
       <time>{new Date(notice.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</time></button>)}
+      {conversations.map(item => <button key={item.id} className={'conversation' + (item.unread ? ' highlighted' : '')} onClick={() => openChat?.(item)}>
+        <span aria-hidden="true">{item.name[0]}</span><span><b>{item.name}</b><small className="preview">{item.mine && 'Bạn: '}{item.text}</small></span>
+        <span className="conversation-side"><time>{new Date(item.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</time>
+          {item.unread > 0 && <span className="badge" aria-label={item.unread + ' tin mới'}>{item.unread}</span>}</span></button>)}
       <button className="conversation" aria-label="Linh" onClick={open}><span aria-hidden="true">L</span><span><b>Linh</b><small>Bạn gửi mình 85.000 ₫…</small></span><time>9:38</time></button></div>
     {agent && <button className="agent-float" aria-label="Mở Pay Agent" onClick={agent}><Icon name="wallet"/></button>}
   </>

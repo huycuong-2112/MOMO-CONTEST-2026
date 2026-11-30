@@ -7,7 +7,7 @@ SELECT debts.saved_at, debts.bill_id, debts.person_id, bills.title, bills.owner,
 FROM debts
 JOIN shares USING (session_id, bill_id, person_id)
 JOIN bills ON bills.session_id = debts.session_id AND bills.id = debts.bill_id
-WHERE debts.account_id = ? AND shares.status IN ('open', 'partial')
+WHERE debts.account_id = ? AND shares.account_id = debts.account_id AND shares.status IN ('open', 'partial')
 """
 
 
@@ -31,7 +31,7 @@ def _debt(row: Row) -> Debt:
 
 
 def open_for(conn: Connection, account_id: str) -> list[Debt]:
-    """Các khoản còn phải trả. Khoản đã trả đủ tự biến mất khỏi danh sách của cả hai máy."""
+    """Các khoản còn phải trả của đúng người có phần trong bill. Khoản đã trả đủ tự biến mất khỏi danh sách của cả hai máy."""
     return [_debt(row) for row in conn.execute(_SELECT, (account_id,))]
 
 

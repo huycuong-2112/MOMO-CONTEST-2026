@@ -13,31 +13,52 @@ from .splitting import allocate
 from .wallet import summarize
 
 
+_SELF = {"tôi", "mình", "tớ"}  # người đang dùng máy tự gọi mình
+
+
+def _unclear(message: str) -> AppError:
+    return AppError(422, "INTENT_UNCLEAR", message, "text")
+
+
 def draft_split(db: Database, agent: Agent, account: Account, body: AgentSplitIn) -> AgentSplitOut:
     plan, provider = agent.parse_split(body.text)
     if plan.clarification:
-        raise AppError(422, "INTENT_UNCLEAR", plan.clarification, "text")
-    amounts = {nfc(name).casefold(): 0 for name in plan.members}
-    for item in plan.items:
-        parts = allocate(item.amount, [participant.weight for participant in item.participants])
-        for participant, part in zip(item.participants, parts, strict=True):
-            amounts[nfc(participant.name).casefold()] += part
-    if min(amounts.values()) < 1:
-        raise AppError(422, "INTENT_UNCLEAR", "Số tiền quá nhỏ để chia cho từng người.", "text")
+        raise _unclear(plan.clarification)
+
+    def named(name: str) -> str:
+        return account.name if nfc(name).casefold() in _SELF else name
+
+    members = [named(name) for name in plan.members]
+    if len({nfc(name).casefold() for name in members}) != len(members):
+        raise _unclear(f"Tên {account.name} xuất hiện hai lần. Kiểm tra lại câu rồi thử lại.")
+    items = [(item.amount, [(named(part.name), part.weight) for part in item.participants]) for item in plan.items]
     with db.read() as conn:
         def available(name: str) -> bool:
-            named = accounts.by_name(conn, account.session_id, name)
-            return not named or named.id == account.id
+            user = accounts.by_name(conn, account.session_id, name)
+            return not user or user.id == account.id
 
-        # Ưu tiên chủ bill của bản nháp, rồi người dùng máy, rồi tên đầu tiên. Không chọn tên của người dùng khác.
-        owner = next((name for wanted in (body.owner, account.name) for name in plan.members
+        # Chủ bill là người dùng máy, có thể mang tên khác đã đặt trong bản nháp. Không chọn tên của người dùng khác.
+        owner = next((name for wanted in (body.owner, account.name) for name in members
                       if same_name(name, wanted) and available(name)), None)
         if not owner:
-            owner = plan.members[0] if available(plan.members[0]) else account.name
+            owner = body.owner if body.owner and available(body.owner) else account.name
+            # Chủ bill cũng chia chung. Chỉ tự thêm khi biết chắc phần của họ bằng những người khác.
+            shared = [parts for _, parts in items if len(parts) == len(members)]
+            if not shared or any(len({weight for _, weight in parts}) > 1 for parts in shared):
+                raise _unclear(f"Mình chưa rõ phần của {owner}. Thêm {owner} vào câu rồi thử lại.")
+            for parts in shared:
+                parts.insert(0, (owner, parts[0][1]))
+            members.insert(0, owner)
+    amounts = {nfc(name).casefold(): 0 for name in members}
+    for total, parts in items:
+        for (name, _), part in zip(parts, allocate(total, [weight for _, weight in parts]), strict=True):
+            amounts[nfc(name).casefold()] += part
+    if min(amounts.values()) < 1:
+        raise _unclear("Số tiền quá nhỏ để chia cho từng người.")
     people = [
         DraftPerson(id="lan" if same_name(name, "Lan") else f"person-{index}", name=name,
                     amount=amounts[nfc(name).casefold()], paid=same_name(name, owner) or same_name(name, account.name))
-        for index, name in enumerate(plan.members)
+        for index, name in enumerate(members)
     ]
     note = " · ".join(f"{item.name} {money(item.amount)}" for item in plan.items) if len(plan.items) > 1 else None
     return AgentSplitOut(title=plan.title.strip(), owner=owner, total=sum(item.amount for item in plan.items),

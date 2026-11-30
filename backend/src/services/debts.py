@@ -32,7 +32,6 @@ def save(db: Database, account: Account, bill_id: str, person_id: str) -> tuple[
     with db.write() as conn:
         accounts.refresh(conn, account)
         share = require_share(require_bill(conn, account, bill_id), person_id)
-        # Kiểm tra thẻ đã lưu trước, để các khoản mẫu trên máy Owner vẫn mở lại được.
         existing = debts.get_open(conn, account.id, bill_id, person_id)
         if existing:
             return debt_out(existing), False

@@ -33,14 +33,17 @@ class Bill:
     total: int
     occurred_at: str | None
     created_by: str | None
-    created_by_role: str | None
     shares: list[Share]
+
+    def role_of(self, account_id: str) -> str | None:
+        """Vai chỉ có nghĩa trong một bill: người tạo là Owner, người có phần là Payer."""
+        if self.created_by == account_id:
+            return "owner"
+        return "payer" if any(share.account_id == account_id for share in self.shares) else None
 
     def share(self, person_id: str) -> Share | None:
         return next((share for share in self.shares if share.person_id == person_id), None)
 
-
-_SELECT = "SELECT bills.*, accounts.role AS creator_role FROM bills LEFT JOIN accounts ON accounts.id = bills.created_by"
 
 
 def _bill(conn: Connection, row: Row) -> Bill:
@@ -49,19 +52,19 @@ def _bill(conn: Connection, row: Row) -> Bill:
     )
     return Bill(
         row["id"], row["title"], row["owner"], row["note"], row["total"], row["occurred_at"],
-        row["created_by"], row["creator_role"],
+        row["created_by"],
         [Share(s["bill_id"], s["person_id"], s["name"], s["amount"], s["paid_amount"], s["status"],
                s["reminders"], s["account_id"]) for s in shares],
     )
 
 
 def get(conn: Connection, session_id: str, bill_id: str) -> Bill | None:
-    row = conn.execute(f"{_SELECT} WHERE bills.session_id = ? AND bills.id = ?", (session_id, bill_id)).fetchone()
+    row = conn.execute("SELECT * FROM bills WHERE session_id = ? AND id = ?", (session_id, bill_id)).fetchone()
     return _bill(conn, row) if row else None
 
 
 def created_by(conn: Connection, account_id: str) -> list[Bill]:
-    rows = conn.execute(f"{_SELECT} WHERE bills.created_by = ? ORDER BY bills.seq", (account_id,)).fetchall()
+    rows = conn.execute("SELECT * FROM bills WHERE created_by = ? ORDER BY seq", (account_id,)).fetchall()
     return [_bill(conn, row) for row in rows]
 
 

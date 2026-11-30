@@ -6,7 +6,7 @@ from pydantic.alias_generators import to_camel
 
 from ..textutil import MAX_MONEY
 
-Role = Literal["owner", "payer"]
+BillRole = Literal["owner", "payer"]
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
 LongText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)]
 RequestText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
@@ -17,19 +17,12 @@ class Schema(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
 
-class SessionAccount(Schema):
-    token: str
-    name: str
-
-
 class SessionOut(Schema):
-    owner: SessionAccount
-    payer: SessionAccount
+    token: str  # quản lý người dùng và mở máy, không thuộc tài khoản nào
 
 
 class MeOut(Schema):
     name: str
-    role: Role
 
 
 Balance = Annotated[StrictInt, Field(ge=0, le=MAX_MONEY)]
@@ -51,7 +44,6 @@ class UserProfile(Schema):
 
 
 class ProfileOut(UserProfile):
-    role: Role
     balance: int
 
 
@@ -67,7 +59,6 @@ class UserUpdate(UserProfile):
 
 class UserOut(UserProfile):
     id: str
-    role: Role
     balance: int
     initial_balance: int
     bill_count: int
@@ -113,21 +104,45 @@ class SamplesOut(Schema):
     updated: int
 
 
-class PayerOut(Schema):
+class AccountOut(Schema):
     id: str
     name: str
     in_bills: bool
     unread: int
 
 
-class AccountOut(PayerOut):
-    role: Role
-
-
-class PayerToken(Schema):
+class AccountToken(Schema):
     id: str
     name: str
     token: str
+
+
+class ContactOut(Schema):
+    id: str
+    name: str
+
+
+class ConversationOut(ContactOut):
+    text: str  # tin nhắn cuối
+    mine: bool
+    unread: int
+    created_at: int
+
+
+class MessageIn(Schema):
+    text: RequestText
+
+
+class MessageOut(Schema):
+    id: int
+    mine: bool
+    text: str
+    read: bool
+    created_at: int
+
+
+class ReadIn(Schema):
+    last_id: Annotated[StrictInt, Field(ge=1, le=2**53)]
 
 
 class NotificationOut(Schema):
@@ -180,7 +195,7 @@ class BillOut(Schema):
     total: int
     people: list[PersonOut]
     occurred_at: str | None = None
-    created_by: Role | None = None
+    my_role: BillRole | None = None  # vai của người đang xem trong riêng bill này
 
 
 class PaymentData(Schema):
@@ -225,6 +240,27 @@ class WalletOut(Schema):
     balance: int
     incoming: int
     outgoing: int
+
+
+class TopUpIn(Schema):
+    amount: Money
+
+
+class TopUpOut(Schema):
+    transaction_id: str
+    amount: int
+    balance: int
+    simulated: Literal[True] = True
+
+
+class TransactionOut(Schema):
+    id: str
+    direction: Literal["in", "out"]
+    amount: int
+    title: str
+    counterparty: str | None = None  # bên kia của giao dịch, không có khi nạp tiền
+    bank: str | None = None  # ngân hàng và số tài khoản nhận, chỉ có khi chuyển ra
+    created_at: int
 
 
 # ---- Chuyển tiền
@@ -272,8 +308,15 @@ class PrepareExternalIn(Schema):
     memo: ShortText = ""
 
 
+class PrepareManualIn(Schema):
+    bank_name: Annotated[ShortText, Field(min_length=1, max_length=100)]
+    account_number: Annotated[ShortText, Field(min_length=1, max_length=40)]
+    amount: Money
+    memo: ShortText = ""
+
+
 class BankDetails(PaymentData):
-    # Chỉ có khi chuyển theo QR ngoài. Tên người nhận luôn là chưa xác minh.
+    # Chỉ có khi chuyển tới tài khoản ngân hàng (QR ngoài hoặc nhập tay). Tên người nhận luôn là chưa xác minh.
     bank_name: str | None = None
     account_number: str | None = None
     recipient_verified: Literal[False] | None = None

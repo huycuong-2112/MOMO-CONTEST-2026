@@ -6,7 +6,7 @@ from ..db import Database
 from ..errors import AppError, share_closed
 from ..repositories import accounts, bills, payments
 from ..repositories.accounts import Account
-from ..schemas.api import PrepareExternalIn, PrepareIn, PreparedPayment, QrInfo, Receipt
+from ..schemas.api import PrepareExternalIn, PrepareIn, PrepareManualIn, PreparedPayment, QrInfo, Receipt
 from ..textutil import find_amounts, fold, money, nfc
 from . import directory, vietqr
 from .bills import payment_for, require_bill, require_share
@@ -54,15 +54,15 @@ def prepare(db: Database, agent: Agent, account: Account, body: PrepareIn) -> Pr
     return PreparedPayment(**qr.model_dump(), payment_id=payment_id, provider=provider)
 
 
-def inspect_qr(db: Database, account: Account, payload: str) -> QrInfo:
+def inspect_qr(db: Database, session_id: str, payload: str, account_id: str = "") -> QrInfo:
     result = vietqr.read(payload)
     if isinstance(result, vietqr.Unsupported):
         return QrInfo(kind="unsupported", label=result.label, message=result.message)
     with db.read() as conn:
-        match = directory.find_recipient(conn, account.session_id, result)
+        match = directory.find_recipient(conn, session_id, result)
     differs = bool(match and result.recipient and fold(result.recipient).split() != fold(match["name"]).split())
     return QrInfo(
-        matched_name=match["name"] if match else None, is_self=True if match and match["id"] == account.id else None,
+        matched_name=match["name"] if match else None, is_self=True if match and match["id"] == account_id else None,
         name_differs=differs or None,
         kind="transfer", label=f"{result.bank_name} · {result.safe_account}", bank_name=result.bank_name,
         account_number=result.account_number, account_type="card" if result.is_card else "account",
@@ -83,20 +83,37 @@ def prepare_external(db: Database, account: Account, body: PrepareExternalIn) ->
     amount = qr.amount or body.amount
     if not amount:
         raise AppError(422, "AMOUNT_REQUIRED", "QR không có số tiền. Nhập số tiền cần chuyển.", "amount")
+    return _prepare_bank(db, account, qr, amount, qr.memo or body.memo, body.recipient or qr.recipient, "upload", "payload")
+
+
+def prepare_manual(db: Database, account: Account, body: PrepareManualIn) -> PreparedPayment:
+    """Chuyển tới ngân hàng và số tài khoản người dùng tự nhập."""
+    bank_bin = vietqr.find_bin(body.bank_name)
+    if not bank_bin:
+        raise AppError(422, "BANK_UNSUPPORTED", "Chọn một ngân hàng trong danh sách.", "bankName")
+    number = re.sub(r"\s", "", body.account_number)
+    if not re.fullmatch(r"[A-Za-z0-9]{4,32}", number):
+        raise AppError(422, "VALIDATION_ERROR", "Số tài khoản gồm 4 đến 32 chữ cái không dấu hoặc chữ số.", "accountNumber")
+    target = vietqr.Transfer(bank_bin, number, False, None, None, None)
+    return _prepare_bank(db, account, target, body.amount, body.memo, None, "manual", "accountNumber")
+
+
+def _prepare_bank(db: Database, account: Account, target: vietqr.Transfer, amount: int, memo: str | None,
+                  recipient: str | None, source: str, field: str) -> PreparedPayment:
     payment_id = str(uuid4())
     details = {
-        "memo": qr.memo or body.memo or "Chuyển tiền", "ref": "vietqr:" + qr.bank_bin,
-        "bank_name": qr.bank_name, "account_number": qr.safe_account,
+        "memo": memo or "Chuyển tiền", "ref": "vietqr:" + target.bank_bin,
+        "bank_name": target.bank_name, "account_number": target.safe_account,
     }
     with db.write() as conn:
         accounts.refresh(conn, account)
-        match = directory.find_recipient(conn, account.session_id, qr)
+        match = directory.find_recipient(conn, account.session_id, target)
         if match and match["id"] == account.id:
-            raise AppError(409, "SELF_TRANSFER", "Đây là tài khoản của bạn. Hãy chọn QR của người khác.", "payload")
+            raise AppError(409, "SELF_TRANSFER", "Đây là tài khoản của bạn. Hãy chọn tài khoản của người khác.", field)
         # Đã tìm thấy trong database thì luôn dùng tên đó, không dùng tên do trình duyệt gửi lên.
-        payee = match["name"] if match else body.recipient or qr.recipient or "Chưa có tên"
+        payee = match["name"] if match else recipient or "Chưa có tên"
         payments.insert_intent(conn, id=payment_id, session_id=account.session_id, account_id=account.id,
-                               payee=payee, amount=amount, source="upload",
+                               payee=payee, amount=amount, source=source,
                                payee_account_id=match["id"] if match else None, **details)
     return PreparedPayment(to=payee, amount=amount, payment_id=payment_id, provider="code",
                            recipient_verified=False, recipient_matched=True if match else None, **details)
@@ -125,7 +142,7 @@ def confirm(db: Database, account: Account, payment_id: str) -> Receipt:
                 bank_bin = intent["ref"].removeprefix("vietqr:")
                 match = directory.find(conn, account.session_id, bank_bin, intent["account_number"])
                 if not match or (match["id"], match["name"]) != (intent["payee_account_id"], intent["payee"]):
-                    raise AppError(409, "RECIPIENT_CHANGED", "Thông tin người nhận đã thay đổi. Đọc lại QR rồi thử lại.")
+                    raise AppError(409, "RECIPIENT_CHANGED", "Thông tin người nhận đã thay đổi. Tạo lại giao dịch rồi thử lại.")
                 receiver = match["id"]
             if current.balance < intent["amount"]:
                 raise AppError(409, "INSUFFICIENT_BALANCE", f"Số dư không đủ. Ví còn {money(current.balance)}.")

@@ -69,7 +69,7 @@ def test_payment_updates_share_wallets_and_debts_once(owner, payer):
     assert first.status_code == again.status_code == 200
     assert first.json() == again.json()
     assert payer.wallet() == {"balance": 1_130_000, "incoming": 0, "outgoing": 180_000}
-    assert owner.wallet() == {"balance": 1_370_000, "incoming": 120_000, "outgoing": 180_000}
+    assert owner.wallet() == {"balance": 1_370_000, "incoming": 120_000, "outgoing": 0}
     assert owner.get(f"/bills/{bill_id}").json()["people"][1] == {
         "id": "lan", "name": "Lan", "amount": 120_000, "paid": True, "reminders": 0}
     assert all(debt["billId"] != bill_id for debt in payer.get("/me/debts").json())
@@ -82,11 +82,10 @@ def test_paying_for_someone_else_is_allowed(payer):
     assert payer.confirm(prepared["paymentId"]).status_code == 200
 
 
-def test_sample_debt_disappears_from_both_phones_when_paid(owner, payer):
+def test_sample_debt_disappears_when_paid(payer):
     qr = {"to": "Linh", "amount": 120_000, "memo": "Vé xem phim", "ref": "phim:lan"}
     payer.confirm(payer.prepare(qr).json()["paymentId"])
-    for phone in (owner, payer):
-        assert [debt["billId"] for debt in phone.get("/me/debts").json()] == ["taxi"]
+    assert [debt["billId"] for debt in payer.get("/me/debts").json()] == ["taxi"]
 
 
 def test_insufficient_balance_changes_nothing(payer):

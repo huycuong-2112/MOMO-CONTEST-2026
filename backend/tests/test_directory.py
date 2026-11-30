@@ -3,8 +3,8 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from conftest import Phone, dinner, open_phones
-from test_users import by_name, edit, profile, restart
+from conftest import Phone, dinner, open_phones, start
+from test_users import by_name, edit, profile
 from test_vietqr import make_qr
 
 from src.services import vietqr
@@ -19,12 +19,12 @@ def prepare(phone, payload, **body):
 
 
 def user_qr(owner, name, **body):
-    return owner.post(f"/users/{by_name(owner, name)['id']}/qr", body)
+    return owner.control.post(f"/users/{by_name(owner, name)['id']}/qr", body)
 
 
 @pytest.fixture
 def filled(owner):
-    owner.post("/users/samples")
+    owner.control.post("/users/samples")
     return owner
 
 
@@ -71,17 +71,17 @@ def test_bank_and_account_must_both_match(filled, client):
 
 
 def test_card_numbers_are_never_matched(owner):
-    owner.post("/users", profile(bankName="Vietcombank", bankAccount="9704000000001234"))
+    owner.control.post("/users", profile(bankName="Vietcombank", bankAccount="9704000000001234"))
     assert inspect(owner, make_qr(number="9704000000001234"))["matchedName"] == "Nguyên"
     assert "matchedName" not in inspect(owner, make_qr(number="9704000000001234", service="QRIBFTTC"))
 
 
 def test_aliases_are_saved_as_one_bank_and_old_ambiguous_rows_match_nobody(owner, settings):
-    user = owner.post("/users", profile(bankName="vcb")).json()
+    user = owner.control.post("/users", profile(bankName="vcb")).json()
     assert user["bankName"] == "Vietcombank"
-    duplicate = owner.post("/users", {"name": "Khác", "balance": 0, "bankName": "Vietcombank", "bankAccount": "123456"})
+    duplicate = owner.control.post("/users", {"name": "Khác", "balance": 0, "bankName": "Vietcombank", "bankAccount": "123456"})
     assert duplicate.json()["code"] == "USER_DUPLICATE"
-    other = owner.post("/users", {"name": "Khác", "balance": 0}).json()
+    other = owner.control.post("/users", {"name": "Khác", "balance": 0}).json()
     with sqlite3.connect(settings.db_path) as conn:  # dữ liệu cũ, lưu trước khi app chuẩn hóa tên ngân hàng
         conn.execute("UPDATE accounts SET bank_name = 'VCB', bank_account = '123456' WHERE id = ?", (other["id"],))
     assert "matchedName" not in inspect(owner, make_qr(number="123456"))
@@ -107,17 +107,17 @@ def test_transfer_credits_matched_user_once_and_ignores_typed_name(filled, payer
     assert len({item["transactionId"] for item in results}) == 1
     assert results[0]["recipientMatched"] is True
     assert payer.wallet()["balance"] == 1_100_000
-    hung = filled.get(f"/users/{by_name(filled, 'Hùng')['id']}").json()
+    hung = filled.control.get(f"/users/{by_name(filled, 'Hùng')['id']}").json()
     assert hung["balance"] == 2_650_000
     assert [(item["direction"], item["amount"]) for item in hung["transactions"]] == [("in", 150_000)]
 
 
 def test_unknown_recipient_still_works_without_credit(filled, payer):
-    before = sum(item["balance"] for item in filled.get("/users").json())
+    before = sum(item["balance"] for item in filled.control.get("/users").json())
     prepared = prepare(payer, make_qr(amount=1_000), recipient="Anh Ba").json()
     assert prepared["to"] == "Anh Ba" and "recipientMatched" not in prepared
     payer.confirm(prepared["paymentId"])
-    assert sum(item["balance"] for item in filled.get("/users").json()) == before - 1_000
+    assert sum(item["balance"] for item in filled.control.get("/users").json()) == before - 1_000
 
 
 def test_cannot_transfer_to_self(filled, payer):
@@ -132,7 +132,7 @@ def test_changed_recipient_must_be_read_again(filled, payer, change):
     user = by_name(filled, "Hùng")
     prepared = prepare(payer, user_qr(filled, "Hùng", amount=1_000).json()["payload"]).json()
     if change == "delete":
-        filled.call("DELETE", f"/users/{user['id']}")
+        filled.control.call("DELETE", f"/users/{user['id']}")
     elif change == "swap":  # số tài khoản được chuyển cho người khác
         edit(filled, user, bankName="", bankAccount="")
         edit(filled, by_name(filled, "Trang"), bankName="Techcombank", bankAccount="DEMO000003")
@@ -150,9 +150,9 @@ def test_low_balance_changes_neither_side(filled, payer):
 
 
 # ---- Tạo QR
-def test_qr_needs_supported_bank_and_owner(owner, payer, client):
+def test_qr_needs_supported_bank_and_session_token(owner, payer, client):
     assert user_qr(owner, "Mai").json()["code"] == "BANK_REQUIRED"
-    owner.post("/users", profile(bankName="Ngân hàng lạ"))
+    owner.control.post("/users", profile(bankName="Ngân hàng lạ"))
     assert user_qr(owner, "Nguyên").json()["code"] == "BANK_UNSUPPORTED"
     edit(owner, by_name(owner, "Nguyên"), bankName="ACB")
     assert user_qr(owner, "Nguyên").json()["isSample"] is False
@@ -160,19 +160,19 @@ def test_qr_needs_supported_bank_and_owner(owner, payer, client):
     assert user_qr(owner, "Nguyên", memo="x" * 51).json()["code"] == "VALIDATION_ERROR"
     path = f"/users/{by_name(owner, 'Nguyên')['id']}/qr"
     other, _ = open_phones(client)
-    assert payer.post(path, {}).json()["code"] == "OWNER_REQUIRED"
-    assert other.post(path, {}).json()["code"] == "USER_NOT_FOUND"
-    assert "Techcombank" in owner.get("/users/banks").json()["banks"]
-    assert payer.get("/users/banks").json()["code"] == "OWNER_REQUIRED"
+    assert payer.post(path, {}).json()["code"] == "SESSION_TOKEN_REQUIRED"
+    assert other.control.post(path, {}).json()["code"] == "USER_NOT_FOUND"
+    assert "Techcombank" in owner.control.get("/users/banks").json()["banks"]
+    assert payer.get("/users/banks").json()["code"] == "SESSION_TOKEN_REQUIRED"
 
 
 # ---- Thông tin tùy chọn
 def test_extra_fields_are_saved_edited_and_kept_after_restart(client, owner):
     extra = [{"label": "Lớp", "value": "A1"}, {"label": "Địa chỉ", "value": "Đà Nẵng"}]
-    user = owner.post("/users", profile(extra=extra)).json()
+    user = owner.control.post("/users", profile(extra=extra)).json()
     assert user["extra"] == extra
     assert edit(owner, user, extra=extra[:1]).json()["extra"] == extra[:1]
-    new_owner, _ = restart(client, owner.token)
+    new_owner, _ = start(client, owner.session)
     assert by_name(new_owner, "Nguyên")["extra"] == extra[:1]
     assert by_name(owner, "Mai")["extra"] == []
 
@@ -183,7 +183,7 @@ def test_extra_fields_are_saved_edited_and_kept_after_restart(client, owner):
     [{"label": str(index), "value": "x"} for index in range(11)],
 ])
 def test_invalid_extra_fields(owner, extra):
-    response = owner.post("/users", profile(extra=extra))
+    response = owner.control.post("/users", profile(extra=extra))
     assert (response.status_code, response.json()["code"]) == (422, "VALIDATION_ERROR")
     assert response.json()["field"].startswith("extra")
 
@@ -193,13 +193,13 @@ def test_samples_complete_untouched_people_but_not_edited_ones(filled):
     people = [{"id": f"p{index}", "name": name, "amount": 1000} for index, name in enumerate(("Cường", "Quỳnh", "Riêng"))]
     filled.create_bill(dinner(total=3000, people=people))
     edit(filled, by_name(filled, "Riêng"), note="Đã nhập")
-    filled.post("/users", {"name": "Trùng", "balance": 0, "phone": "0900000101", "bankName": "ACB", "bankAccount": "DEMO000102"})
-    assert filled.post("/users/samples").json() == {"created": 0, "updated": 2}
-    assert filled.post("/users/samples").json() == {"created": 0, "updated": 0}
+    filled.control.post("/users", {"name": "Trùng", "balance": 0, "phone": "0900000101", "bankName": "ACB", "bankAccount": "DEMO000102"})
+    assert filled.control.post("/users/samples").json() == {"created": 0, "updated": 2}
+    assert filled.control.post("/users/samples").json() == {"created": 0, "updated": 0}
     cuong, quynh, private = (by_name(filled, name) for name in ("Cường", "Quỳnh", "Riêng"))
     assert (private["phone"], private["bankAccount"], private["note"]) == ("", "", "Đã nhập")
     assert cuong["balance"] == quynh["balance"] == 1_250_000
-    rows = filled.get("/users").json()
+    rows = filled.control.get("/users").json()
     phones = [row["phone"] for row in rows if row["phone"]]
     banks = [(row["bankName"], row["bankAccount"]) for row in rows if row["bankAccount"]]
     assert len(phones) == len(set(phones)) and len(banks) == len(set(banks))
@@ -210,7 +210,7 @@ def test_samples_complete_untouched_people_but_not_edited_ones(filled):
 
 def test_opened_phone_can_pay_another_database_user(filled):
     trang = by_name(filled, "Trang")
-    phone = Phone(filled.client, filled.post(f"/demo/payers/{trang['id']}/tokens").json()["token"])
+    phone = Phone(filled.client, filled.control.post(f"/demo/accounts/{trang['id']}/tokens").json()["token"])
     prepared = prepare(phone, user_qr(filled, "Bình").json()["payload"], amount=200_000).json()
     phone.confirm(prepared["paymentId"])
     assert (by_name(filled, "Trang")["balance"], by_name(filled, "Bình")["balance"]) == (3_000_000, 1_000_000)

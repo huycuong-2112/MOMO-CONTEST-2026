@@ -38,7 +38,7 @@ test('a user can be added, edited, used on a phone and deleted', async ({ page }
   await expect(dialog.getByRole('button', { name: /^Cường.*500\.000 ₫/ })).toBeVisible()
 
   await dialog.getByRole('button', { name: 'Mở máy' }).click()
-  const phone = page.getByRole('region', { name: 'Máy Payer Cường' })
+  const phone = page.getByRole('region', { name: 'Máy Cường', exact: true })
   await phone.getByRole('button', { name: 'Pay Agent', exact: true }).click()
   await expect(phone.getByText('500.000 ₫')).toBeVisible()
 
@@ -211,7 +211,7 @@ test('a downloaded user QR returns the name and account and pays that user', asy
   await dialog.getByRole('button', { name: 'Đóng Người dùng' }).click()
 
   await toggleUser(page, 'Mai')
-  const owner = page.getByRole('region', { name: 'Máy Owner' })
+  const owner = page.getByRole('region', { name: 'Máy Mai', exact: true })
   await owner.getByRole('button', { name: 'Pay Agent', exact: true }).click()
   await owner.getByRole('button', { name: 'Quét QR' }).click()
   await owner.locator('input[type=file]').setInputFiles(file)
@@ -228,7 +228,7 @@ test('a downloaded user QR returns the name and account and pays that user', asy
   await dialog.getByRole('button', { name: /^Hùng.*2\.650\.000 ₫/ }).click()
   await expect(dialog.getByRole('list', { name: 'Giao dịch gần đây' })).toContainText('+150.000 ₫')
   await dialog.getByRole('button', { name: 'Mở máy' }).click()
-  const hung = page.getByRole('region', { name: 'Máy Payer Hùng' })
+  const hung = page.getByRole('region', { name: 'Máy Hùng', exact: true })
   await hung.getByRole('button', { name: 'Pay Agent', exact: true }).click()
   await expect(hung.getByText('2.650.000 ₫')).toBeVisible()
   await hung.getByRole('button', { name: 'Quét QR' }).click()
@@ -417,8 +417,8 @@ test('several codes need a choice and a late result cannot fill another user', a
 
   let release = () => {}
   const gate = new Promise<void>(resolve => { release = resolve })
-  await page.route('**/payments/qr/inspect', async route => { await gate; await route.continue().catch(() => {}) })
-  const started = page.waitForRequest('**/payments/qr/inspect')
+  await page.route('**/users/qr/inspect', async route => { await gate; await route.continue().catch(() => {}) })
+  const started = page.waitForRequest('**/users/qr/inspect')
   await qrInput(dialog).setInputFiles(upload(await png(vietQr({ number: '3333000033' }))))
   await started
   await expect(dialog.getByRole('button', { name: 'Thêm vào database' })).toBeDisabled()
@@ -451,8 +451,8 @@ test('several users can be turned on and each phone shows its own saved informat
 
   for (const name of ['Cường', 'Lan', 'Mai']) await toggleUser(page, name)
   await expect(page.locator('section.device')).toHaveCount(3)
-  const cuong = page.getByRole('region', { name: 'Máy Payer Cường' })
-  const lan = page.getByRole('region', { name: 'Máy Payer Lan' })
+  const cuong = page.getByRole('region', { name: 'Máy Cường', exact: true })
+  const lan = page.getByRole('region', { name: 'Máy Lan', exact: true })
   await expect(cuong.getByRole('button', { name: 'Thông tin của Cường' })).toContainText('ACB · DEMO777')
   await expect(cuong.getByRole('button', { name: 'Thông tin của Cường' })).toContainText('3.456.000 ₫')
   await expect(lan.getByRole('button', { name: 'Thông tin của Lan' })).toContainText('Chưa có tài khoản ngân hàng')
@@ -488,7 +488,7 @@ test('a database user listed first in a bill becomes a payer, not its owner', as
   await owner.getByRole('button', { name: 'Xác nhận tạo bill' }).click()
   await expect(userToggles(page).getByRole('button', { name: 'Nguyên, 1 thông báo mới' })).toBeVisible()
   await toggleUser(page, 'Nguyên')
-  await expect(page.getByRole('region', { name: 'Máy Payer Nguyên' }).locator('.notice')).toContainText('Mai gửi bạn hóa đơn')
+  await expect(page.getByRole('region', { name: 'Máy Nguyên', exact: true }).locator('.notice')).toContainText('Mai gửi bạn hóa đơn')
 })
 for (const width of [1440, 1000, 390, 320]) {
   test('ten users and two phones fit ' + width + 'px', async ({ page }, info) => {

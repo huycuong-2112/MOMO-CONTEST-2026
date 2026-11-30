@@ -9,13 +9,14 @@ Tài liệu này ghi yêu cầu và hợp đồng API giữa frontend và backen
 | Chủ đề | Cách làm |
 | --- | --- |
 | Công nghệ | FastAPI, Python 3.12 và SQLite. Backend chạy ở cổng 8010. |
-| Phiên demo | Backend cấp một phiên gồm hai token: Owner là Mai, người trả mẫu là Lan. Người trả khác có tài khoản khi bill có tên họ được tạo, với số dư demo 1.250.000 ₫. Token của từng người trả được cấp khi Owner mở máy của họ. Frontend gửi `Authorization: Bearer <token>`. Backend xác định tài khoản từ token và không dùng vai trò do trình duyệt gửi. Owner mở được mọi máy người trả trong cùng phiên, nên đây là danh tính demo, không phải đăng nhập thật. |
-| Người dùng | Mỗi tài khoản có hồ sơ và số dư riêng. Chỉ Owner của phiên xem và sửa được. Tên, số điện thoại và tài khoản ngân hàng không được trùng trong phiên. Nhật ký không ghi thông tin cá nhân. Người dùng đã nhập hoặc sửa được chép sang phiên mới khi **Bắt đầu lại**. Phiên có những người này không bị dọn sau 7 ngày. |
-| Máy người trả | Lúc đầu không bật máy nào. Danh sách lấy từ mọi người dùng trong phiên, và có thể bật nhiều máy cùng lúc. Tên giống nhau, không phân biệt hoa thường, dùng chung một tài khoản trong phiên. Tắt rồi bật lại vẫn giữ màn đang xem. Hai kịch bản QR và ghi nợ mẫu sẽ mở máy Lan khi cần. |
-| Chủ bill | Phần mang tên chủ bill hoặc tên tài khoản tạo bill thuộc về người tạo bill. Các phần còn lại thuộc về người trả. Tên của một người dùng khác không được làm chủ bill, để tiền không vào nhầm tài khoản. Bill cần ít nhất một người trả. |
+| Phiên demo | Backend cấp một **token của phiên**, dùng để quản lý người dùng và mở máy. Token này không thuộc tài khoản nào. Mỗi máy có token riêng, được cấp khi mở máy đó. Frontend gửi `Authorization: Bearer <token>`, backend xác định tài khoản từ token. Phiên mới có sẵn Mai và Lan, hai người có quyền như nhau. Tên mới trong bill có tài khoản với số dư demo 1.250.000 ₫. Trình duyệt giữ token của phiên mở được mọi máy, nên đây là danh tính demo, không phải đăng nhập thật. Khi nâng cấp, token Owner cũ thành token của phiên, nên dữ liệu đang có vẫn dùng được. |
+| Vai Owner/Payer | Tài khoản không có vai cố định, vai chỉ tính theo từng bill. Người tạo bill là Owner, người khác có phần trong bill là Payer. Bill trả `myRole` là `owner` hoặc `payer` theo tài khoản đang xem. Người không tham gia thì không có trường này. |
+| Người dùng | Mỗi tài khoản có hồ sơ và số dư riêng. Chỉ token của phiên xem và sửa được danh sách. Tên, số điện thoại và tài khoản ngân hàng không được trùng trong phiên. Nhật ký không ghi thông tin cá nhân. Người dùng đã nhập hoặc sửa được chép sang phiên mới khi **Bắt đầu lại**. Phiên có những người này không bị dọn sau 7 ngày. |
+| Máy người dùng | Lúc đầu không bật máy nào. Danh sách lấy từ mọi người dùng trong phiên, và có thể bật nhiều máy cùng lúc. Tên giống nhau, không phân biệt hoa thường, dùng chung một tài khoản trong phiên. Tắt rồi bật lại vẫn giữ màn đang xem. Kịch bản QR và tạo bill dùng máy đang chọn, hoặc người đầu tiên nếu chưa bật máy nào. Kịch bản ghi nợ mở máy Lan, hoặc người còn nợ trong link bill. |
+| Chủ bill | Phần mang tên chủ bill hoặc tên tài khoản tạo bill thuộc về người tạo bill. Các phần còn lại thuộc về người trả. Tên của một người dùng khác không được làm chủ bill, để tiền không vào nhầm tài khoản. Bill cần ít nhất một người trả. Khi soạn bill, form và `POST /agent/split` tự thêm chủ bill vào danh sách chia nếu còn thiếu. Agent chỉ tự thêm khi các khoản chung được chia đều, nếu không thì trả `INTENT_UNCLEAR`. `POST /bills` lưu đúng danh sách được gửi lên. |
 | Thông báo | Người trả nhận thông báo khi có bill mới và khi được nhắc. Mở một thông báo sẽ đánh dấu đã đọc cả các thông báo cũ hơn của cùng phần tiền. Phần đã trả đủ không còn tính là thông báo mới. Mọi thông báo đều là mô phỏng. |
 | Phạm vi dữ liệu | Dữ liệu tách riêng theo phiên. Link bill chỉ mở được trong cùng hồ sơ trình duyệt. Việc chia sẻ ra ngoài phiên chưa được hỗ trợ. |
-| Quyền ghi nợ | Mỗi phần được gắn với tài khoản có cùng tên. Tài khoản mới cũng nhận phần còn phải trả trùng tên trong bill mẫu. Lưu phần của người khác trả `SHARE_NOT_ALLOWED`. Thẻ mẫu đã có vẫn mở lại được. Trả hộ người khác qua QR được phép. |
+| Quyền ghi nợ | Mỗi phần được gắn với tài khoản có cùng tên. Tài khoản mới cũng nhận phần còn phải trả trùng tên trong bill mẫu. Lưu phần của người khác trả `SHARE_NOT_ALLOWED`. **Cần trả** chỉ hiện phần của chính tài khoản đó, nên hai khoản mẫu chỉ có trên máy Lan. Trả hộ người khác qua QR được phép. |
 | Xác nhận chuyển | Không dùng PIN. Bước chuẩn bị chỉ kiểm tra. Tiền mô phỏng chỉ bị trừ khi người dùng bấm **Xác nhận chuyển**. |
 | QR và giọng nói | Trình duyệt đọc QR và chuyển giọng nói thành chữ. Với QR của bill, backend đối chiếu người nhận, số tiền còn lại và nội dung. QR khác được xử lý như chuyển khoản thường. |
 | QR ngoài | Trình duyệt đọc ảnh và chỉ gửi nội dung QR. Backend kiểm tra CRC, cấu trúc, ngân hàng và loại dịch vụ theo VietQR. CRC phát hiện mã bị lỗi nhưng không chứng minh người nhận đáng tin. Số tiền và nội dung có sẵn bị khóa. Giao dịch này không dùng để đối soát bill. Số thẻ chỉ lưu 4 số cuối. Backend tìm người nhận trong phiên theo cả ngân hàng và số tài khoản. Nếu có đúng một người khớp, backend dùng tên trong database và cộng tiền demo cho người đó. Trước khi chuyển, backend kiểm tra lại thông tin người nhận. `recipientVerified` luôn là `false`, vì khớp database không phải là xác minh với ngân hàng. |
@@ -24,17 +25,18 @@ Tài liệu này ghi yêu cầu và hợp đồng API giữa frontend và backen
 
 ### API
 
-Mọi đường dẫn bắt đầu bằng `/api/v1`. Trừ `POST /demo/sessions` và `GET /health`, các API đều cần token. Xem kiểu dữ liệu đầy đủ tại `http://127.0.0.1:8010/docs`.
+Mọi đường dẫn bắt đầu bằng `/api/v1`. Trừ `POST /demo/sessions` và `GET /health`, các API đều cần token. Nhóm `/users`, `/demo/accounts` và `DELETE /demo/session` dùng token của phiên. Các API còn lại dùng token của máy. Xem kiểu dữ liệu đầy đủ tại `http://127.0.0.1:8010/docs`.
 
 | Endpoint | Việc làm |
 | --- | --- |
-| `POST /demo/sessions` · `DELETE /demo/session` | Tạo hoặc xóa phiên demo. Khi tạo, có thể gửi token Owner của phiên cũ để chép người dùng. Chỉ xóa phiên cũ sau khi đã lưu phiên mới |
-| `GET /demo/me` | Tên và vai trò của tài khoản hiện tại |
+| `POST /demo/sessions` · `DELETE /demo/session` | Tạo hoặc xóa phiên demo. Khi tạo, có thể gửi token của phiên cũ để chép người dùng. Chỉ xóa phiên cũ sau khi đã lưu phiên mới |
+| `GET /demo/me` | Tên của tài khoản hiện tại |
 | `GET /users` · `POST /users` | Xem danh sách hoặc thêm người dùng |
 | `GET /users/{userId}` | Hồ sơ, tổng phải thu, chưa trả và 10 giao dịch gần nhất. `payable` gồm cả phần chưa bấm **Ghi nợ** |
 | `PUT /users/{userId}` · `DELETE /users/{userId}` | Sửa hoặc xóa người dùng. Gửi toàn bộ hồ sơ khi sửa, gồm cả `extra` dạng `[{"label", "value"}]`. Nếu đổi `balance`, phải gửi `expectedBalance` là số dư lúc mở form |
 | `GET /users/banks` | Các ngân hàng được hỗ trợ |
 | `POST /users/{userId}/qr` | Tạo nội dung VietQR, có thể kèm `amount` và `memo`. Không lưu dữ liệu |
+| `POST /users/qr/inspect` | Giống `POST /payments/qr/inspect` nhưng dùng token của phiên, để điền form người dùng |
 | `POST /users/samples` | Thêm người mẫu, điền ô trống của người trùng tên và của người chưa từng được sửa. Gọi lại không tạo người trùng tên |
 | `GET /bills/{billId}` | Mở bill |
 | `POST /bills/split` | Chia đều tổng tiền |
@@ -44,15 +46,23 @@ Mọi đường dẫn bắt đầu bằng `/api/v1`. Trừ `POST /demo/sessions`
 | `GET /me/bills` | Danh sách Cần thu |
 | `PUT /me/debts/{billId}/{personId}` · `GET /me/debts?sort=recent` | Ghi nợ và xem Cần trả |
 | `GET /me/wallet` | Số dư, tổng cần thu và cần trả |
-| `GET /demo/accounts` | Mọi người dùng có thể bật máy, kèm `role` và số thông báo chưa đọc. Chỉ Owner dùng được |
+| `GET /demo/accounts` | Mọi người dùng có thể bật máy, gồm `id`, `name`, `inBills` và `unread` (thông báo và tin nhắn chưa đọc). Cần token của phiên |
+| `POST /me/qr` | QR nhận tiền của chính tài khoản, có thể kèm `amount` và `memo` |
+| `POST /me/top-ups` | Nạp `amount` vào số dư, bắt buộc có header `Idempotency-Key`. Gửi lại cùng mã chỉ cộng một lần. Cũng tăng số dư dùng khi **Bắt đầu lại** |
+| `GET /me/transactions` | 100 giao dịch mới nhất gồm `direction` (`in` hoặc `out`), `amount`, `title` và `createdAt`, có thể có `counterparty` và `bank`. Frontend tự lọc theo lúc mở web |
 | `GET /me/profile` | Hồ sơ và số dư của chính tài khoản hiện tại |
-| `GET /demo/payers` | Danh sách người trả gồm `id`, `name`, `inBills` và `unread`. Chỉ Owner dùng được |
-| `POST /demo/payers/{payerId}/tokens` | Cấp token để mở máy của một người trả. Chỉ Owner dùng được |
+| `POST /demo/accounts/{accountId}/tokens` | Cấp token để mở máy của một người. Cần token của phiên |
 | `GET /me/notifications` | 50 thông báo mới nhất. `kind` là `bill` hoặc `reminder`, `amount` là số tiền còn phải trả |
 | `POST /me/notifications/{id}/read` | Đánh dấu đã đọc, trả `204` |
+| `GET /me/contacts` | `id` và `name` của những người khác trong phiên |
+| `GET /me/conversations` | Các cuộc trò chuyện đã có tin, mới nhất đứng trước, gồm `id`, `name`, `text`, `mine`, `unread` và `createdAt` |
+| `GET /me/conversations/{userId}/messages` | 200 tin mới nhất với một người, xếp từ cũ đến mới |
+| `POST /me/conversations/{userId}/messages` | Gửi `text` (tối đa 1.000 ký tự), bắt buộc có header `Idempotency-Key`. `201` khi tạo mới, `200` khi gửi lại |
+| `POST /me/conversations/{userId}/read` | Đánh dấu đã đọc các tin nhận được tới `lastId`, trả `204` |
 | `POST /payments/prepare` | Gửi `qr`, `request` và `source` (`messages`, `utilities`, `bill` hoặc `upload`), nhận thẻ xác nhận có `paymentId` |
 | `POST /payments/qr/inspect` | Gửi `payload` đọc từ ảnh. Trả `kind` là `transfer` hoặc `unsupported`, kèm thông tin ngân hàng hoặc lý do chưa hỗ trợ. Có thể có `matchedName`, `isSelf` và `nameDiffers`. Không lưu dữ liệu |
 | `POST /payments/external/prepare` | Gửi lại `payload`, có thể kèm `recipient`, `amount` và `memo`. Backend đọc lại QR rồi trả thẻ có `paymentId`, `bankName`, `accountNumber` và `recipientVerified: false`. Có `recipientMatched: true` nếu tên lấy từ database, khi đó `recipient` gửi lên không được dùng |
+| `POST /payments/manual/prepare` | Gửi `bankName`, `accountNumber`, `amount` và `memo`. Trả thẻ xác nhận giống QR ngoài và tìm người nhận theo cùng cách. Chưa trừ tiền |
 | `POST /payments/{paymentId}/confirm` | Nhận biên lai có `transactionId` và `simulated: true`. Gửi lại sẽ nhận biên lai cũ |
 | `POST /agent/split` · `POST /agent/messages` | Tạo bản nháp từ câu nói, trả lời câu hỏi về ví |
 | `POST /simulator/incoming` | Giả lập tiền về với `txnId`, `amount` và `content`. Chưa có màn hình dùng API này |
@@ -72,14 +82,15 @@ Lỗi có dạng `{"code", "message"}` và có thể có thêm `field`. Ngoài c
 | HTTP | `code` | Ý nghĩa |
 | --- | --- | --- |
 | `403` | `BILL_NOT_ALLOWED` | Không phải người tạo bill |
-| `403` | `OWNER_REQUIRED` | Chỉ Owner mới quản lý người dùng và mở máy người trả |
-| `404` | `PAYER_NOT_FOUND` | Không có người trả này trong phiên |
+| `403` | `SESSION_TOKEN_REQUIRED` | Cần token của phiên, token của một máy không dùng được |
 | `404` | `NOTIFICATION_NOT_FOUND` | Không có thông báo này trong tài khoản hiện tại |
 | `404` | `USER_NOT_FOUND` | Không có người dùng này trong phiên |
 | `409` | `USER_DUPLICATE` | Trùng tên, số điện thoại hoặc tài khoản ngân hàng |
 | `409` | `USER_IN_USE` | Không được đổi tên hoặc xóa người dùng này |
 | `422` | `BANK_REQUIRED` · `BANK_UNSUPPORTED` | Thiếu ngân hàng và STK, hoặc chưa tạo được QR cho ngân hàng này |
-| `409` | `SELF_TRANSFER` | QR ngoài là của chính người chuyển |
+| `422` | `SELF_MESSAGE` | Không thể nhắn tin cho chính mình |
+| `409` | `SELF_TRANSFER` | Tài khoản nhận là của chính người chuyển |
+| `422` | `BALANCE_LIMIT` | Số dư sau khi nạp vượt quá 1.000 tỷ đồng |
 | `409` | `RECIPIENT_CHANGED` | Thông tin người nhận đã đổi sau khi tạo thẻ xác nhận |
 | `409` | `BALANCE_CHANGED` | Số dư đã thay đổi sau khi mở form |
 | `404` | `PAYMENT_NOT_FOUND` | Không có yêu cầu chuyển tiền này |

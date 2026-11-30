@@ -27,10 +27,10 @@ export const userToggles = (page: Page) => page.getByRole('group', { name: 'Bậ
 /** Bật hoặc tắt máy của một người. Tên có thể kèm số thông báo mới. */
 export const toggleUser = (page: Page, name: string) =>
   userToggles(page).getByRole('button', { name: new RegExp('^' + name + '($|,)') }).click()
-/** Bật máy Owner và mở bản nháp bill mẫu. */
+/** Bật máy một người và mở bản nháp bill mẫu. */
 export async function openDraft(page: Page, name = 'Mai') {
   await toggleUser(page, name)
-  const phone = page.getByRole('region', { name: 'Máy Owner' })
+  const phone = page.getByRole('region', { name: 'Máy ' + name, exact: true })
   await phone.getByRole('button', { name: 'Pay Agent', exact: true }).click()
   await phone.getByRole('button', { name: 'Tạo bill', exact: true }).click()
   await phone.getByRole('button', { name: 'Nhập tay', exact: true }).click()

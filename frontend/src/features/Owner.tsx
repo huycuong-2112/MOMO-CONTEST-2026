@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AppHeader, Icon } from '../components/ui'
 import { AgentSheet, Inbox } from './PhoneHome'
-import { demoApi, money, newDraft, newRequestKey, remaining, withOwner, withPeople, type Bill, type Person } from '../lib/demo'
+import { demoApi, money, newDraft, newRequestKey, ownName, remaining, roleText, withOwner, withPeople, type Bill, type Person } from '../lib/demo'
 import { listen } from '../lib/speech'
 import { useDemoRequest } from './useDemoRequest'
 import { useLiveData } from './useLiveData'
@@ -174,11 +174,13 @@ export function BillManager({ account, name, others, bill, empty, back, update }
         <label>Người chia<input key={draft.id + choosingInput} placeholder="Thêm người chia" defaultValue={choosingInput ? '' : draft.people.map(person => person.name).join(', ')} onBlur={event => {
           if (choosingInput && !event.target.value.trim()) return
           if (event.target.value === draft.people.map(person => person.name).join(', ')) return
-          const names = event.target.value.split(',').map(item => item.trim()).filter(Boolean)
+          const names = event.target.value.split(',').map(item => ownName(item.trim(), name)).filter(Boolean)
           const next = withPeople(draft, names, name, others)
           const unique = new Set(names.map(item => item.normalize('NFC').toLocaleLowerCase('vi'))).size === names.length
-          if (unique && next.people.some(person => !person.paid)) { setDraft(next); request.setError('') }
-          else { event.target.value = draft.people.map(person => person.name).join(', '); request.setError('Nhập ít nhất một người trả. Các tên cần khác nhau và cách nhau bằng dấu phẩy.') }
+          if (unique && next.people.some(person => !person.paid)) {
+            setDraft(next); request.setError('')
+            event.target.value = next.people.map(person => person.name).join(', ')
+          } else { event.target.value = draft.people.map(person => person.name).join(', '); request.setError('Nhập ít nhất một người trả. Các tên cần khác nhau và cách nhau bằng dấu phẩy.') }
         }}/></label>
         {!choosingInput && <small>Chủ bill: {draft.owner} · Người trả: {draft.people.filter(person => !person.paid).map(person => person.name).join(', ')}</small>}
         {/* Cần key riêng: nếu React dùng lại nút này làm nút gửi, một lần bấm sẽ gửi luôn form. */}
@@ -194,6 +196,7 @@ export function BillManager({ account, name, others, bill, empty, back, update }
             <div><small>Ghi chú khoản chi</small><p>{draft.note || '—'}</p></div></> : <>
             <div className="split"><span>Tổng bill</span><strong className="amount">{money(draft.total)}</strong></div>
             <div className="split"><span>Còn phải thu</span><strong>{money(outstanding)}</strong></div></>}
+          {view === 'bill' && draft.myRole && <div><span className="role">{roleText[draft.myRole]}</span></div>}
           <div className="split"><span>Chủ bill</span><b>{draft.owner} (bạn)</b></div>
           <div className="split"><span>Thời gian chi</span><b>{displayField('occurredAt')}</b></div>
         </div>

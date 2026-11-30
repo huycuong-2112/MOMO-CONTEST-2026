@@ -11,7 +11,7 @@ from ..repositories.accounts import Account
 from ..repositories.bills import Bill, Share
 from ..schemas.api import BillCreated, BillIn, BillOut, PaymentData, PersonOut
 from ..textutil import MAX_MONEY, same_name
-from .payers import ensure_payer
+from .phones import ensure_account
 
 _PERSON_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")  # không có dấu ":" vì mã thanh toán là billId:personId
 
@@ -24,7 +24,7 @@ def payment_for(bill: Bill, share: Share) -> PaymentData:
     return PaymentData(to=bill.owner, amount=share.remaining, memo=bill.title, ref=f"{bill.id}:{share.person_id}")
 
 
-def bill_out(bill: Bill) -> BillOut:
+def bill_out(bill: Bill, account: Account) -> BillOut:
     people = []
     for share in bill.shares:
         unusual = share.status in ("partial", "overpaid")
@@ -33,7 +33,7 @@ def bill_out(bill: Bill) -> BillOut:
             status=share.status if unusual else None, paid_amount=share.paid_amount if unusual else None,
         ))
     return BillOut(id=bill.id, title=bill.title, owner=bill.owner, note=bill.note, total=bill.total, people=people,
-                   occurred_at=bill.occurred_at, created_by=bill.created_by_role)
+                   occurred_at=bill.occurred_at, my_role=bill.role_of(account.id))
 
 
 def require_bill(conn: Connection, account: Account, bill_id: str) -> Bill:
@@ -57,12 +57,12 @@ def _require_creator(bill: Bill, account: Account) -> None:
 
 def get(db: Database, account: Account, bill_id: str) -> BillOut:
     with db.read() as conn:
-        return bill_out(require_bill(conn, account, bill_id))
+        return bill_out(require_bill(conn, account, bill_id), account)
 
 
 def created(db: Database, account: Account) -> list[BillOut]:
     with db.read() as conn:
-        return [bill_out(bill) for bill in bills.created_by(conn, account.id)]
+        return [bill_out(bill, account) for bill in bills.created_by(conn, account.id)]
 
 
 def link(db: Database, account: Account, bill_id: str) -> str:
@@ -124,13 +124,13 @@ def create(db: Database, account: Account, draft: BillIn, key: str) -> tuple[Bil
             shares = []
             for person in draft.people:
                 creator = _is_creator(draft, account, person.name)
-                member = account if creator else ensure_payer(conn, account.session_id, person.name)
+                member = account if creator else ensure_account(conn, account.session_id, person.name)
                 shares.append(Share(
                     bill_id, person.id, person.name, person.amount, person.amount if person.paid else 0,
                     "paid" if person.paid else "open", 0, member.id,
                 ))
             bill = Bill(bill_id, draft.title, draft.owner, draft.note, draft.total, draft.occurred_at or None,
-                        account.id, account.role, shares)
+                        account.id, shares)
             bills.insert(conn, account.session_id, bill)
             for share in shares:
                 if share.account_id != account.id and not share.closed:
@@ -138,7 +138,7 @@ def create(db: Database, account: Account, draft: BillIn, key: str) -> tuple[Bil
             bills.save_key(conn, account.id, key, request_hash, bill_id)
             accounts.audit(conn, account, "bill_created", bill_id=bill_id, total=bill.total)
     payments = {share.person_id: payment_for(bill, share) for share in bill.shares if not share.closed}
-    return BillCreated(bill=bill_out(bill), link=share_path(bill.id), payments=payments), not saved
+    return BillCreated(bill=bill_out(bill, account), link=share_path(bill.id), payments=payments), not saved
 
 
 def remind(db: Database, account: Account, bill_id: str, person_id: str) -> BillOut:
@@ -153,4 +153,4 @@ def remind(db: Database, account: Account, bill_id: str, person_id: str) -> Bill
         if share.account_id and share.account_id != account.id:
             notifications.add(conn, account.session_id, share, "reminder")
         accounts.audit(conn, account, "reminder_sent", bill_id=bill_id, person_id=person_id, channel="simulated")
-        return bill_out(require_bill(conn, account, bill_id))
+        return bill_out(require_bill(conn, account, bill_id), account)

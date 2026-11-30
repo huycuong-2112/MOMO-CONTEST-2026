@@ -1,27 +1,31 @@
-import { api, notifyDataChange, resetSession } from './api'
+import { api, control, notifyDataChange, resetSession } from './api'
 
-export type Role = 'owner' | 'payer'
+/** Vai chỉ có trong từng bill: người tạo là Owner, người có phần cần trả là Payer. */
+export type BillRole = 'owner' | 'payer'
 export type Source = 'messages' | 'utilities'
 export type PaymentSource = Source | 'bill' | 'upload'
 export type Sort = 'recent' | 'oldest' | 'amount' | 'reminders'
 // status và paidAmount chỉ có khi phần tiền được trả thiếu hoặc trả dư.
 export type Person = { id: string; name: string; amount: number; paid: boolean; reminders: number; status?: 'partial' | 'overpaid'; paidAmount?: number }
-export type Bill = { id: string; title: string; owner: string; note: string; total: number; people: Person[]; occurredAt?: string; createdBy?: Role }
+export type Bill = { id: string; title: string; owner: string; note: string; total: number; people: Person[]; occurredAt?: string; myRole?: BillRole }
 export type Debt = { id: string; billId: string; personId: string; title: string; recipient: string; amount: number; savedAt: number; reminders: number }
 export type Payment = { to: string; amount: number; memo: string; ref: string }
-// Thông tin ngân hàng chỉ có khi chuyển theo QR ngoài.
+// Thông tin ngân hàng chỉ có khi chuyển theo QR ngoài hoặc nhập tay.
 export type PreparedPayment = Payment & { paymentId: string; bankName?: string; accountNumber?: string; recipientVerified?: false; recipientMatched?: true }
 export type QrInfo = { kind: 'transfer' | 'unsupported'; label: string; message?: string; bankName?: string; accountNumber?: string; accountType?: 'account' | 'card'; amount?: number; memo?: string; recipient?: string; matchedName?: string; isSelf?: true; nameDiffers?: true }
 export type Receipt = PreparedPayment & { transactionId: string; simulated: true }
 export type WalletSummary = { balance: number; incoming: number; outgoing: number }
-export type Payer = { id: string; name: string; inBills: boolean; unread: number }
-export type PhoneUser = Payer & { role: Role }
-export type Profile = UserProfile & { role: Role; balance: number }
+export type PhoneUser = { id: string; name: string; inBills: boolean; unread: number }
+export type Contact = { id: string; name: string }
+export type Conversation = Contact & { text: string; mine: boolean; unread: number; createdAt: number }
+export type ChatMessage = { id: number; mine: boolean; text: string; read: boolean; createdAt: number }
+export type Transaction = { id: string; direction: 'in' | 'out'; amount: number; title: string; counterparty?: string; bank?: string; createdAt: number }
+export type Profile = UserProfile & { balance: number }
 export type Notice = { id: number; kind: 'bill' | 'reminder'; billId: string; personId: string; title: string; sender: string; amount: number; paid: boolean; read: boolean; createdAt: number }
 export type UserProfile = { name: string; phone: string; email: string; bankName: string; bankAccount: string; note: string; extra: { label: string; value: string }[] }
 export type UserQrData = { payload: string; bankName: string; accountNumber: string; amount: number | null; memo: string; isSample: boolean }
 export type User = UserProfile & {
-  id: string; role: Role; balance: number; initialBalance: number; billCount: number; transactionCount: number
+  id: string; balance: number; initialBalance: number; billCount: number; transactionCount: number
   receivable: number; payable: number; canRename: boolean; canDelete: boolean
 }
 export type UserDetail = User & { transactions: { id: string; direction: 'in' | 'out'; amount: number; content: string; createdAt: number }[] }
@@ -35,11 +39,10 @@ export const payments: Record<Source, Payment> = {
 const person = (id: string, name: string, amount: number, paid = false): Person => ({ id, name, amount, paid, reminders: 0 })
 export const coffee: Bill = { id: 'ca-phe', title: 'Cà phê', owner: 'Linh', note: 'Chia đều cho ba người', total: 255000,
   people: [{ ...person('lan', 'Lan', 85000), reminders: 3 }, person('linh', 'Linh', 85000, true), person('minh', 'Minh', 85000)] }
-export const ownerName = 'Mai'
-export const samplePayer = 'Lan'
+export const sampleName = 'Lan' // người có phần trong các bill mẫu
 export const sameName = (left: string, right: string) =>
   left.normalize('NFC').trim().toLocaleLowerCase('vi') === right.normalize('NFC').trim().toLocaleLowerCase('vi')
-export function newDraft(creator = ownerName, others: string[] = []): Bill {
+export function newDraft(creator = 'Mai', others: string[] = []): Bill {
   // Ưu tiên người đã có trong database, thiếu thì dùng tên mẫu.
   const names = [creator]
   for (const name of [...others, 'Mai', 'Lan', 'Minh']) if (names.length < 3 && !names.some(item => sameName(item, name))) names.push(name)
@@ -50,14 +53,18 @@ export function newDraft(creator = ownerName, others: string[] = []): Bill {
 export function withOwner(draft: Bill, owner: string, creator: string): Bill {
   return { ...draft, owner, people: draft.people.map(item => ({ ...item, paid: sameName(item.name, owner) || sameName(item.name, creator) })) }
 }
-/** Chủ bill là người dùng máy. Tên đầu tiên chỉ được làm chủ bill khi chưa phải một người dùng khác (`others`). */
+/** "tôi" hoặc tên người dùng máy viết khác hoa thường đều đổi thành đúng tên tài khoản. */
+export const ownName = (name: string, creator: string) => [creator, 'tôi', 'mình', 'tớ'].some(word => sameName(word, name)) ? creator : name
+/** Chủ bill là người dùng máy và luôn có phần chia. Danh sách thiếu chủ bill thì tự thêm vào đầu. */
 export function withPeople(draft: Bill, names: string[], creator: string, others: string[]): Bill {
   const available = (name: string) => !others.some(other => sameName(other, name))
-  const owner = names.find(name => sameName(name, draft.owner) && available(name)) ?? names.find(name => sameName(name, creator)) ??
-    (names.length > 1 && available(names[0]) ? names[0] : creator)
-  return withOwner({ ...draft, people: names.map((name, index) => person(sameName(name, 'Lan') ? 'lan' : 'person-' + index, name, 0)) }, owner, creator)
+  const listed = names.find(name => sameName(name, draft.owner) && available(name)) ?? names.find(name => sameName(name, creator))
+  const owner = listed ?? (draft.owner && available(draft.owner) ? draft.owner : creator)
+  const members = listed ? names : [owner, ...names]
+  return withOwner({ ...draft, people: members.map((name, index) => person(sameName(name, 'Lan') ? 'lan' : 'person-' + index, name, 0)) }, owner, creator)
 }
 
+export const roleText: Record<BillRole, string> = { owner: 'Bạn là Owner của bill này', payer: 'Bạn là Payer của bill này' }
 /** Số tiền còn phải trả của một phần. */
 export const remaining = (share: Person) => share.paid ? 0 : share.amount - (share.paidAmount ?? 0)
 export function paymentFor(bill: Bill, share: Person): Payment {
@@ -78,43 +85,63 @@ async function change<T>(request: Promise<T>) {
 
 export const demoApi = {
   reset: resetSession,
-  /** Mọi người dùng trong database. Tài khoản Owner dùng mã 'owner' để chọn token. */
-  async phones(signal: AbortSignal): Promise<PhoneUser[]> {
-    const users = await api<PhoneUser[]>('owner', 'GET', '/demo/accounts', { signal })
-    return users.map(user => user.role === 'owner' ? { ...user, id: 'owner' } : user)
+  /** Mọi người dùng trong database. Ai cũng bật máy được như nhau. */
+  phones(signal: AbortSignal) {
+    return api<PhoneUser[]>(control, 'GET', '/demo/accounts', { signal })
   },
   profile(signal: AbortSignal, account: string) {
     return api<Profile>(account, 'GET', '/me/profile', { signal })
   },
   users(signal: AbortSignal) {
-    return api<User[]>('owner', 'GET', '/users', { signal })
+    return api<User[]>(control, 'GET', '/users', { signal })
   },
   user(id: string, signal: AbortSignal) {
-    return api<UserDetail>('owner', 'GET', '/users/' + part(id), { signal })
+    return api<UserDetail>(control, 'GET', '/users/' + part(id), { signal })
   },
   createUser(body: UserProfile & { balance: number }, signal: AbortSignal) {
-    return change(api<User>('owner', 'POST', '/users', { body, signal }))
+    return change(api<User>(control, 'POST', '/users', { body, signal }))
   },
   updateUser(id: string, body: UserProfile & { balance?: number; expectedBalance?: number }, signal: AbortSignal) {
-    return change(api<User>('owner', 'PUT', '/users/' + part(id), { body, signal }))
+    return change(api<User>(control, 'PUT', '/users/' + part(id), { body, signal }))
   },
   deleteUser(id: string, signal: AbortSignal) {
-    return change(api<void>('owner', 'DELETE', '/users/' + part(id), { signal }))
+    return change(api<void>(control, 'DELETE', '/users/' + part(id), { signal }))
   },
   async banks(signal: AbortSignal) {
-    return (await api<{ banks: string[] }>('owner', 'GET', '/users/banks', { signal })).banks
+    return (await api<{ banks: string[] }>(control, 'GET', '/users/banks', { signal })).banks
   },
   userQr(id: string, body: { amount?: number; memo: string }, signal: AbortSignal) {
-    return api<UserQrData>('owner', 'POST', '/users/' + part(id) + '/qr', { body, signal })
+    return api<UserQrData>(control, 'POST', '/users/' + part(id) + '/qr', { body, signal })
+  },
+  /** Đọc QR để điền form người dùng, không dùng máy của ai. */
+  inspectUserQr(payload: string, signal: AbortSignal) {
+    return api<QrInfo>(control, 'POST', '/users/qr/inspect', { body: { payload }, signal })
   },
   fillUsers(signal: AbortSignal) {
-    return change(api<{ created: number; updated: number }>('owner', 'POST', '/users/samples', { signal }))
+    return change(api<{ created: number; updated: number }>(control, 'POST', '/users/samples', { signal }))
   },
   notices(signal: AbortSignal, account: string) {
     return api<Notice[]>(account, 'GET', '/me/notifications', { signal })
   },
   readNotice(id: number, account: string) {
     return change(api<void>(account, 'POST', '/me/notifications/' + id + '/read'))
+  },
+  contacts(signal: AbortSignal, account: string) {
+    return api<Contact[]>(account, 'GET', '/me/contacts', { signal })
+  },
+  conversations(signal: AbortSignal, account: string) {
+    return api<Conversation[]>(account, 'GET', '/me/conversations', { signal })
+  },
+  messages(id: string, signal: AbortSignal, account: string) {
+    return api<ChatMessage[]>(account, 'GET', '/me/conversations/' + part(id) + '/messages', { signal })
+  },
+  sendMessage(id: string, text: string, key: string, signal: AbortSignal, account: string) {
+    return change(api<ChatMessage>(account, 'POST', '/me/conversations/' + part(id) + '/messages', {
+      body: { text }, headers: { 'Idempotency-Key': key }, signal,
+    }))
+  },
+  readMessages(id: string, lastId: number, account: string) {
+    return change(api<void>(account, 'POST', '/me/conversations/' + part(id) + '/read', { body: { lastId } }))
   },
   receivedBills(signal: AbortSignal, account: string) {
     return api<Bill[]>(account, 'GET', '/me/bills', { signal })
@@ -167,6 +194,20 @@ export const demoApi = {
   },
   prepareExternal(body: { payload: string; recipient: string; amount?: number; memo?: string }, signal: AbortSignal, account: string) {
     return api<PreparedPayment>(account, 'POST', '/payments/external/prepare', { body, signal })
+  },
+  prepareManual(body: { bankName: string; accountNumber: string; amount: number; memo: string }, signal: AbortSignal, account: string) {
+    return api<PreparedPayment>(account, 'POST', '/payments/manual/prepare', { body, signal })
+  },
+  receiveQr(body: { amount?: number; memo: string }, signal: AbortSignal, account: string) {
+    return api<UserQrData>(account, 'POST', '/me/qr', { body, signal })
+  },
+  topUp(amount: number, key: string, signal: AbortSignal, account: string) {
+    return change(api<{ amount: number; balance: number }>(account, 'POST', '/me/top-ups', {
+      body: { amount }, headers: { 'Idempotency-Key': key }, signal,
+    }))
+  },
+  transactions(signal: AbortSignal, account: string) {
+    return api<Transaction[]>(account, 'GET', '/me/transactions', { signal })
   },
   confirmPayment(payment: PreparedPayment, signal: AbortSignal, account: string) {
     return change(api<Receipt>(account, 'POST', '/payments/' + part(payment.paymentId) + '/confirm', { signal }))

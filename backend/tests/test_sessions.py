@@ -37,13 +37,16 @@ def test_delete_session_removes_all_of_its_data_only(client, owner, payer, setti
     payer.put("/me/debts/ca-phe/lan")
     payer.confirm(payer.prepare(COFFEE_QR).json()["paymentId"])
     owner.post("/simulator/incoming", {"txnId": "t1", "amount": 1000, "content": "x"})
-    assert owner.call("DELETE", "/demo/session").status_code == 204
+    assert owner.control.call("DELETE", "/demo/session").status_code == 204
     assert payer.get("/me/wallet").status_code == 401
     assert payer.put("/me/debts/ca-phe/lan").status_code == 401
     assert other_owner.get("/me/wallet").status_code == 200
     conn = sqlite3.connect(settings.db_path)
-    for table in ("sessions", "audit_log", "transactions", "payment_intents", "idempotency_keys"):
-        assert conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == (1 if table == "sessions" else 0)
+    for table in ("transactions", "payment_intents", "idempotency_keys"):
+        assert conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0
+    for table in ("sessions", "session_tokens"):  # chỉ còn phiên kia
+        assert conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 1
+    assert conn.execute("SELECT COUNT(DISTINCT session_id) FROM audit_log").fetchone()[0] == 1
 
 
 def test_expired_sessions_are_removed_and_data_survives_restart(make_client, settings):

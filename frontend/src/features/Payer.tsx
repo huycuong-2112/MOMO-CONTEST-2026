@@ -1,20 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 import { AppHeader, Icon, Phone, Qr } from '../components/ui'
 import { AgentSheet, ContextAgent, Inbox, Launcher, NoticeBanner, Wallet, WalletTabs, type WalletQuestion, type WalletTab } from './PhoneHome'
+import { Chat, ContactPicker } from './Chat'
 import { BillManager } from './Owner'
 import { QrImport } from './QrImport'
-import { coffee, demoApi, money, paymentFor, payments, remaining, sameName, type Bill, type Debt, type Notice, type PreparedPayment, type Profile, type Role, type Sort, type Source } from '../lib/demo'
+import { coffee, demoApi, money, paymentFor, payments, remaining, roleText, sameName, type Bill, type Contact, type Conversation, type Debt, type Notice, type PreparedPayment, type Profile, type Sort, type Source } from '../lib/demo'
 import { readQr } from '../lib/qr'
 import { listen } from '../lib/speech'
 import { useDemoRequest } from './useDemoRequest'
 import { useLiveData } from './useLiveData'
+import { WalletToolScreen, walletTools, type WalletTool } from './WalletTools'
 import type { UpdateGuide } from '../routes/App'
 
-type View = 'messages' | 'utilities' | 'bill' | 'share' | 'debts' | 'wallet' | 'launcher' | 'inbox' | 'receivables' | 'manage'
-export type PayerCommand = { serial: number; target: Source | 'debt' | 'shared' | 'group'; billId?: string }
+type View = 'messages' | 'utilities' | 'bill' | 'share' | 'debts' | 'wallet' | 'launcher' | 'inbox' | 'receivables' | 'manage' | 'compose' | 'chat' | WalletTool
+export type PhoneCommand = { serial: number; target: Source | 'debt' | 'shared' | 'group'; billId?: string }
 const sorts: Record<Sort, string> = { recent: 'Mới lưu trước', oldest: 'Chưa trả lâu nhất', amount: 'Số tiền lớn nhất', reminders: 'Được nhắc nhiều nhất' }
 
-export function DemoPhone({ role, account, name, others, active, command, update }: { role: Role; account: string; name: string; others: string[]; active: boolean; command?: PayerCommand; update: UpdateGuide }) {
+export function DemoPhone({ account, name, others, active, command, update }: { account: string; name: string; others: string[]; active: boolean; command?: PhoneCommand; update: UpdateGuide }) {
   const [view, setView] = useState<View>('launcher')
   const [profile, setProfile] = useState<Profile>()
   const [managedBill, setManagedBill] = useState<Bill>()
@@ -28,6 +30,8 @@ export function DemoPhone({ role, account, name, others, active, command, update
   const [bill, setBill] = useState<Bill>(coffee)
   const [billId, setBillId] = useState(coffee.id)
   const [notices, setNotices] = useState<Notice[]>([])
+  const [conversations, setConversations] = useState<Conversation[]>([])
+  const [contact, setContact] = useState<Contact>()
   const [personId, setPersonId] = useState('lan')
   const [sort, setSort] = useState<Sort>('recent')
   const [sortOpen, setSortOpen] = useState(false)
@@ -55,6 +59,7 @@ export function DemoPhone({ role, account, name, others, active, command, update
   useLiveData(view === 'debts' ? account + ':' + sort : '', signal => demoApi.debts(sort, signal, account), setDebts)
   useLiveData(account, signal => demoApi.profile(signal, account), setProfile)
   useLiveData(account, signal => demoApi.notices(signal, account), setNotices)
+  useLiveData(account, signal => demoApi.conversations(signal, account), setConversations)
   useLiveData(view === 'receivables' ? account : '', signal => demoApi.receivedBills(signal, account),
     items => { setIncoming(items); setIncomingError('') }, setIncomingError)
   function clearAgent() {
@@ -126,6 +131,7 @@ export function DemoPhone({ role, account, name, others, active, command, update
       update('debt', 2, 'Bấm Ghi nợ dưới mã QR, hoặc Trả qua Pay Agent.')
     })
   }
+  function openChat(value: Contact) { setContact(value); navigate('chat') }
   function openAgent() { setDrawer(true); update('qr', 1, 'Bấm mic hoặc nhập yêu cầu chuyển tiền.') }
   function record() {
     if (listening) { mic.current?.stop(); return }
@@ -159,21 +165,29 @@ export function DemoPhone({ role, account, name, others, active, command, update
       update('qr', 6, 'Đã chuyển tiền mô phỏng. Xem kết quả trong chat.')
     }, () => update('qr', 5, 'Thử xác nhận lại.', true))
   }
-  const titles: Partial<Record<View, string>> = { messages: 'Tin nhắn', utilities: 'Tiền điện nước', bill: 'Bill ' + bill.owner + ' gửi', share: 'Phần của ' + (share?.name ?? 'bạn'), debts: 'Hóa đơn', receivables: 'Hóa đơn' }
+  const tool = view in walletTools ? view as WalletTool : undefined
+  // Người kia có thể vừa được đổi tên trong database.
+  const chatContact = contact && { id: contact.id, name: conversations.find(item => item.id === contact.id)?.name ?? contact.name }
+  const unread = notices.filter(notice => !notice.read && !notice.paid).length + conversations.reduce((sum, item) => sum + item.unread, 0)
+  const titles: Partial<Record<View, string>> = { ...walletTools, compose: 'Tin nhắn mới', chat: chatContact?.name, messages: 'Tin nhắn', utilities: 'Tiền điện nước', bill: 'Bill ' + bill.owner + ' gửi', share: 'Phần của ' + (share?.name ?? 'bạn'), debts: 'Hóa đơn', receivables: 'Hóa đơn' }
   const hasQr = view === 'messages' || view === 'utilities' || (view === 'share' && !share?.paid)
   function openBillTab(tab: WalletTab) {
     if (tab === 'debts') { setContext(undefined); showDebts() }
     else navigate('receivables')
   }
-  return <Phone role={role} account={account} name={name} active={active} view={view} goHome={() => navigate('launcher')}>
+  return <Phone account={account} name={name} active={active} view={view} goHome={() => navigate('launcher')}>
     <div ref={phoneContent} className={'screen-content' + (view === 'launcher' ? ' launcher' : '')}>
       <NoticeBanner notice={notices.find(notice => !notice.read && !notice.paid)} open={openNotice} close={closeNotice}/>
       {titles[view] && <AppHeader title={titles[view]!} subtitle={view === 'messages' ? 'Linh' : undefined}
-        back={() => navigate(view === 'share' ? shareBack : view === 'bill' ? billBack : view === 'messages' ? 'inbox' : view === 'debts' || view === 'receivables' ? 'wallet' : 'launcher')}/>}
+        back={() => navigate(view === 'share' ? shareBack : view === 'bill' ? billBack : view === 'messages' || view === 'compose' || view === 'chat' ? 'inbox' : view === 'debts' || view === 'receivables' || tool ? 'wallet' : 'launcher')}/>}
       {view === 'manage' && <BillManager key={managerKey} account={account} name={name} others={others} bill={managedBill} empty={emptyDraft} back={() => navigate('receivables')} update={update}/>}
-      {view === 'launcher' && <Launcher profile={profile} wallet={() => navigate('wallet')} inbox={() => navigate('inbox')} utilities={() => navigate('utilities')} agent={() => openContext({})}/>}
-      {view === 'wallet' && <Wallet account={account} profile={profile} scan={importQr} back={() => navigate('launcher')} ask={question => openContext({ question })} openBillTab={openBillTab} create={() => manage()}/>}
-      {view === 'inbox' && <Inbox back={() => navigate('launcher')} open={() => navigate('messages')} agent={() => openContext({})} notices={notices} openNotice={openNotice}/>}
+      {view === 'launcher' && <Launcher profile={profile} unread={unread} wallet={() => navigate('wallet')} inbox={() => navigate('inbox')} utilities={() => navigate('utilities')} agent={() => openContext({})}/>}
+      {view === 'wallet' && <Wallet account={account} profile={profile} scan={importQr} back={() => navigate('launcher')} ask={question => openContext({ question })} openBillTab={openBillTab} openTool={navigate} create={() => manage()}/>}
+      {tool && <WalletToolScreen key={tool} tool={tool} account={account} profile={profile}/>}
+      {view === 'inbox' && <Inbox back={() => navigate('launcher')} open={() => navigate('messages')} agent={() => openContext({})} notices={notices} openNotice={openNotice}
+        conversations={conversations} openChat={openChat} compose={() => navigate('compose')}/>}
+      {view === 'compose' && <ContactPicker account={account} choose={openChat}/>}
+      {view === 'chat' && chatContact && <Chat key={chatContact.id} account={account} contact={chatContact} openBill={id => openBill(id, 'chat')}/>}
       {view === 'receivables' && <div className="stack">
         <div className="segments"><button className="primary" aria-current="page">Cần thu</button><button onClick={() => openBillTab('debts')}>Cần trả</button></div>
         <button className="primary" onClick={() => manage()}>Tạo bill</button>
@@ -185,12 +199,12 @@ export function DemoPhone({ role, account, name, others, active, command, update
       {view === 'messages' && <div className="stack message-screen">
         <p className="timestamp">Hôm nay, 9:38</p><div className="bubble">Bạn gửi mình 85.000 ₫ tiền cà phê nha.</div>
         <div className="qr-card"><Qr payment={payments.messages}/><b>Linh · 85.000 ₫</b></div>
-        {(role === 'owner' || coffee.people.some(person => sameName(person.name, name))) && <button className="bill-preview" onClick={() => openBill(coffee.id)}><strong><Icon name="bill" /> Cà phê</strong><small>Bill chia tiền · 255.000 ₫ · 3 người</small><b>Mở link hóa đơn</b></button>}
+        {coffee.people.some(person => sameName(person.name, name)) && <button className="bill-preview" onClick={() => openBill(coffee.id)}><strong><Icon name="bill" /> Cà phê</strong><small>Bill chia tiền · 255.000 ₫ · 3 người</small><b>Mở link hóa đơn</b></button>}
       </div>}
       {view === 'utilities' && <div className="stack"><div className="card soft"><h4>Điện nước An Bình</h4><small>HÓA ĐƠN THÁNG 11</small><p className="amount">{money(payment.amount)}</p><p>{paid ? '✓ Đã thanh toán' : '○ Chưa thanh toán'}</p><p>Hạn 10/12</p></div><div className="qr-card large"><Qr payment={payment}/><b>{money(payment.amount)}</b></div><div className="card">Tiền điện 306.000 ₫<br/>Tiền nước 122.000 ₫</div></div>}
       {view === 'bill' && <div className="stack">
         {request.busy ? <p role="status">Đang mở hóa đơn…</p> : request.error || bill.id !== billId ? <button onClick={() => openBill(billId, billBack)}>Thử mở lại</button> : <>
-          <div className="card soft"><h4>{bill.title}</h4><small>Tổng hóa đơn</small><p className="amount">{money(bill.total)}</p><p>{bill.owner} nhận tiền · {bill.people.length} người chia</p></div>
+          <div className="card soft"><h4>{bill.title}</h4><small>Tổng hóa đơn</small><p className="amount">{money(bill.total)}</p><p>{bill.owner} nhận tiền · {bill.people.length} người chia</p>{bill.myRole && <p><span className="role">{roleText[bill.myRole]}</span></p>}</div>
           <h4>Chọn tên của bạn</h4>
           {bill.people.map(person => <button key={person.id} className="entry" onClick={() => {
             setPersonId(person.id); setShareBack('bill'); setView('share'); update('debt', 2, 'Bấm Ghi nợ dưới mã QR để lưu khoản này.')
@@ -198,7 +212,7 @@ export function DemoPhone({ role, account, name, others, active, command, update
         </>}
       </div>}
       {view === 'share' && share && <div className="stack">
-        <div className="card soft"><h4>{bill.title}</h4><p className="amount">{money(payment.amount)}</p><p>{bill.note} · {bill.owner} nhận tiền</p></div>
+        <div className="card soft"><h4>{bill.title}</h4><p className="amount">{money(payment.amount)}</p><p>{bill.note} · {bill.owner} nhận tiền</p>{bill.myRole && <p><span className="role">{roleText[bill.myRole]}</span></p>}</div>
         {share.paid ? <p className="success">✓ Đã thanh toán</p> : <><div className="qr-card large"><Qr payment={payment}/><b>{money(payment.amount)}</b></div>
         <button className="primary" disabled={request.busy} onClick={save}>{request.busy ? 'Đang lưu…' : 'Ghi nợ'}</button><button onClick={openAgent}>Trả qua Pay Agent</button></>}
         <button onClick={() => showDebts()}>Mở Cần trả</button>

@@ -82,7 +82,7 @@ export function UsersDialog({ close, openPhone, removed }: { close: () => void; 
       if (!codes.length) throw new Error('Không tìm thấy mã QR. Hãy dùng ảnh rõ hơn, thấy đủ bốn góc của mã.')
       return Promise.all(codes.map((payload): Promise<QrInfo> | QrInfo => parseDemoQr(payload)
         ? { kind: 'unsupported', label: 'QR của app', message: 'QR này không có ngân hàng và số tài khoản.' }
-        : demoApi.inspectQr(payload, signal, 'owner')))
+        : demoApi.inspectUserQr(payload, signal)))
     }, items => { if (items.length === 1) applyQr(items[0]); else setQrCodes(items) })
   }
   const { dragging, handlers } = useImageDrop(loadQr)
@@ -128,7 +128,7 @@ export function UsersDialog({ close, openPhone, removed }: { close: () => void; 
         {loadError && <p className="error" role="alert">{loadError}</p>}
         {!users && !loadError && <p role="status">Đang tải…</p>}
         {users?.map(user => <button key={user.id} className="user-row" aria-pressed={selected?.id === user.id} onClick={() => choose(user)}>
-          <span><b>{user.name}</b>{user.role === 'owner' && <span className="role">Owner</span>}</span><strong>{money(user.balance)}</strong>
+          <span><b>{user.name}</b></span><strong>{money(user.balance)}</strong>
           <small>{user.phone || 'Chưa có số điện thoại'}</small><small>{user.bankName || 'Chưa có ngân hàng'}</small></button>)}
       </section>
       <div className="users-form" ref={editor}><form onSubmit={save} aria-label={selected ? 'Sửa ' + selected.name : 'Thêm người dùng'}>
@@ -172,7 +172,8 @@ export function UsersDialog({ close, openPhone, removed }: { close: () => void; 
       </form>
         {selected && <section className="stack" aria-label="QR nhận tiền"><h4>QR nhận tiền</h4>
           {dirty && <small>QR dùng thông tin đã lưu, chưa gồm thay đổi đang nhập.</small>}
-          <UserQr key={selected.id + selected.bankName + selected.bankAccount} user={selected}/></section>}
+          <UserQr key={selected.id + selected.bankName + selected.bankAccount} name={selected.name} bankAccount={selected.bankAccount}
+            make={(body, signal) => demoApi.userQr(selected.id, body, signal)}/></section>}
         {selected && <section className="stack" aria-label="Thông tin liên quan"><h4>Thông tin liên quan</h4>
           {current ? <>
             <dl className="users-stats">

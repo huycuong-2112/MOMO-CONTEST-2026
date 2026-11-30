@@ -11,10 +11,24 @@ from src.main import create_app
 
 @dataclass
 class Phone:
-    """Một máy đã đăng nhập phiên demo."""
+    """Một máy đã mở trong phiên demo."""
 
     client: TestClient
     token: str
+    session: str = ""  # token điều khiển của phiên, không thuộc máy nào
+
+    @property
+    def control(self) -> "Phone":
+        """Phần quản lý của trang demo: người dùng và mở máy."""
+        return Phone(self.client, self.session, self.session)
+
+    def open(self, name: str) -> "Phone":
+        """Mở máy của một người trong phiên."""
+        user = next(item for item in self.control.get("/demo/accounts").json() if item["name"] == name)
+        response = self.control.post(f"/demo/accounts/{user['id']}/tokens")
+        assert response.status_code == 201
+        assert (response.json()["id"], response.json()["name"]) == (user["id"], name)
+        return Phone(self.client, response.json()["token"], self.session)
 
     def call(self, method: str, path: str, **kwargs):
         headers = {"Authorization": f"Bearer {self.token}", **kwargs.pop("headers", {})}
@@ -63,8 +77,16 @@ def make_client(settings):
 
 
 def open_phones(client) -> tuple[Phone, Phone]:
-    session = client.post("/api/v1/demo/sessions").json()
-    return Phone(client, session["owner"]["token"]), Phone(client, session["payer"]["token"])
+    """Máy Mai và máy Lan. Hai máy có quyền như nhau."""
+    return start(client)
+
+
+def start(client, previous="") -> tuple[Phone, Phone]:
+    headers = {"Authorization": f"Bearer {previous}"} if previous else {}
+    token = client.post("/api/v1/demo/sessions", headers=headers).json()["token"]
+    control = Phone(client, token, token)
+    first = control.get("/demo/accounts").json()[0]["name"]  # Mai, hoặc tên mới nếu đã đổi
+    return control.open(first), control.open("Lan")
 
 
 @pytest.fixture

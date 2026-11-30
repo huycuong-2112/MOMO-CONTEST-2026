@@ -5,10 +5,10 @@ import { expectClearIcon, png, toggleUser, upload, vietQr } from './helpers'
 // Mọi QR ở đây là dữ liệu giả, chỉ dùng để test.
 const full = vietQr({ amount: '150000', memo: 'Tien an trua' })
 
-async function openImport(page: Page) {
+async function openImport(page: Page, name = 'Mai') {
   await page.goto('/')
-  await toggleUser(page, 'Mai')
-  const phone = page.getByRole('region', { name: 'Máy Owner' })
+  await toggleUser(page, name)
+  const phone = page.getByRole('region', { name: 'Máy ' + name, exact: true })
   await phone.getByRole('button', { name: 'Tin nhắn', exact: true }).click()
   await phone.getByRole('button', { name: 'Linh', exact: true }).click()
   await phone.getByRole('button', { name: 'Gửi ảnh QR' }).click()
@@ -162,7 +162,7 @@ test('explains unusable files and recovers with a new image', async ({ page }) =
   await expect(phone.locator('.receipt')).toContainText('0000123456789')
 })
 test('an image of a bill QR from this app still settles that bill', async ({ page }) => {
-  const phone = await openImport(page)
+  const phone = await openImport(page, 'Lan')
   await choose(phone, upload(await png(JSON.stringify({ to: 'Linh', amount: 85000, memo: 'Cà phê', ref: 'ca-phe:lan' }))))
   await phone.getByRole('button', { name: 'Tiếp tục' }).click()
   await expect(phone.locator('.receipt')).not.toContainText('Chưa xác minh')

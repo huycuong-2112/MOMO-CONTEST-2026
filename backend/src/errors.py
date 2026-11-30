@@ -20,6 +20,10 @@ def session_required() -> AppError:
     return AppError(401, "SESSION_REQUIRED", "Phiên demo đã hết hạn. Bấm Bắt đầu lại để mở phiên mới.")
 
 
+def user_not_found() -> AppError:
+    return AppError(404, "USER_NOT_FOUND", "Không tìm thấy người dùng này.")
+
+
 def bill_not_found() -> AppError:
     return AppError(404, "BILL_NOT_FOUND", "Không tìm thấy hóa đơn này trong dữ liệu demo.")
 

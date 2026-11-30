@@ -13,6 +13,7 @@ def test_sample_bill_matches_contract(payer):
             {"id": "linh", "name": "Linh", "amount": 85000, "paid": True, "reminders": 0},
             {"id": "minh", "name": "Minh", "amount": 85000, "paid": False, "reminders": 0},
         ],
+        "myRole": "payer",
     }
 
 
@@ -40,9 +41,23 @@ def test_debt_errors(payer, path, status, code):
     assert len(payer.get("/me/debts").json()) == 2
 
 
-def test_owner_can_reopen_sample_debt_but_not_save_another_lan_share(owner):
-    assert owner.put("/me/debts/phim/lan").status_code == 200
-    assert owner.put("/me/debts/ca-phe/lan").json()["code"] == "SHARE_NOT_ALLOWED"
+def test_only_people_in_a_bill_have_its_debts(owner):
+    assert owner.get("/me/debts").json() == []
+    assert owner.put("/me/debts/phim/lan").json()["code"] == "SHARE_NOT_ALLOWED"
+    assert "myRole" not in owner.get("/bills/ca-phe").json()
+
+
+def test_same_person_is_owner_of_one_bill_and_payer_of_another(owner, payer):
+    def bill(phone, name, other, key):
+        people = [{"id": "a", "name": name, "amount": 1000, "paid": True}, {"id": "b", "name": other, "amount": 1000}]
+        return phone.create_bill(dinner(owner=name, total=2000, people=people), key=key).json()["bill"]["id"]
+
+    by_mai, by_lan = bill(owner, "Mai", "Lan", "key-mai-12345"), bill(payer, "Lan", "Mai", "key-lan-12345")
+    roles = [[phone.get(f"/bills/{bill_id}").json()["myRole"] for bill_id in (by_mai, by_lan)] for phone in (owner, payer)]
+    assert roles == [["owner", "payer"], ["payer", "owner"]]
+    assert owner.put(f"/me/debts/{by_lan}/b").status_code == 201
+    assert owner.post(f"/bills/{by_lan}/shares/b/reminders").json()["code"] == "BILL_NOT_ALLOWED"
+    assert payer.post(f"/bills/{by_lan}/shares/b/reminders").status_code == 200
 
 
 def test_paid_share_cannot_be_saved(owner):
@@ -97,17 +112,17 @@ def test_split_endpoint(owner):
 
 # ---- Tạo bill
 def test_create_bill_returns_link_and_payment_data(owner, payer):
-    response = owner.create_bill(dinner(createdBy="payer", occurredAt="29/11/2026 · 19:30"))
+    response = owner.create_bill(dinner(myRole="payer", occurredAt="29/11/2026 · 19:30"))
     assert response.status_code == 201
     result = response.json()
     bill = result["bill"]
-    assert bill["createdBy"] == "owner"  # theo token, không theo dữ liệu gửi lên
+    assert bill["myRole"] == "owner"  # theo token, không theo dữ liệu gửi lên
     assert bill["occurredAt"] == "29/11/2026 · 19:30"
     assert sum(person["amount"] for person in bill["people"]) == bill["total"] == 360_000
     assert result["link"] == f"/?bill={bill['id']}" == owner.get(f"/bills/{bill['id']}/link").json()["link"]
     assert set(result["payments"]) == {"lan", "minh"}
     assert result["payments"]["lan"] == {"to": "Mai", "amount": 120_000, "memo": "Ăn tối", "ref": f"{bill['id']}:lan"}
-    assert payer.get(f"/bills/{bill['id']}").json() == bill
+    assert payer.get(f"/bills/{bill['id']}").json() == {**bill, "myRole": "payer"}
     assert payer.put(f"/me/debts/{bill['id']}/lan").status_code == 201
     assert owner.wallet()["incoming"] == 240_000
     assert [item["id"] for item in owner.get("/me/bills").json()] == [bill["id"]]

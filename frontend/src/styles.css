@@ -38,8 +38,7 @@ h1 { font-size: clamp(30px, 3.4vw, 48px); letter-spacing: -.042em; line-height: 
 .workbench { display: grid; grid-template-columns: minmax(0,1fr) minmax(284px,365px); gap: 16px; align-items: start; padding: 24px 22px 26px; border-radius: 23px; background: var(--stage); margin-bottom: 24px; }
 .device { width: min(100%,283px); min-width: 0; }
 .device-label { display: flex; align-items: center; gap: 9px; font-size: 16px; font-weight: 750; height: 23px; margin: 0 4px calc(var(--device-caption) - 23px); }
-.device-label span { border-radius: 50%; background: #eadce6; color: #65465a; width: 28px; height: 28px; display: grid; place-items: center; font-size: 13px; }
-.payer .device-label span { background: #f3d6e7; color: #7e0049; }
+.device-label span { border-radius: 50%; background: #f3d6e7; color: #7e0049; width: 28px; height: 28px; display: grid; place-items: center; font-size: 13px; }
 .phone { display: flex; flex-direction: column; position: relative; border: 4px solid #29222a; height: var(--phone-height); border-radius: 30px; background: #fff; overflow: hidden; box-shadow: 0 10px 22px #60163b12; }
 .active-phone { outline: 1.5px solid #bf5d96; outline-offset: 2px; }
 .status { padding: 0 15px; height: 37px; flex: none; display: flex; align-items: center; justify-content: space-between; position: relative; font-size: 10px; }
@@ -93,6 +92,8 @@ h4 { font-size: 15px; }
 .receipt button { width: 100%; margin-top: 4px; }
 label { display: grid; gap: 3px; border: 1px solid var(--line); border-radius: 12px; padding: 9px; color: var(--muted); font-size: 10px; background: #fff; }
 input,textarea { width: 100%; min-width: 0; padding: 3px; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; font-size: 12px; }
+select { font: inherit; width: 100%; min-width: 0; color: var(--ink); background: #fff; }
+label select { border: 0; padding: 0; font-size: 12px; font-weight: 600; }
 label input { border: 0; padding: 0; font-weight: 600; }
 textarea { min-height: 54px; resize: vertical; }
 .remind { min-height: 28px; margin-top: 6px; padding-block: 3px; }
@@ -187,7 +188,8 @@ button.homebar:focus-visible { outline-offset: -2px; }
 .wallet-balance strong { font-size: clamp(21px,2.05vw,29px); color: var(--accent); line-height: 1.1; }
 .wallet-content { gap: 11px; }
 .wallet-shortcuts { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px; }
-.wallet-shortcuts div { display: grid; justify-items: center; gap: 4px; text-align: center; font-weight: 600; font-size: 9px; }
+.wallet-shortcuts button { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 3px 0; border-color: transparent; text-align: center; font-size: 9px; }
+.wallet-shortcuts button:hover span { background: #fff; }
 .wallet-shortcuts span,.wallet-ask > span:first-child { width: 35px; height: 35px; background: var(--soft); border-radius: 50%; display: grid; place-items: center; }
 .wallet-ask > span:first-child { background: #fff; width: 30px; height: 30px; }
 .wallet-ask { display: flex; align-items: center; justify-content: space-between; gap: 7px; text-align: left; }
@@ -257,7 +259,7 @@ button.homebar:focus-visible { outline-offset: -2px; }
 .user-row small { font-size: 11px; font-weight: 400; }
 .user-row small:last-child { text-align: right; }
 .user-row[aria-pressed=true] { border-color: var(--accent); background: #f8e9f2; }
-.role { margin-left: 6px; padding: 1px 6px; border-radius: 8px; background: #f3d6e7; color: var(--deep); font-size: 10px; }
+.role { justify-self: start; padding: 1px 6px; border-radius: 8px; background: #f3d6e7; color: var(--deep); font-size: 10px; }
 .users-form { padding: 14px; border-radius: 14px; background: var(--soft); scroll-margin-top: 12px; }
 .users-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
 .users-fields label { font-size: 12px; }
@@ -301,7 +303,6 @@ button.homebar:focus-visible { outline-offset: -2px; }
 .phones { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 24px 16px; min-width: 0; }
 .no-guide .phones { column-gap: 40px; }
 .phones-empty { align-self: center; padding: 90px 16px; color: var(--muted); text-align: center; }
-.device-label .role { margin-left: 0; }
 .launcher-profile { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; margin-top: 28px; padding: 10px 12px; border-radius: 13px; text-align: left; }
 .launcher-profile span { min-width: 0; overflow-wrap: anywhere; }
 .launcher-profile small { display: block; margin-top: 2px; font-size: 10px; font-weight: 400; }
@@ -310,3 +311,26 @@ button.homebar:focus-visible { outline-offset: -2px; }
 .profile dl div { display: grid; grid-template-columns: minmax(0,2fr) minmax(0,3fr); gap: 8px; }
 .profile dt { color: var(--muted); overflow-wrap: anywhere; }
 .profile dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; white-space: pre-line; }
+.wallet-tool { min-width: 0; }
+.wallet-tool .users-fields { grid-template-columns: minmax(0,1fr); }
+.wallet-tool .users-fields label { font-size: 10px; }
+.wallet-tool .users-actions button { flex: 1; }
+.wallet-tool .user-qr { order: -1; flex-direction: column; align-items: center; text-align: center; }
+.wallet-tool .user-qr img { width: min(100%,170px); height: auto; }
+.wallet-tool .segments { gap: 5px; }
+.wallet-tool .segments button { padding-inline: 2px; font-size: 11px; white-space: nowrap; }
+.wallet-tool .users-history li { background: var(--soft); }
+.wallet-tool .receipt b { min-width: 0; text-align: right; overflow-wrap: anywhere; }
+.header-action { margin-left: auto; }
+.app-square { position: relative; }
+.app-square .badge { position: absolute; top: -6px; right: -6px; }
+.conversation .preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+.conversation-side { display: grid; justify-items: end; gap: 4px; }
+.chat-bubble { display: grid; gap: 4px; }
+.chat-bubble > span { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.chat-bubble time { color: var(--muted); font-size: 9px; justify-self: end; }
+.chat-bubble.mine time { color: #fff; }
+.chat-bubble button { min-height: 30px; padding-block: 4px; }
+.chat-bottom { position: sticky; bottom: 0; margin-top: auto; padding-top: 6px; background: #fff; }
+.chat-bottom .error { padding: 0 15px 6px; }
+.screen-content:has(.chat-bottom) > .app-header { position: sticky; top: 0; z-index: 1; background: #fff; }

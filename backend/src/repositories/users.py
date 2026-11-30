@@ -23,7 +23,7 @@ FROM accounts WHERE accounts.session_id = ?
 
 
 def list_all(conn: Connection, session_id: str) -> list[Row]:
-    return conn.execute(_SELECT + " ORDER BY accounts.role, accounts.rowid", (session_id,)).fetchall()
+    return conn.execute(_SELECT + " ORDER BY accounts.rowid", (session_id,)).fetchall()
 
 
 def get(conn: Connection, session_id: str, user_id: str) -> Row | None:
@@ -50,15 +50,20 @@ def set_balance(conn: Connection, user_id: str, balance: int) -> None:
     conn.execute("UPDATE accounts SET balance = ?, initial_balance = ? WHERE id = ?", (balance, balance, user_id))
 
 
+def top_up(conn: Connection, user_id: str, amount: int, limit: int) -> bool:
+    """Cộng cả số dư khi Bắt đầu lại và đánh dấu đã sửa, giống sửa số dư trong bảng Người dùng."""
+    return conn.execute(
+        "UPDATE accounts SET balance = balance + ?, initial_balance = initial_balance + ?, managed = 1"
+        " WHERE id = ? AND balance + ? <= ? AND initial_balance + ? <= ?",
+        (amount, amount, user_id, amount, limit, amount, limit),
+    ).rowcount == 1
+
+
 def with_bank_account(conn: Connection, session_id: str, number: str) -> list[Row]:
     return conn.execute(
         "SELECT * FROM accounts WHERE session_id = ? AND bank_account <> '' AND name_key(bank_account) = name_key(?)",
         (session_id, number),
     ).fetchall()
-
-
-def managed(conn: Connection, session_id: str) -> list[Row]:
-    return conn.execute("SELECT * FROM accounts WHERE session_id = ? AND managed = 1 ORDER BY rowid", (session_id,)).fetchall()
 
 
 def release_shares(conn: Connection, user_id: str) -> None:

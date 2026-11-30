@@ -12,7 +12,6 @@ from ..textutil import name_key
 class Account:
     id: str
     session_id: str
-    role: str
     name: str
     balance: int
 
@@ -22,7 +21,7 @@ def hash_token(token: str) -> str:
 
 
 def _account(row: Row) -> Account:
-    return Account(row["id"], row["session_id"], row["role"], row["name"], row["balance"])
+    return Account(row["id"], row["session_id"], row["name"], row["balance"])
 
 
 def create_session(conn: Connection, session_id: str) -> None:
@@ -44,9 +43,9 @@ def delete_sessions_before(conn: Connection, created_at: int) -> int:
 
 def create_account(conn: Connection, account: Account) -> None:
     conn.execute(
-        "INSERT INTO accounts (id, session_id, role, name, name_key, balance, initial_balance)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?)",
-        (account.id, account.session_id, account.role, account.name, name_key(account.name), account.balance, account.balance),
+        "INSERT INTO accounts (id, session_id, name, name_key, balance, initial_balance)"
+        " VALUES (?, ?, ?, ?, ?, ?)",
+        (account.id, account.session_id, account.name, name_key(account.name), account.balance, account.balance),
     )
 
 
@@ -65,6 +64,24 @@ def by_token(conn: Connection, token: str) -> Account | None:
     return _account(row) if row else None
 
 
+def add_session_token(conn: Connection, session_id: str, token: str) -> None:
+    conn.execute(
+        "INSERT INTO session_tokens (token_hash, session_id, created_at) VALUES (?, ?, ?)",
+        (hash_token(token), session_id, now_ms()),
+    )
+
+
+def session_by_token(conn: Connection, token: str) -> str | None:
+    row = conn.execute("SELECT session_id FROM session_tokens WHERE token_hash = ?", (hash_token(token),)).fetchone()
+    return row["session_id"] if row else None
+
+
+def check_session(conn: Connection, session_id: str) -> None:
+    """Kiểm tra lại trong transaction: phiên có thể vừa bị xóa."""
+    if not conn.execute("SELECT 1 FROM sessions WHERE id = ?", (session_id,)).fetchone():
+        raise session_required()
+
+
 def by_name(conn: Connection, session_id: str, name: str) -> Account | None:
     row = conn.execute(
         "SELECT * FROM accounts WHERE session_id = ? AND name_key = ?", (session_id, name_key(name))
@@ -72,18 +89,18 @@ def by_name(conn: Connection, session_id: str, name: str) -> Account | None:
     return _account(row) if row else None
 
 
-def get_payer(conn: Connection, session_id: str, account_id: str) -> Account | None:
+def get(conn: Connection, session_id: str, account_id: str) -> Account | None:
     row = conn.execute(
-        "SELECT * FROM accounts WHERE session_id = ? AND id = ? AND role = 'payer'", (session_id, account_id)
+        "SELECT * FROM accounts WHERE session_id = ? AND id = ?", (session_id, account_id)
     ).fetchone()
     return _account(row) if row else None
 
 
 def list_all(conn: Connection, session_id: str) -> list[Row]:
-    """in_bills: có phần trong bill do một máy demo tạo. unread: thông báo chưa đọc của các phần còn phải trả."""
+    """in_bills: có phần trong bill do một máy demo tạo. unread: thông báo chưa đọc của các phần còn phải trả và tin nhắn chưa đọc."""
     return conn.execute(
         """
-        SELECT accounts.id, accounts.name, accounts.role,
+        SELECT accounts.id, accounts.name,
           EXISTS (
             SELECT 1 FROM shares JOIN bills ON bills.session_id = shares.session_id AND bills.id = shares.bill_id
             WHERE shares.account_id = accounts.id AND bills.created_by IS NOT NULL
@@ -92,8 +109,10 @@ def list_all(conn: Connection, session_id: str) -> list[Row]:
             SELECT COUNT(*) FROM notifications JOIN shares USING (session_id, bill_id, person_id)
             WHERE notifications.account_id = accounts.id AND notifications.read_at IS NULL
               AND shares.status IN ('open', 'partial')
+          ) + (
+            SELECT COUNT(*) FROM messages WHERE messages.recipient_id = accounts.id AND messages.read_at IS NULL
           ) AS unread
-        FROM accounts WHERE accounts.session_id = ? ORDER BY accounts.role, accounts.rowid
+        FROM accounts WHERE accounts.session_id = ? ORDER BY accounts.rowid
         """, (session_id,)
     ).fetchall()
 
@@ -111,7 +130,16 @@ def add_balance(conn: Connection, account_id: str, amount: int) -> None:
 
 
 def audit(conn: Connection, account: Account, action: str, **detail) -> None:
+    _audit(conn, account.session_id, account.id, action, detail)
+
+
+def audit_session(conn: Connection, session_id: str, action: str, **detail) -> None:
+    """Thao tác ở phần quản lý của phiên, không thuộc máy nào."""
+    _audit(conn, session_id, "session", action, detail)
+
+
+def _audit(conn: Connection, session_id: str, account_id: str, action: str, detail: dict) -> None:
     conn.execute(
         "INSERT INTO audit_log (session_id, account_id, action, detail, created_at) VALUES (?, ?, ?, ?, ?)",
-        (account.session_id, account.id, action, json.dumps(detail, ensure_ascii=False), now_ms()),
+        (session_id, account_id, action, json.dumps(detail, ensure_ascii=False), now_ms()),
     )

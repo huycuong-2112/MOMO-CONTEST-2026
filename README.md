@@ -45,7 +45,9 @@ npm run dev
 
 Mở http://localhost:5173. Lúc đầu không có máy nào bật. Danh sách **Người dùng** phía trên lấy từ database. Bấm một tên để bật hoặc tắt máy của người đó, và có thể bật nhiều máy cùng lúc. Tắt rồi bật lại vẫn giữ màn đang xem, nhưng tải lại trang sẽ tắt hết các máy. Màn hình chính của mỗi máy hiện tên, ngân hàng, STK và số dư. Mở **Pay Agent** rồi kéo xuống **Thông tin của tôi** để xem toàn bộ hồ sơ.
 
-Mọi máy đều tạo được bill. Chủ bill là người đang dùng máy. Nếu danh sách không có tên họ, có ít nhất hai tên và tên đầu tiên **chưa có trong database**, app dùng tên đầu tiên làm chủ bill. Form luôn hiện chủ bill và người trả để kiểm tra trước. Tên mới trong bill được thêm vào danh sách **Người dùng**. Thông báo hiện trên đúng máy của người nhận và trong **Tin nhắn**.
+Không ai cố định là Owner hay Payer. **Vai chỉ tính theo từng bill:** người tạo bill là Owner, những người còn lại có phần trong bill là Payer. Một người có thể là Owner của bill này và Payer của bill khác. Khi mở bill, app ghi rõ vai của bạn trong bill đó.
+
+Mọi máy đều tạo được bill. Chủ bill mặc định là người đang dùng máy và **luôn có phần chia**. Nếu **Người chia** chưa có chủ bill, app tự thêm họ vào đầu danh sách. Ví dụ, trên máy Mai nhập `Lan, Cường` thì bill chia cho Mai, Lan và Cường. Ghi "tôi", "mình" hoặc "tớ" cũng được hiểu là người dùng máy. Giọng nói cũng làm như vậy. Nếu câu nói chia không đều và không nêu phần của chủ bill, app sẽ hỏi lại. Form luôn hiện chủ bill và người trả để kiểm tra trước. Tên mới trong bill được thêm vào danh sách **Người dùng**. Thông báo hiện trên đúng máy của người nhận và trong **Tin nhắn**.
 
 Bảng hướng dẫn và **Tiến trình kỹ thuật** mặc định ẩn. Bấm **Cách dùng** ở đầu trang để bật hoặc tắt, trình duyệt sẽ nhớ lựa chọn này. Nút **Bắt đầu lại** cũng nằm ở đầu trang.
 
@@ -58,8 +60,26 @@ Bấm **Người dùng** ở đầu trang để thêm, sửa hoặc xóa ngườ
 - **QR nhận tiền** tạo VietQR từ ngân hàng và STK đã lưu, có thể kèm số tiền và nội dung. Nếu STK không bắt đầu bằng `DEMO`, app sẽ cảnh báo trước, vì QR chứa STK thật có thể dùng để chuyển tiền thật trong app ngân hàng.
 - Số dư bạn sửa cũng là số dư khi **Bắt đầu lại**. Nếu số dư thay đổi sau khi mở form, số dư bạn sửa sẽ không được lưu đè lên.
 - **Bắt đầu lại** giữ người dùng đã nhập, đã sửa hoặc đã điền mẫu, nhưng xóa bill và giao dịch. Người chỉ xuất hiện trong bill và chưa được sửa sẽ bị xóa.
-- Không đổi được tên người đã có trong bill. Không xóa được Owner hoặc người đã có bill hay giao dịch. Không đổi tên hoặc xóa được Lan vì dữ liệu mẫu cần người này.
+- Không đổi được tên người đã có trong bill. Không xóa được người đã có bill hay giao dịch. Không đổi tên hoặc xóa được Lan vì dữ liệu mẫu cần người này.
 - Dữ liệu thuộc riêng từng hồ sơ trình duyệt. Nếu xóa dữ liệu trang web của trình duyệt, bạn sẽ không mở lại được danh sách qua app. Dữ liệu vẫn nằm trong `backend/data/pay-agent.db` và không được mã hóa, nên chỉ nhập dữ liệu demo.
+
+### Tiện ích trong ví
+
+Mở **Pay Agent** trên một máy để dùng bốn nút này. Mọi giao dịch đều là mô phỏng nhưng cập nhật số dư trong database.
+
+- **Chuyển tiền:** có hai chế độ. **Nhập tay** gồm ngân hàng, STK, số tiền và nội dung. Bước xác nhận hiện tên người nhận nếu khớp cả ngân hàng và STK trong database. Nếu không khớp ai, app cảnh báo: bạn vẫn chuyển được nhưng không ai được cộng tiền. **Quét QR** đọc ảnh như phần dưới. Khi máy khác đang mở **Nhận tiền**, bấm **Quét QR trên máy khác** để quét thẳng.
+- **Nhận tiền:** hiện QR từ ngân hàng và STK của chính người đó. Có thể thêm số tiền và nội dung rồi bấm **Tạo QR**. Người chưa có STK cần thêm trong bảng **Người dùng**. Nếu STK không bắt đầu bằng `DEMO`, app hỏi trước khi tạo QR.
+- **Nạp tiền:** cộng thẳng vào số dư, cũng được giữ khi **Bắt đầu lại** như khi sửa số dư trong bảng **Người dùng**. Gửi lại vì lỗi mạng không bị cộng hai lần.
+- **Lịch sử:** mặc định chỉ hiện giao dịch **từ lúc mở web**, nên tải lại trang thì danh sách trống. **Tất cả** hiện 100 giao dịch mới nhất đã lưu. Chỉ **Bắt đầu lại** mới xóa giao dịch. Sửa số dư trong bảng **Người dùng** không tạo giao dịch.
+
+### Nhắn tin giữa người dùng
+
+Trên một máy, mở **Tin nhắn**, bấm **+** rồi chọn một người trong database. Cuộc trò chuyện hiện trong danh sách sau khi có tin đầu tiên. Máy người nhận tự cập nhật và hiện số tin chưa đọc ở nút tên, biểu tượng **Tin nhắn** và danh sách. Mở cuộc trò chuyện sẽ đánh dấu tin đã đọc.
+
+- Dán link bill của app vào tin nhắn thì người nhận có nút **Mở hóa đơn**. Link khác chỉ hiện thành chữ.
+- Tin nhắn được lưu trong database và còn nguyên khi tải lại trang. **Bắt đầu lại** xóa mọi tin nhắn. Xóa một người dùng cũng xóa tin nhắn của họ với người khác.
+- Nội dung tin nhắn không được gửi cho AI, không ghi vào nhật ký và không mã hóa trong database.
+- Cuộc trò chuyện với Linh vẫn là dữ liệu mẫu để thử QR.
 
 ### Đưa QR bên ngoài vào
 
