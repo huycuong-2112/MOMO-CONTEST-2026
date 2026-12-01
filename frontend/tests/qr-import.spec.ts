@@ -166,14 +166,14 @@ test('explains unusable files and recovers with a new image', async ({ page }) =
 })
 test('an image of a bill QR from this app still settles that bill', async ({ page }) => {
   const phone = await openImport(page, 'Lan')
-  await choose(phone, upload(await png(JSON.stringify({ to: 'Linh', amount: 85000, memo: 'Cà phê', ref: 'ca-phe:lan' }))))
+  await choose(phone, upload(await png(JSON.stringify({ to: 'Minh', amount: 60000, memo: 'Taxi', ref: 'taxi:lan' }))))
   await phone.getByRole('button', { name: 'Tiếp tục' }).click()
   await expect(phone.locator('.receipt')).not.toContainText('Chưa xác minh')
   await phone.getByRole('button', { name: 'Xác nhận chuyển' }).click()
   await expect(phone.locator('.receipt')).toContainText('✓ Đã chuyển tiền')
   await phone.getByRole('button', { name: 'Đóng Pay Agent' }).click()
-  await visitBill(page, 'Lan', '/?bill=ca-phe')
-  await expect(phone.getByRole('button', { name: /^Lan 85/ })).toContainText('✓ Đã trả')
+  await visitBill(page, 'Lan', '/?bill=taxi')
+  await expect(phone.getByRole('button', { name: /^Lan 60/ })).toContainText('✓ Đã trả')
 })
 for (const width of [390, 320]) {
   test('QR import fits a ' + width + 'px screen', async ({ page }, info) => {
@@ -198,8 +198,8 @@ test('a QR of someone outside the database is refused everywhere', async ({ page
   await expect(phone.getByLabel(/^Tên người nhận/)).toHaveCount(0)
   await page.screenshot({ path: info.outputPath('refused.png'), animations: 'disabled' })
   expect(prepares).toEqual([])
-  // QR mẫu cũ của Linh không còn trong database nên cũng bị từ chối.
-  await choose(phone, upload(await png(JSON.stringify({ to: 'Linh', amount: 85000, memo: 'Tiền cà phê', ref: 'demo-linh' }))))
+  // QR theo định dạng của app nhưng người nhận không có trong database thì cũng bị từ chối.
+  await choose(phone, upload(await png(JSON.stringify({ to: 'Hoa', amount: 85000, memo: 'Tiền cà phê', ref: 'demo-hoa' }))))
   await phone.getByRole('button', { name: 'Tiếp tục' }).click()
   await expect(phone.getByRole('alert')).toContainText('Từ chối chuyển tiền')
   await expect(phone.getByRole('button', { name: 'Xác nhận chuyển' })).toHaveCount(0)

@@ -1,6 +1,6 @@
 import sqlite3
 
-from conftest import COFFEE_QR, dinner, open_phones
+from conftest import BILL_QR, dinner, open_phones
 
 from src.db import Database, now_ms
 from src.services import sessions
@@ -24,22 +24,22 @@ def test_sessions_are_isolated(client, owner, payer):
     other_owner, other_payer = open_phones(client)
     assert other_payer.get(f"/bills/{bill['id']}").json()["code"] == "BILL_NOT_FOUND"
     assert other_owner.get("/me/bills").json() == []
-    prepared = payer.prepare(COFFEE_QR).json()
+    prepared = payer.prepare(BILL_QR).json()
     assert other_payer.confirm(prepared["paymentId"]).json()["code"] == "PAYMENT_NOT_FOUND"
     assert owner.confirm(prepared["paymentId"]).json()["code"] == "PAYMENT_NOT_FOUND"
     payer.confirm(prepared["paymentId"])
-    assert other_payer.get("/bills/ca-phe").json()["people"][0]["paid"] is False
+    assert other_payer.get("/bills/kem").json()["people"][0]["paid"] is False
 
 
 def test_delete_session_removes_all_of_its_data_only(client, owner, payer, settings):
     other_owner, _ = open_phones(client)
     owner.create_bill(dinner())
-    payer.put("/me/debts/ca-phe/lan")
-    payer.confirm(payer.prepare(COFFEE_QR).json()["paymentId"])
+    payer.put("/me/debts/kem/lan")
+    payer.confirm(payer.prepare(BILL_QR).json()["paymentId"])
     owner.post("/simulator/incoming", {"txnId": "t1", "amount": 1000, "content": "x"})
     assert owner.control.call("DELETE", "/demo/session").status_code == 204
     assert payer.get("/me/wallet").status_code == 401
-    assert payer.put("/me/debts/ca-phe/lan").status_code == 401
+    assert payer.put("/me/debts/kem/lan").status_code == 401
     assert other_owner.get("/me/wallet").status_code == 200
     conn = sqlite3.connect(settings.db_path)
     for table in ("transactions", "payment_intents", "idempotency_keys"):

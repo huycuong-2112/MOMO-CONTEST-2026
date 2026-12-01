@@ -1,7 +1,7 @@
 import sqlite3
 
 import pytest
-from conftest import COFFEE_QR, Phone, dinner, open_phones, start
+from conftest import BILL_QR, Phone, dinner, open_phones, start
 
 from src.db import Database, now_ms
 from src.services import sessions
@@ -85,7 +85,7 @@ def test_update_profile_and_balance(owner):
 
 def test_old_form_cannot_overwrite_balance_after_a_payment(owner, payer):
     lan = by_name(owner, "Lan")
-    payer.confirm(payer.prepare(COFFEE_QR).json()["paymentId"])
+    payer.confirm(payer.prepare(BILL_QR).json()["paymentId"])
     assert edit(owner, lan, balance=9_000_000, expectedBalance=lan["balance"]).json()["code"] == "BALANCE_CHANGED"
     assert edit(owner, lan, note="Chỉ sửa ghi chú").json()["balance"] == 1_165_000
 
@@ -132,7 +132,7 @@ def test_mai_is_deleted_like_anyone_else_and_not_recreated(client, owner):
 def test_user_with_transactions_cannot_be_deleted(owner):
     user = owner.control.post("/users", profile()).json()
     phone = Phone(owner.client, owner.control.post(f"/demo/accounts/{user['id']}/tokens").json()["token"])
-    phone.confirm(phone.prepare(COFFEE_QR).json()["paymentId"])
+    phone.confirm(phone.prepare(BILL_QR).json()["paymentId"])
     assert owner.control.call("DELETE", f"/users/{user['id']}").json()["code"] == "USER_IN_USE"
 
 
@@ -141,19 +141,19 @@ def test_sample_shares_follow_renames_and_deletes(owner):
     token = owner.control.post(f"/demo/accounts/{user['id']}/tokens").json()["token"]
     phone = Phone(owner.client, token)
     assert by_name(owner, "Minh")["payable"] == 0
-    assert phone.put("/me/debts/ca-phe/minh").status_code == 201
+    assert phone.put("/me/debts/kem/minh").status_code == 201
     assert by_name(owner, "Minh")["payable"] == 85_000
     renamed = edit(owner, user, name="Minh B").json()
     assert renamed["payable"] == 0
     # Đổi tên rồi ghi nợ lại thì tên trong bill đổi theo, và vẫn chỉ có một thẻ nợ.
-    assert phone.put("/me/debts/ca-phe/minh").status_code == 200
-    assert "Minh B" in [person["name"] for person in phone.get("/bills/ca-phe").json()["people"]]
+    assert phone.put("/me/debts/kem/minh").status_code == 200
+    assert "Minh B" in [person["name"] for person in phone.get("/bills/kem").json()["people"]]
     assert len(phone.get("/me/debts").json()) == 1
     edit(owner, user, name="Minh B")
     assert owner.control.post("/users", {"name": "Minh", "balance": 0}).json()["payable"] == 0
     assert owner.control.call("DELETE", f"/users/{user['id']}").status_code == 204
     assert phone.get("/me/wallet").status_code == 401
-    assert owner.get("/bills/ca-phe").status_code == 200
+    assert owner.get("/bills/kem").status_code == 200
 
 
 def test_mai_can_be_renamed_and_creates_bills_with_new_name(owner):
@@ -186,7 +186,7 @@ def test_restart_keeps_users_but_not_activity(client, owner, payer):
     edit(owner, by_name(owner, "Lan"), phone="0988888888")
     owner.control.post("/users", profile("Minh"))
     owner.create_bill(dinner(owner="Nguyên", total=1000, people=[{"id": "x", "name": "Tạm", "amount": 1000}]))
-    payer.confirm(payer.prepare(COFFEE_QR).json()["paymentId"])
+    payer.confirm(payer.prepare(BILL_QR).json()["paymentId"])
     new_owner, new_payer = start(client, owner.session)
     assert [item["name"] for item in new_owner.control.get("/users").json()] == ["Nguyên", "Lan", "Minh"]
     assert by_name(new_owner, "Nguyên")["balance"] == 900_000

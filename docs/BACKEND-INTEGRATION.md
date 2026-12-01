@@ -17,7 +17,7 @@ Tài liệu này ghi yêu cầu và hợp đồng API giữa frontend và backen
 | Gắn người trả | `POST /bills` chỉ ghi tên, trừ phần của người tạo bill. Tên trong bill không được so với database. Khi ghi nợ một phần chưa gắn và chưa trả, backend gắn phần đó với tài khoản, đổi tên trong bill thành tên tài khoản và ghi `share_linked` kèm `previous_name` vào nhật ký. `personId` và mã QR không đổi. Người ghi nợ trước được nhận, mỗi tài khoản nhận một phần trong một bill. Khi xác nhận trả thành công mà chưa ghi nợ, backend chỉ gắn nếu đúng tên (không phân biệt hoa thường). Phần đã gắn có `linked: true`. Xem bill, chuẩn bị thanh toán hoặc trả giúp người khác thì không gắn. Tạo hoặc đổi tên người dùng cũng không tự gắn bill cũ. Bill đã lưu trước khi đổi quy tắc giữ nguyên người đã gắn. |
 | Thông báo | Người trả chỉ nhận thông báo khi được nhắc. Loại `bill` chỉ còn ở dữ liệu cũ. Frontend hiện thông báo trong app riêng, tách khỏi tin nhắn. Mở một thông báo sẽ đánh dấu đã đọc cả các thông báo cũ hơn của cùng phần tiền. Phần đã trả đủ không còn tính là thông báo mới. Mọi thông báo đều là mô phỏng. |
 | Phạm vi dữ liệu | Dữ liệu tách riêng theo phiên. Link bill chỉ mở được trong cùng hồ sơ trình duyệt. Việc chia sẻ ra ngoài phiên chưa được hỗ trợ. |
-| Quyền ghi nợ | Ai trừ chủ bill cũng ghi nợ được phần chưa gắn và chưa trả. Phần đã gắn với người khác, hoặc chủ bill ghi nợ phần chưa trả, trả `SHARE_NOT_ALLOWED`. Đã có một phần khác trong bill trả `SHARE_ALREADY_CLAIMED`. Chọn tên khác trong khi bill có phần chưa gắn ghi đúng tên mình trả `SHARE_NAME_EXISTS`. **Cần trả** chỉ hiện phần của chính tài khoản đó, nên hai khoản mẫu chỉ có trên máy Lan. Trả hộ người khác qua QR được phép. |
+| Quyền ghi nợ | Ai trừ chủ bill cũng ghi nợ được phần chưa gắn và chưa trả. Phần đã gắn với người khác, hoặc chủ bill ghi nợ phần chưa trả, trả `SHARE_NOT_ALLOWED`. Đã có một phần khác trong bill trả `SHARE_ALREADY_CLAIMED`. Chọn tên khác trong khi bill có phần chưa gắn ghi đúng tên mình trả `SHARE_NAME_EXISTS`. **Cần trả** chỉ hiện phần của chính tài khoản đó, nên khoản mẫu chỉ có trên máy Lan. Trả hộ người khác qua QR được phép. |
 | Xác nhận chuyển | Không dùng PIN. Bước chuẩn bị chỉ kiểm tra. Tiền mô phỏng chỉ bị trừ khi người dùng bấm **Xác nhận chuyển**. |
 | QR và giọng nói | Trình duyệt đọc QR và chuyển giọng nói thành chữ. Với QR của bill, backend đối chiếu người nhận, số tiền còn lại và nội dung. QR khác của app phải khớp hẳn một dòng trong bảng `demo_payees`, nếu không sẽ bị từ chối. |
 | QR ngoài | Trình duyệt đọc ảnh và chỉ gửi nội dung QR. Backend kiểm tra CRC, cấu trúc, ngân hàng và loại dịch vụ theo VietQR. CRC phát hiện mã bị lỗi nhưng không chứng minh người nhận đáng tin. Số tiền và nội dung có sẵn bị khóa. Giao dịch này không dùng để đối soát bill. Số thẻ chỉ lưu 4 số cuối. Backend tìm người nhận trong phiên theo cả ngân hàng và số tài khoản. Nếu có đúng một người khớp, backend dùng tên trong database và cộng tiền demo cho người đó. Trước khi chuyển, backend kiểm tra lại thông tin người nhận. `recipientVerified` luôn là `false`, vì khớp database không phải là xác minh với ngân hàng. |
@@ -146,7 +146,7 @@ Luồng đề xuất tham chiếu tài liệu `flow.html` nội bộ của nhóm
 | Dữ liệu gửi | Mã hóa đơn và mã phần phải trả. Backend xác định tài khoản Payer từ phiên demo, kiểm tra khoản còn mở và quyền lưu theo quy tắc nhận phần đã thống nhất. |
 | Xử lý và phản hồi | Gắn khoản cần trả vào tài khoản Payer. Trả mã khoản, tên hóa đơn, số tiền còn phải trả, người nhận, thời điểm và số lần nhắc. Danh sách nhận lựa chọn sắp xếp theo thời gian chưa trả, số tiền hoặc số lần nhắc. |
 | Trạng thái và lỗi | Khi lưu thành công, mở **Cần trả** và làm nổi thẻ vừa lưu. Bấm lại cùng phần mở đúng thẻ cũ. Nếu link sai, khoản đã đóng hoặc phiên hết hiệu lực, hiển thị nguyên nhân và cho người dùng quay lại. |
-| Nghiệm thu | Sau khi chọn **Ghi nợ** cho **Cà phê · 85.000 ₫**, Payer thấy đúng một thẻ trong **Cần trả**. Tải lại danh sách vẫn thấy khoản. Cả ba cách sắp xếp đổi thứ tự đúng với dữ liệu mẫu. |
+| Nghiệm thu | Sau khi chọn **Ghi nợ** cho **Taxi · 60.000 ₫**, Payer thấy đúng một thẻ trong **Cần trả**. Tải lại danh sách vẫn thấy khoản. Khoản này đã được ghi nợ sẵn cho Lan, nên lưu lại không tạo thẻ thứ hai. Để thử sắp xếp, hãy tạo thêm bill cho Lan rồi ghi nợ. |
 
 ### Đọc QR và xác nhận chuyển khoản giả lập
 
@@ -156,7 +156,7 @@ Luồng đề xuất tham chiếu tài liệu `flow.html` nội bộ của nhóm
 | Dữ liệu gửi | Dữ liệu QR đã đọc, nguồn màn hình, lời yêu cầu đã chuyển thành chữ và mã khoản nếu xuất phát từ hóa đơn nhóm. |
 | Xử lý và phản hồi | Trình duyệt đọc QR trên màn hình demo. Agent xác định yêu cầu, backend kiểm tra trường thanh toán và trả bản tóm tắt có người nhận, số tiền và nội dung. Xác nhận là một thao tác riêng và trả mã giao dịch giả lập cùng kết quả. |
 | Trạng thái và lỗi | Nếu không tìm thấy QR hoặc thiếu thông tin, cho biết cần mở mã hoặc bổ sung gì. Khi mẫu QR và yêu cầu đã được kiểm tra, hiển thị thẻ để Payer duyệt. Nếu xác nhận được gửi lại, trả kết quả cũ cho cùng yêu cầu. |
-| Nghiệm thu | Thử **Điện nước An Bình · 428.000 ₫** và một mã QR gửi giữa hai người dùng. Người dùng chọn mã, rồi thẻ hiện đúng người nhận, số tiền và nội dung. QR mẫu cũ của Linh (`demo-linh`) đã bị xóa khỏi `demo_payees` trong bản nâng cấp `010` và bị từ chối. Kết quả chỉ xuất hiện sau khi xác nhận. |
+| Nghiệm thu | Thử **Điện nước An Bình · 428.000 ₫** và một mã QR gửi giữa hai người dùng. Người dùng chọn mã, rồi thẻ hiện đúng người nhận, số tiền và nội dung. Kết quả chỉ xuất hiện sau khi xác nhận. |
 
 ## Ưu tiên 2 · Đối soát, nhắc trả và tiến trình kỹ thuật
 
@@ -206,35 +206,34 @@ Backend đã làm theo các endpoint, JSON và mã lỗi dưới đây. Frontend
 
 ### Ví dụ phản hồi
 
-`GET /api/v1/bills/ca-phe` trả bill bên dưới. Tên trường và kiểu dữ liệu bám frontend, tiền là số nguyên VND.
+`GET /api/v1/bills/taxi` trên máy Lan trả bill bên dưới. Tên trường và kiểu dữ liệu bám frontend, tiền là số nguyên VND.
 
 ```json
 {
-  "id": "ca-phe",
-  "title": "Cà phê",
-  "owner": "Linh",
-  "note": "Chia đều cho ba người",
-  "total": 255000,
+  "id": "taxi",
+  "title": "Taxi",
+  "owner": "Minh",
+  "note": "Tiền xe về nhà",
+  "total": 60000,
   "people": [
-    { "id": "lan", "name": "Lan", "amount": 85000, "paid": false, "reminders": 3 },
-    { "id": "linh", "name": "Linh", "amount": 85000, "paid": true, "reminders": 0 },
-    { "id": "minh", "name": "Minh", "amount": 85000, "paid": false, "reminders": 0 }
-  ]
+    { "id": "lan", "name": "Lan", "amount": 60000, "paid": false, "reminders": 0, "linked": true }
+  ],
+  "myRole": "payer"
 }
 ```
 
-`PUT /api/v1/me/debts/ca-phe/lan` dùng URL và phiên để xử lý, với body rỗng. Phản hồi của thao tác lưu là một thẻ như sau. API danh sách trả mảng chứa các thẻ cùng cấu trúc. `savedAt` là Unix timestamp tính bằng mili giây.
+`PUT /api/v1/me/debts/taxi/lan` dùng URL và phiên để xử lý, với body rỗng. Phản hồi của thao tác lưu là một thẻ như sau. API danh sách trả mảng chứa các thẻ cùng cấu trúc. `savedAt` là Unix timestamp tính bằng mili giây.
 
 ```json
 {
-  "id": "ca-phe:lan",
-  "billId": "ca-phe",
+  "id": "taxi:lan",
+  "billId": "taxi",
   "personId": "lan",
-  "title": "Cà phê",
-  "recipient": "Linh",
-  "amount": 85000,
+  "title": "Taxi",
+  "recipient": "Minh",
+  "amount": 60000,
   "savedAt": 1795996800000,
-  "reminders": 3
+  "reminders": 0
 }
 ```
 
@@ -251,7 +250,7 @@ Backend đã làm theo các endpoint, JSON và mã lỗi dưới đây. Frontend
 
 Ví dụ lỗi trả JSON `{"code":"SHARE_CLOSED","message":"Phần này đã được thanh toán."}`. Bấm **Ghi nợ** chỉ chuyển tiến trình sang **Đang làm**. Frontend mở **Cần trả** và làm nổi thẻ sau khi nhận kết quả lưu. Nếu lưu thành công nhưng lần tải danh sách sau đó lỗi, thử tải danh sách lại hoặc gửi lại thao tác lưu theo cùng mã phần.
 
-**Kịch bản nghiệm thu chung:** Đăng nhập phiên Payer của Lan, mở bill Cà phê và lưu phần **85.000 ₫**. Tải lại rồi kiểm tra có đúng một khoản. Gửi lại cùng thao tác và kiểm tra mã khoản cùng `savedAt` giữ nguyên. Thử lưu phần Minh bằng phiên Lan để kiểm tra quyền. Dùng thêm các khoản **Vé xem phim** và **Taxi** để kiểm tra ba cách sắp xếp trên cùng bộ dữ liệu.
+**Kịch bản nghiệm thu chung:** Đăng nhập phiên Payer của Lan, mở bill Taxi và lưu phần **60.000 ₫**. Tải lại rồi kiểm tra có đúng một khoản. Gửi lại cùng thao tác và kiểm tra mã khoản cùng `savedAt` giữ nguyên. Dùng máy Mai để thử lưu phần của Lan và kiểm tra quyền. Tạo thêm hai bill cho Lan rồi ghi nợ để kiểm tra các cách sắp xếp.
 
 ## Dữ liệu frontend sử dụng
 
@@ -263,7 +262,7 @@ Frontend gọi các phương thức bất đồng bộ trong `frontend/src/lib/d
 | Chuyển tiền từ QR | Dữ liệu QR đã đọc trong trình duyệt, nội dung yêu cầu, thông tin đã duyệt | Thẻ xác nhận gồm người nhận, số tiền, nội dung và mã tham chiếu. Sau xác nhận, frontend nhận biên lai mô phỏng. |
 | Hóa đơn nhóm | Bản nháp, mã bill, mã thành viên | Bill đã lưu, link của bill, trạng thái thành viên và số lần nhắc. |
 
-Dữ liệu mẫu gồm bill **Cà phê · 255.000 ₫** với phần của Lan **85.000 ₫**, QR **Điện nước An Bình · 428.000 ₫** và bản nháp **Ăn tối · 360.000 ₫**. Backend xác định danh tính Payer theo phiên và kiểm tra quyền với phần đã chọn.
+Dữ liệu mẫu gồm bill **Taxi · 60.000 ₫** của Minh với phần của Lan đã ghi nợ sẵn, QR **Điện nước An Bình · 428.000 ₫** và bản nháp **Ăn tối · 360.000 ₫**. Backend xác định danh tính Payer theo phiên và kiểm tra quyền với phần đã chọn.
 
 Nếu yêu cầu lỗi, hàm trả lỗi để UI hiển thị lý do tại màn hình hiện tại. Frontend chuyển bước dịch vụ sang hoàn thành sau khi nhận kết quả. Khi bắt đầu lại hoặc đổi luồng đang chờ, frontend hủy yêu cầu cũ qua `AbortSignal`. Backend trả kết quả cũ khi nhận lại yêu cầu lưu nợ, tạo bill hoặc xác nhận chuyển khoản đã hoàn tất.
 

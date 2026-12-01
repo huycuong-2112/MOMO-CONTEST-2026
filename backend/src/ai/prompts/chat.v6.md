@@ -8,10 +8,10 @@ Phân loại câu **mới nhất**. Dùng các câu trước để hiểu ngữ 
 
 `kind`:
 - `receivables`: người khác còn nợ người dùng, các khoản **cần thu**, kể cả hỏi về thời gian, số ngày, số lần nhắc hay ai nợ nhiều nhất. Ví dụ "ai đang nợ tui", "Lan nợ tui bao ngày rồi", "liệt kê thời gian các khoản cần thu"
-- `debts`: người dùng còn nợ người khác, các khoản **cần trả**. Ví dụ "mình còn thiếu Linh bao nhiêu", "thống kê số tiền cần trả và thời hạn", "thống kê chi tiết hóa đơn nợ"
+- `debts`: người dùng còn nợ người khác, các khoản **cần trả**. Ví dụ "mình còn thiếu Minh bao nhiêu", "thống kê số tiền cần trả và thời hạn", "thống kê chi tiết hóa đơn nợ"
 - `stats`: tổng quan **cả** khoản cần thu **lẫn** khoản cần trả. Chỉ hỏi một phía thì không dùng loại này
 - `balance`: số dư, ví còn bao nhiêu tiền
-- `history`: danh sách giao dịch đã thực hiện. Ví dụ "giao dịch gần đây", "lần cuối mình chuyển cho Linh là khi nào"
+- `history`: danh sách giao dịch đã thực hiện. Ví dụ "giao dịch gần đây", "lần cuối mình chuyển cho Minh là khi nào"
 - `cashflow`: **tổng** tiền vào, tiền ra hoặc số giao dịch. Ví dụ "thống kê chuyển tiền trong tháng này", "tuần này mình chuyển bao nhiêu"
 - `bills`: bill do người dùng tạo, trong bill có ai, ai đã trả. Ví dụ "bill ăn tối ai trả rồi", "mình đã tạo những bill nào"
 - `joined`: bill do **người khác** tạo mà người dùng có phần. Ví dụ "mình tham gia bill nào", "phần của tui trong bill cà phê bao nhiêu"

@@ -20,12 +20,12 @@ export const journeys: Record<Journey, { title: string; description: string; rol
       ['Gửi lời nhắc','Nhắc người đã ghi nợ nhưng chưa trả.','Dịch vụ'],
     ] },
   debt: { title: 'Quản lý hóa đơn nợ', description: 'Lưu khoản trả sau và tìm khoản cần ưu tiên.', role: 'Người trả',
-    start: 'Chọn Thử ghi nợ để mở bill Cà phê.', steps: [
-      ['Mở link hóa đơn chung','Người trả mở bill Cà phê.','Dịch vụ'],
+    start: 'Chọn Thử ghi nợ để mở bill Taxi.', steps: [
+      ['Mở link hóa đơn chung','Người trả mở bill Taxi.','Dịch vụ'],
       ['Chọn phần của mình','Hiện số tiền, cách chia và QR riêng.','UI'],
       ['Chọn Ghi nợ','Lưu phần tiền để trả sau.','UI'],
       ['Gắn khoản vào tài khoản','Lưu khoản theo phần của người trả.','Dịch vụ'],
-      ['Hiện khoản trong Cần trả','Hiện thẻ Cà phê · 85.000 ₫.','UI'],
+      ['Hiện khoản trong Cần trả','Hiện thẻ Taxi · 60.000 ₫.','UI'],
       ['Sắp xếp khoản cần trả','Theo thời gian, số tiền hoặc số lần nhắc.','UI'],
     ] },
 }

@@ -1,20 +1,17 @@
-import shutil
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import replace
 
 import pytest
-from conftest import COFFEE_QR, POWER_QR, dinner, open_phones
+from conftest import BILL_QR, POWER_QR, dinner
 from test_users import profile
 
-from src.config import MIGRATIONS_DIR
 from src.services import vietqr
 from src.services.payments import is_negated
 from src.textutil import find_amounts
 
 
 @pytest.mark.parametrize(("text", "amounts"), [
-    ("Chuyển 85.000 ₫ cho Linh theo QR.", [85_000]), ("85k", [85_000]), ("85 000 đồng", [85_000]),
+    ("Chuyển 85.000 ₫ cho Hoa theo QR.", [85_000]), ("85k", [85_000]), ("85 000 đồng", [85_000]),
     ("85.000đ", [85_000]),
     ("Cường 1 200k", [200_000]), ("Cường 1 200.000đ", [200_000]), ("cường 1 200 nghìn", [200_000]), ("1 200 000 đồng", [1_200_000]),
     ("1.200k", [1_200_000]), ("An 1 1,5 triệu", [1_500_000]), ("1,5 triệu", [1_500_000]), ("1.250 nghìn", [1_250_000]), ("2tr5", [2_500_000]),
@@ -28,13 +25,13 @@ def test_amounts_in_text(text, amounts):
 
 @pytest.mark.parametrize(("text", "expected"), [
     ("Không chuyển", True), ("Đừng trả nhé", True), ("chưa muốn chuyển tiền", True), ("khong can chuyen", True),
-    ("Đúng chuyển cho Linh", False), ("Dùng chuyển khoản", False), ("Chuyển cho Linh", False),
+    ("Đúng chuyển cho Hoa", False), ("Dùng chuyển khoản", False), ("Chuyển cho Hoa", False),
 ])
 def test_negation(text, expected):
     assert is_negated(text) is expected
 
 
-@pytest.mark.parametrize(("qr", "source"), [(COFFEE_QR, "messages"), (POWER_QR, "utilities")])
+@pytest.mark.parametrize(("qr", "source"), [(BILL_QR, "messages"), (POWER_QR, "utilities")])
 def test_sample_qr_changes_money_only_after_confirm(payer, qr, source):
     response = payer.prepare(qr, f"Chuyển {qr['amount'] // 1000}k theo QR", source)
     assert response.status_code == 200
@@ -52,19 +49,19 @@ def test_sample_qr_changes_money_only_after_confirm(payer, qr, source):
     ("Chuyển 90k", "AMOUNT_MISMATCH"), ("Chuyển 85k à không 90k", "AMOUNT_MISMATCH"), ("Trả 1 triệu", "AMOUNT_MISMATCH"),
 ])
 def test_unclear_or_mismatched_request(payer, text, code):
-    response = payer.prepare(COFFEE_QR, text, "messages")
+    response = payer.prepare(BILL_QR, text, "messages")
     assert (response.status_code, response.json()["code"]) == (422, code)
 
 
 @pytest.mark.parametrize(("field", "value"), [("to", "Kẻ gian"), ("amount", 1_000), ("memo", "Khác")])
 def test_changed_bill_qr_is_blocked(payer, field, value):
-    response = payer.prepare({**COFFEE_QR, field: value})
+    response = payer.prepare({**BILL_QR, field: value})
     assert (response.status_code, response.json()["code"], response.json()["field"]) == (409, "QR_MISMATCH", f"qr.{field}")
 
 
 def test_paid_or_missing_share_is_rejected(payer):
-    assert payer.prepare({**COFFEE_QR, "ref": "ca-phe:linh"}).json()["code"] == "SHARE_CLOSED"
-    assert payer.prepare({**COFFEE_QR, "ref": "ca-phe:ai-do"}).json()["code"] == "SHARE_NOT_FOUND"
+    assert payer.prepare({**BILL_QR, "ref": "kem:hoa"}).json()["code"] == "SHARE_CLOSED"
+    assert payer.prepare({**BILL_QR, "ref": "kem:ai-do"}).json()["code"] == "SHARE_NOT_FOUND"
 
 
 def test_payment_updates_share_wallets_and_debts_once(owner, payer):
@@ -85,12 +82,12 @@ def test_payment_updates_share_wallets_and_debts_once(owner, payer):
 
 
 def test_paying_for_someone_else_is_allowed(payer):
-    prepared = payer.prepare({**COFFEE_QR, "ref": "ca-phe:minh"}).json()
+    prepared = payer.prepare({**BILL_QR, "ref": "kem:minh"}).json()
     assert payer.confirm(prepared["paymentId"]).status_code == 200
 
 
 def test_sample_debt_disappears_when_paid(payer):
-    qr = {"to": "Linh", "amount": 120_000, "memo": "Vé xem phim", "ref": "phim:lan"}
+    qr = {"to": "Hoa", "amount": 120_000, "memo": "Mua sách", "ref": "sach:lan"}
     payer.confirm(payer.prepare(qr).json()["paymentId"])
     assert [debt["billId"] for debt in payer.get("/me/debts").json()] == ["taxi"]
 
@@ -110,7 +107,7 @@ def _parallel(calls):
 
 
 def test_concurrent_confirmations_of_one_payment_charge_once(payer, settings):
-    payment_id = payer.prepare(COFFEE_QR).json()["paymentId"]
+    payment_id = payer.prepare(BILL_QR).json()["paymentId"]
     responses = _parallel([lambda: payer.confirm(payment_id)] * 8)
     assert {response.status_code for response in responses} == {200}
     assert len({response.json()["transactionId"] for response in responses}) == 1
@@ -119,7 +116,7 @@ def test_concurrent_confirmations_of_one_payment_charge_once(payer, settings):
 
 
 def test_two_phones_paying_one_share_only_one_succeeds(owner, payer):
-    ids = [(phone, phone.prepare(COFFEE_QR).json()["paymentId"]) for phone in (owner, payer)]
+    ids = [(phone, phone.prepare(BILL_QR).json()["paymentId"]) for phone in (owner, payer)]
     responses = _parallel([lambda phone=phone, pid=pid: phone.confirm(pid) for phone, pid in ids])
     assert sorted(response.status_code for response in responses) == [200, 409]
     assert owner.wallet()["balance"] + payer.wallet()["balance"] == 2_500_000 - 85_000
@@ -168,7 +165,7 @@ def test_overpaid_and_unmatched_transactions(owner, payer):
     assert (person["paid"], person["status"], person["paidAmount"]) == (True, "overpaid", 130_000)
     assert owner.wallet()["incoming"] == 120_000
     assert _incoming(owner, "b", 1_000, "không có mã").json()["outcome"] == "unmatched"
-    assert _incoming(owner, "c", 1_000, "ca-phe:lan").json()["outcome"] == "unmatched"  # bill của người khác
+    assert _incoming(owner, "c", 1_000, "kem:lan").json()["outcome"] == "unmatched"  # bill của người khác
     assert _incoming(owner, "d", 1_000, " ".join(refs.values())).json()["outcome"] == "unmatched"
     assert _incoming(payer, "e", 120_000, refs["minh"]).json()["outcome"] == "unmatched"
     assert owner.get(f"/bills/{result['bill']['id']}").json()["people"][2]["paid"] is False
@@ -236,7 +233,7 @@ def test_owner_cannot_pay_or_save_their_own_bill(owner, payer, settings):
 
 
 def test_wrong_amount_explains_both_amounts(payer):
-    message = payer.prepare({**COFFEE_QR}, "Trả 200k").json()["message"]
+    message = payer.prepare({**BILL_QR}, "Trả 200k").json()["message"]
     assert "QR ghi 85.000 ₫" in message and "chuyển 200.000 ₫" in message and "chưa tạo giao dịch" in message
 
 
@@ -259,27 +256,3 @@ def test_bill_card_says_whose_share_is_being_paid(owner):
     assert card(huong, "lan") == ("Hương", None)  # đã nhận phần này
     assert card(hung, "lan") == ("Hương", True)
     assert "shareOf" not in hung.prepare(POWER_QR).json()
-
-
-def test_upgrade_removes_only_the_linh_payee_and_keeps_old_transfers(settings, make_client, tmp_path, monkeypatch):
-    """Database đang dùng: có một giao dịch cũ tới Linh và một thẻ chưa xác nhận."""
-    linh = {"to": "Linh", "amount": 85_000, "memo": "Tiền cà phê", "ref": "demo-linh"}
-    old = tmp_path / "old-migrations"
-    old.mkdir()
-    for file in MIGRATIONS_DIR.glob("*.sql"):
-        if file.name < "010":
-            shutil.copy(file, old)
-    with monkeypatch.context() as patch:
-        patch.setattr("src.db.MIGRATIONS_DIR", old)
-        _, lan = open_phones(make_client())
-        lan.confirm(lan.prepare(linh).json()["paymentId"])
-        pending = lan.prepare(linh).json()["paymentId"]
-    upgraded = replace(lan, client=make_client())
-    assert upgraded.prepare(linh).json()["code"] == "RECIPIENT_NOT_FOUND"
-    assert upgraded.confirm(pending).json()["code"] == "RECIPIENT_NOT_FOUND"
-    assert upgraded.wallet()["balance"] == 1_165_000
-    assert [(item["title"], item["counterparty"]) for item in upgraded.get("/me/transactions").json()] == [("Tiền cà phê", "Linh")]
-    with sqlite3.connect(settings.db_path) as conn:
-        assert conn.execute("SELECT ref FROM demo_payees").fetchall() == [("demo-an-binh",)]
-    # Bill mẫu của Linh và QR điện nước vẫn dùng được.
-    assert upgraded.prepare(COFFEE_QR).status_code == upgraded.prepare(POWER_QR).status_code == 200

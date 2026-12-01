@@ -2,7 +2,7 @@ import json
 import sqlite3
 
 import pytest
-from conftest import COFFEE_QR, open_phones, start
+from conftest import BILL_QR, open_phones, start
 from test_users import by_name, edit, profile
 
 from src.services import vietqr
@@ -132,11 +132,11 @@ def test_receive_qr_sent_in_chat_can_be_paid_by_the_other_person(owner, payer):
 
 
 def test_bill_qr_is_cleaned_and_text_messages_have_no_qr_fields(owner, payer):
-    send_qr(owner, "Lan", json.dumps({**COFFEE_QR, "secret": "x"}), "Phần của bạn")
+    send_qr(owner, "Lan", json.dumps({**BILL_QR, "secret": "x"}), "Phần của bạn")
     send(owner, "Lan", "Chỉ chữ", "message-key-2")
     with_qr, only_text = read(payer, "Mai")
-    assert json.loads(with_qr["qr"]) == COFFEE_QR
-    assert (with_qr["qrLabel"], with_qr["text"]) == ("Linh · 85.000 ₫", "Phần của bạn")
+    assert json.loads(with_qr["qr"]) == BILL_QR
+    assert (with_qr["qrLabel"], with_qr["text"]) == ("Hoa · 85.000 ₫", "Phần của bạn")
     assert "qr" not in only_text and "qrLabel" not in only_text
 
 

@@ -16,27 +16,10 @@ DEFAULT_NAMES = ("Mai", users_service.SAMPLE_NAME)
 
 
 def _seed(conn, session_id: str, lan: str) -> None:
-    """Ba bill mẫu. Lan có phần trong cả ba, nên các khoản cần trả mẫu chỉ nằm trên máy Lan."""
-
-    def share(bill_id: str, person_id: str, name: str, amount: int, paid=False, reminders=0) -> Share:
-        return Share(bill_id, person_id, name, amount, amount if paid else 0, "paid" if paid else "open",
-                     reminders, lan if person_id == "lan" else None)
-
-    samples = [
-        Bill("ca-phe", "Cà phê", "Linh", "Chia đều cho ba người", 255_000, None, None, [
-            share("ca-phe", "lan", "Lan", 85_000, reminders=3),
-            share("ca-phe", "linh", "Linh", 85_000, paid=True),
-            share("ca-phe", "minh", "Minh", 85_000)]),
-        Bill("phim", "Vé xem phim", "Linh", "Vé xem phim cuối tuần", 120_000, None, None, [
-            share("phim", "lan", "Lan", 120_000, reminders=1)]),
-        Bill("taxi", "Taxi", "Minh", "Tiền xe về nhà", 60_000, None, None, [
-            share("taxi", "lan", "Lan", 60_000)]),
-    ]
-    for bill in samples:
-        bills.insert(conn, session_id, bill)
-    now = now_ms()
-    debts.insert(conn, lan, session_id, "phim", "lan", now - 5 * DAY)
-    debts.insert(conn, lan, session_id, "taxi", "lan", now - 11 * DAY)
+    """Một bill mẫu. Lan là người trả và đã ghi nợ, nên khoản cần trả mẫu chỉ nằm trên máy Lan."""
+    bills.insert(conn, session_id, Bill("taxi", "Taxi", "Minh", "Tiền xe về nhà", 60_000, None, None, [
+        Share("taxi", "lan", "Lan", 60_000, 0, "open", 0, lan)]))
+    debts.insert(conn, lan, session_id, "taxi", "lan", now_ms() - 11 * DAY)
 
 
 def create(db: Database, previous_token: str = "") -> SessionOut:

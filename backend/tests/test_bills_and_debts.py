@@ -6,11 +6,11 @@ from src.services.splitting import allocate, split_evenly
 
 
 def test_sample_bill_matches_contract(payer):
-    assert payer.get("/bills/ca-phe").json() == {
-        "id": "ca-phe", "title": "Cà phê", "owner": "Linh", "note": "Chia đều cho ba người", "total": 255000,
+    assert payer.get("/bills/kem").json() == {
+        "id": "kem", "title": "Ăn kem", "owner": "Hoa", "note": "Chia đều cho ba người", "total": 255000,
         "people": [
             {"id": "lan", "name": "Lan", "amount": 85000, "paid": False, "reminders": 3, "linked": True},
-            {"id": "linh", "name": "Linh", "amount": 85000, "paid": True, "reminders": 0},
+            {"id": "hoa", "name": "Hoa", "amount": 85000, "paid": True, "reminders": 0},
             {"id": "minh", "name": "Minh", "amount": 85000, "paid": False, "reminders": 0},
         ],
         "myRole": "payer",
@@ -19,21 +19,21 @@ def test_sample_bill_matches_contract(payer):
 
 # ---- Ghi nợ
 def test_saving_a_debt_twice_keeps_the_same_card(payer):
-    first = payer.put("/me/debts/ca-phe/lan")
-    again = payer.put("/me/debts/ca-phe/lan")
+    first = payer.put("/me/debts/kem/lan")
+    again = payer.put("/me/debts/kem/lan")
     assert (first.status_code, again.status_code) == (201, 200)
     assert first.json() == again.json()
     card = first.json()
     assert isinstance(card.pop("savedAt"), int)
-    assert card == {"id": "ca-phe:lan", "billId": "ca-phe", "personId": "lan", "title": "Cà phê",
-                    "recipient": "Linh", "amount": 85000, "reminders": 3}
-    assert [debt["id"] for debt in payer.get("/me/debts").json()].count("ca-phe:lan") == 1
+    assert card == {"id": "kem:lan", "billId": "kem", "personId": "lan", "title": "Ăn kem",
+                    "recipient": "Hoa", "amount": 85000, "reminders": 3}
+    assert [debt["id"] for debt in payer.get("/me/debts").json()].count("kem:lan") == 1
 
 
 @pytest.mark.parametrize(("path", "status", "code"), [
-    ("ca-phe/minh", 409, "SHARE_ALREADY_CLAIMED"),
+    ("kem/minh", 409, "SHARE_ALREADY_CLAIMED"),
     ("khong-co/lan", 404, "BILL_NOT_FOUND"),
-    ("ca-phe/khong-co", 404, "SHARE_NOT_FOUND"),
+    ("kem/khong-co", 404, "SHARE_NOT_FOUND"),
 ])
 def test_debt_errors(payer, path, status, code):
     response = payer.put("/me/debts/" + path)
@@ -43,8 +43,8 @@ def test_debt_errors(payer, path, status, code):
 
 def test_only_people_in_a_bill_have_its_debts(owner):
     assert owner.get("/me/debts").json() == []
-    assert owner.put("/me/debts/phim/lan").json()["code"] == "SHARE_NOT_ALLOWED"
-    assert "myRole" not in owner.get("/bills/ca-phe").json()
+    assert owner.put("/me/debts/sach/lan").json()["code"] == "SHARE_NOT_ALLOWED"
+    assert "myRole" not in owner.get("/bills/kem").json()
 
 
 def test_same_person_is_owner_of_one_bill_and_payer_of_another(owner, payer):
@@ -69,15 +69,15 @@ def test_paid_share_cannot_be_saved(owner):
 
 
 def test_debt_sorting(payer):
-    payer.put("/me/debts/ca-phe/lan")
+    payer.put("/me/debts/kem/lan")
 
     def order(sort):
         return [debt["billId"] for debt in payer.get(f"/me/debts?sort={sort}").json()]
 
-    assert order("recent") == ["ca-phe", "phim", "taxi"]
-    assert order("oldest") == ["taxi", "phim", "ca-phe"]
-    assert order("amount") == ["phim", "ca-phe", "taxi"]
-    assert order("reminders") == ["ca-phe", "phim", "taxi"]
+    assert order("recent") == ["kem", "sach", "taxi"]
+    assert order("oldest") == ["taxi", "sach", "kem"]
+    assert order("amount") == ["sach", "kem", "taxi"]
+    assert order("reminders") == ["kem", "sach", "taxi"]
     response = payer.get("/me/debts?sort=sai")
     assert (response.status_code, response.json()["code"]) == (400, "INVALID_SORT")
 
@@ -86,11 +86,11 @@ def test_sort_ties_use_newer_then_id(payer, settings):
     with Database(settings.db_path).write() as conn:
         conn.execute("UPDATE shares SET amount = 60000, reminders = 0")
     for sort in ("amount", "reminders"):
-        assert [debt["billId"] for debt in payer.get(f"/me/debts?sort={sort}").json()] == ["phim", "taxi"]
+        assert [debt["billId"] for debt in payer.get(f"/me/debts?sort={sort}").json()] == ["sach", "taxi"]
     with Database(settings.db_path).write() as conn:
         conn.execute("UPDATE debts SET saved_at = 1")
     for sort in ("recent", "oldest", "amount", "reminders"):
-        assert [debt["billId"] for debt in payer.get(f"/me/debts?sort={sort}").json()] == ["phim", "taxi"]
+        assert [debt["billId"] for debt in payer.get(f"/me/debts?sort={sort}").json()] == ["sach", "taxi"]
 
 
 # ---- Chia tiền
@@ -191,6 +191,6 @@ def test_only_creator_can_remind_or_get_link_and_only_open_shares(owner, payer):
     bill = owner.create_bill(dinner()).json()["bill"]
     assert payer.post(f"/bills/{bill['id']}/shares/lan/reminders").status_code == 403
     assert payer.get(f"/bills/{bill['id']}/link").status_code == 403
-    assert owner.post("/bills/ca-phe/shares/lan/reminders").status_code == 403
+    assert owner.post("/bills/kem/shares/lan/reminders").status_code == 403
     assert owner.post(f"/bills/{bill['id']}/shares/mai/reminders").json()["code"] == "SHARE_CLOSED"
     assert owner.get(f"/bills/{bill['id']}").json()["people"][0]["reminders"] == 0

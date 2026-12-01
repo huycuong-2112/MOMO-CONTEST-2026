@@ -98,11 +98,12 @@ Kịch bản 1 và 2 được chạy trong `frontend/tests/acceptance.spec.ts`. 
 | `a12a8c1` | Bill chỉ ghi tên, hóa đơn mở trên web, giữ nguyên chat, tách Thông báo, khung chat chỉ có nút gửi |
 | `07e1655` | Chặn chủ bill tự trả, giữ bong bóng sau khi trả, nút Thử QR gửi luôn. Agent chỉ trả lời bằng dữ liệu của người dùng máy, có thời gian, và không hiện chữ do Groq tự viết |
 | `219eff4` | Gửi link bill bằng app Tin nhắn thật, thông báo nổi trên màn hình, gợi ý chat chỉ hiện lần đầu, ghi nợ thì tên trong bill đổi theo người nhận, luôn chọn QR trước khi hiện thẻ |
-| Commit chứa bản báo cáo này | Xóa đoạn chat mẫu với Linh và người nhận mẫu `demo-linh` |
+| `9c8e381` | Xóa đoạn chat mẫu với Linh và người nhận mẫu `demo-linh` |
+| Commit chứa bản báo cáo này | Xóa mọi dữ liệu mẫu còn lại của Linh, chỉ giữ bill mẫu Taxi |
 
 **Các phần mới nhất:**
 
-- **Xóa Linh khỏi phần tin nhắn:** tab Tin nhắn chỉ còn cuộc trò chuyện thật. Bản nâng cấp `010` xóa người nhận `demo-linh`, nên mã QR cũ và thẻ chưa xác nhận tới Linh bị từ chối, còn giao dịch cũ được giữ. Bảng hướng dẫn chỉ còn **Thử với Tiền điện nước**. QR giữa người dùng thật và hai bill mẫu của Linh vẫn dùng được.
+- **Xóa mọi dữ liệu mẫu của Linh:** gồm chat, người nhận QR, hai bill Cà phê và Vé xem phim, giao dịch trả cho Linh và các lượt chat Agent có tên Linh. Bản `010` xóa người nhận QR, bản `011` xóa phần còn lại ở mọi phiên. Khi xóa giao dịch, tiền được hoàn vào ví người trả để số dư khớp với lịch sử. Người dùng thật tên Linh và dữ liệu của họ không bị động tới. Phiên mới chỉ còn bill mẫu **Taxi** của Minh, và kịch bản **Thử ghi nợ** dùng bill này. Nhật ký hệ thống (`audit_log`) được giữ nguyên.
 - **Luôn chọn QR:** mọi yêu cầu chuyển tiền trong khay Agent đều quét những gì đang hiện rồi chờ bấm chọn mã, kể cả khi chỉ có một mã. Trước đây, ở màn có sẵn QR, app dùng luôn mã của màn đó dù mã đã bị cuộn khuất. Khi trả bill, thẻ và biên lai ghi rõ trả phần của ai, ví dụ "Lan (trả giúp)". Nếu mất mạng lúc chọn mã thì chỉ cần bấm lại, app vẫn nhớ câu lệnh.
 - **Nhận phần khi ghi nợ:** bill là danh sách tên tự do. Ai bấm **Ghi nợ** ở phần chưa có người nhận và chưa trả thì nhận phần đó, và tên trong bill đổi theo. Ví dụ, Hương Mai ghi nợ phần "Mai" thì máy chủ bill tự đổi thành "Hương Mai" và nhắc trả được. Hai người cùng bấm thì chỉ một người được nhận. Mỗi người chỉ nhận một phần trong một bill. Nếu bill có phần ghi đúng tên mình thì phải chọn phần đó. Trả tiền khác tên mà chưa ghi nợ vẫn là trả giúp. **Chưa có cách hủy khi nhận nhầm phần.**
 - **Gợi ý trong khay Agent:** chỉ hiện ở lần đầu mở khay trên mỗi máy, và ẩn khi gửi tin đầu tiên hoặc đóng khay. Tải lại trang hay xóa đoạn chat không làm gợi ý hiện lại, **Bắt đầu lại** thì có. Trạng thái này được lưu trong trình duyệt. Nút **Xóa đoạn chat** nằm ở đầu khay.
@@ -140,11 +141,11 @@ Kịch bản 1 và 2 được chạy trong `frontend/tests/acceptance.spec.ts`. 
 
 | Nhóm | Kết quả ngày 01/12/2026 |
 | --- | --- |
-| Backend (`pytest`) | **457/457 đạt** |
+| Backend (`pytest`) | **458/458 đạt** |
 | Trình duyệt (Playwright, Chromium) | **181/181 đạt** |
 | Kiểm tra kiểu TypeScript | Đạt |
 | Nâng cấp database đến bản `009` | Chạy thử trên **bản sao** database đang dùng. Dữ liệu cũ giữ nguyên |
-| Nâng cấp database lên bản `010` | Test tự động tạo database bản `009` rồi nâng cấp. Chỉ dòng `demo-linh` bị xóa, giao dịch cũ được giữ |
+| Nâng cấp database lên bản `011` | Chạy thử bản `011` trên **bản sao** database đang dùng: xóa 30 bill mẫu, 15 khoản ghi nợ, 1 giao dịch (hoàn 85.000 ₫) và 7 lượt chat. Bill Taxi được giữ, không có lỗi khóa ngoại. Test tự động nâng cấp từ bản `009` lên `011`, có cả người dùng thật tên Linh |
 
 **Groq thật:** test tự động không gọi Groq. Người phụ trách nhánh đã thử và xác nhận Agent hiểu đúng lệnh ở bản `2d2fde7`. Người phụ trách nhánh cũng có ảnh chụp bill 300.000 ₫ chia số tiền riêng cho ba người đã được tạo trong chat. Đây là thử thủ công, **không phải phép đo độ chính xác**.
 

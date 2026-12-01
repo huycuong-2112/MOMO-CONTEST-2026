@@ -380,7 +380,7 @@ test('unsuitable QR images never change the user form', async ({ page }) => {
     ['https://example.com', 'Liên kết'],
     [valid.slice(0, -4) + (valid.endsWith('0000') ? '1111' : '0000'), 'QR bị lỗi'],
     [vietQr({ number: '9704000000001234', service: 'QRIBFTTC' }), 'QR số thẻ'],
-    [JSON.stringify({ to: 'Linh', amount: 85000, memo: 'Cà phê', ref: 'x' }), 'QR của app'],
+    [JSON.stringify({ to: 'Hoa', amount: 85000, memo: 'Ăn kem', ref: 'x' }), 'QR của app'],
   ]) {
     await qrInput(dialog).setInputFiles(upload(await png(text)))
     await expect(dialog.getByRole('alert')).toContainText(message)

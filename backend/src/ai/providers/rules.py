@@ -74,7 +74,7 @@ def _wallet_question(text: str) -> QuestionKind | None:
         return QuestionKind.JOINED
     if re.search(r"lịch\s+sử|giao\s+dịch\s+(?:gần|mới|vừa)", said):
         return QuestionKind.HISTORY
-    # "Trả khoản tôi nợ Linh" là yêu cầu trả tiền, không phải câu hỏi.
+    # "Trả khoản tôi nợ Minh" là yêu cầu trả tiền, không phải câu hỏi.
     if _asks_to_pay(text) and not _ASKING.search(said):
         return None
     if _OWES_ME.search(said):
@@ -84,7 +84,7 @@ def _wallet_question(text: str) -> QuestionKind | None:
 
 def _asks_to_pay(text: str) -> bool:
     plain = fold(text).replace("kiem tra", "check")
-    sends_amount = re.search(r"\bgui\b", plain) and find_amounts(text)  # "gửi Linh 85k"
+    sends_amount = re.search(r"\bgui\b", plain) and find_amounts(text)  # "gửi Lan 85k"
     return not _HOW.search(plain) and bool(_PAY.search(plain) or sends_amount)
 
 

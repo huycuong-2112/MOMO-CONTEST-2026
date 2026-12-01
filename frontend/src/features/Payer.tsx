@@ -7,7 +7,7 @@ import { Chat, ContactPicker, QrThumb } from './Chat'
 import type { BillActions } from './BillDraftCard'
 import { BillManager } from './Owner'
 import { inspectCodes, isUnknown, QrImport, type Code } from './QrImport'
-import { coffee, demoApi, money, paymentFor, payments, remaining, roleText, sameName, type AgentAnswer, type AgentTurn, type Bill, type BillDraft, type Contact, type Conversation, type Debt, type Notice, type PreparedPayment, type Profile, type Sort, type Source } from '../lib/demo'
+import { demoApi, money, paymentFor, payments, remaining, roleText, sameName, sampleBill, type AgentAnswer, type AgentTurn, type Bill, type BillDraft, type Contact, type Conversation, type Debt, type Notice, type PreparedPayment, type Profile, type Sort, type Source } from '../lib/demo'
 import { ApiError } from '../lib/api'
 import { aiHeaders } from '../lib/consent'
 import { readQrFile } from '../lib/qr'
@@ -49,7 +49,7 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
   const [sharing, setSharing] = useState<{ link: string; title: string; offered: string[] }>()
   const [prefill, setPrefill] = useState<{ id: string; link: string }>()
   const [context, setContext] = useState<{ question?: WalletQuestion; initialRequest?: string }>()
-  const [bill, setBill] = useState<Bill>(coffee)
+  const [bill, setBill] = useState<Bill>(sampleBill)
   const [notices, setNotices] = useState<Notice[]>([])
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [contact, setContact] = useState<Contact>()
@@ -126,7 +126,7 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
     if (!command || command.serial === handledCommand.current) return
     handledCommand.current = command.serial
     if (command.target === 'group') openRecentBill()
-    else if (command.target === 'debt' || command.target === 'shared') openLink(billLink(command.billId ?? coffee.id), { view: 'launcher' })
+    else if (command.target === 'debt' || command.target === 'shared') openLink(billLink(command.billId ?? sampleBill.id), { view: 'launcher' })
     else {
       navigate(command.target); setDrawer(true)
       update('qr', 1, 'Bấm mic hoặc nhập yêu cầu chuyển tiền.')

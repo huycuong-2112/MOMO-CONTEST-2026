@@ -69,7 +69,7 @@ export function App() {
     // Trang được mở từ link bill thì máy mới mở cũng vào thẳng bill đó.
     turnOn(user, billId && !opened.some(item => item.id === user.id) ? { target: 'shared', billId } : undefined)
   }
-  /** Mở máy của người có phần chưa trả trong bill. Không có ai phù hợp thì mở máy Lan, người có phần trong các bill mẫu. */
+  /** Mở máy của người có phần chưa trả trong bill. Không có ai phù hợp thì mở máy Lan, người có phần trong bill mẫu. */
   function openPayerFor(journey: Journey, command: Omit<PhoneCommand, 'serial'>) {
     request.clear()
     void request.run(async signal => {
@@ -102,7 +102,7 @@ export function App() {
   }, [])
   function start(journey: Journey) {
     setFlow(journey); request.clear()
-    // Ghi nợ cần người có phần trong bill mẫu Cà phê.
+    // Ghi nợ cần người có phần trong bill mẫu Taxi.
     if (journey === 'debt') return openPayerFor(journey, { target: 'debt' })
     // Ai cũng tạo bill và quét QR được, nên dùng máy đang chọn. Chưa bật máy nào thì dùng người đầu tiên.
     const command = { target: journey === 'group' ? 'group' : 'utilities' } as const

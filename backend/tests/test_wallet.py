@@ -1,5 +1,5 @@
 import pytest
-from conftest import COFFEE_QR, dinner, open_phones, start
+from conftest import BILL_QR, dinner, open_phones, start
 from test_users import by_name, profile
 
 
@@ -108,11 +108,11 @@ def test_history_shows_both_sides_newest_first(owner, payer):
     nguyen = owner.open("Nguyên")
     top_up(owner, 500_000)
     owner.confirm(manual(owner).json()["paymentId"])
-    owner.confirm(owner.prepare(COFFEE_QR).json()["paymentId"])
+    owner.confirm(owner.prepare(BILL_QR).json()["paymentId"])
     rows = owner.get("/me/transactions").json()
     assert all(row.pop("id") and row.pop("createdAt") for row in rows)
     assert rows == [
-        {"direction": "out", "amount": 85_000, "title": "Cà phê", "counterparty": "Linh"},
+        {"direction": "out", "amount": 85_000, "title": "Ăn kem", "counterparty": "Hoa"},
         {"direction": "out", "amount": 100_000, "title": "Trả tiền", "counterparty": "Nguyên", "bank": "ACB · 123456"},
         {"direction": "in", "amount": 500_000, "title": "Nạp tiền"},
     ]

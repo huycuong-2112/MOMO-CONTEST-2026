@@ -169,9 +169,9 @@ def test_each_payer_has_own_wallet_debts_and_rights(owner):
 
 def test_sample_share_is_linked_by_its_own_person(owner):
     minh, = linked(owner, "Minh")
-    assert "myRole" not in minh.get("/bills/ca-phe").json()
-    assert minh.put("/me/debts/ca-phe/minh").status_code == 201
-    assert minh.put("/me/debts/ca-phe/lan").json()["code"] == "SHARE_NOT_ALLOWED"
+    assert "myRole" not in minh.get("/bills/kem").json()
+    assert minh.put("/me/debts/kem/minh").status_code == 201
+    assert minh.put("/me/debts/kem/lan").json()["code"] == "SHARE_NOT_ALLOWED"
 
 
 def test_only_the_session_token_can_open_phones(client, owner, payer):

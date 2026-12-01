@@ -200,6 +200,7 @@ test('a lost reply creates one bill even after closing and reopening the tray', 
   await card(mai).getByRole('button', { name: 'Xác nhận tạo bill' }).click()
   await expect(card(mai)).toContainText('✓ Đã tạo bill')
   await card(mai).getByRole('button', { name: 'Xem bill' }).click()
+  await expect(mai.getByRole('heading', { name: 'Chi tiết bill' })).toBeVisible() // màn trước cũng có nút Quay lại
   await mai.getByRole('button', { name: 'Quay lại' }).click()
   await expect(mai.locator('.debt-card')).toHaveCount(1)
 })

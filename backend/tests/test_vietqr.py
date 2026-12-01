@@ -138,9 +138,9 @@ def test_card_transfers_are_refused_and_never_store_the_number(payer, settings):
 
 
 def test_external_memo_never_settles_a_bill_and_balance_is_checked(known, payer):
-    prepared = prepare(payer, make_qr(amount=85_000, memo="ca-phe:lan")).json()
+    prepared = prepare(payer, make_qr(amount=85_000, memo="kem:lan")).json()
     assert payer.confirm(prepared["paymentId"]).status_code == 200
-    assert payer.get("/bills/ca-phe").json()["people"][0]["paid"] is False
+    assert payer.get("/bills/kem").json()["people"][0]["paid"] is False
     large = prepare(payer, make_qr(), amount=2_000_000).json()
     assert payer.confirm(large["paymentId"]).json()["code"] == "INSUFFICIENT_BALANCE"
 

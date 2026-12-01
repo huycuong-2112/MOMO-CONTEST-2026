@@ -1,6 +1,6 @@
 {
   "payment": [
-    { "text": "Chuyển 85.000 ₫ cho Linh theo QR.", "expected": { "wants_transfer": true, "amount": 85000 } },
+    { "text": "Chuyển 85.000 ₫ cho Lan theo QR.", "expected": { "wants_transfer": true, "amount": 85000 } },
     { "text": "Trả 85k giúp mình", "expected": { "wants_transfer": true, "amount": 85000 } },
     { "text": "Quét mã này", "expected": { "wants_transfer": true, "amount": null } },
     { "text": "Thanh toán 1,5 triệu", "expected": { "wants_transfer": true, "amount": 1500000 } },

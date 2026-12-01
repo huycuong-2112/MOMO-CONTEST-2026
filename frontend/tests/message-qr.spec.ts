@@ -91,13 +91,13 @@ test('the chat box only has a send button, and dropped or pasted images can be a
   await expect(mai.getByRole('button', { name: 'Gửi tin nhắn' })).toBeDisabled()
   await drag(area, ['drop'], await png(vietQr({ number: '0123456789' })))
   await expect(preview(mai).getByText(/^Có thể là STK thật/)).toBeVisible()
-  const image = (await png(JSON.stringify({ to: 'Linh', amount: 85000, memo: 'Cà phê', ref: 'ca-phe:lan' }))).toString('base64')
+  const image = (await png(JSON.stringify({ to: 'Minh', amount: 60000, memo: 'Taxi', ref: 'taxi:lan' }))).toString('base64')
   await mai.getByRole('textbox', { name: 'Nhắn cho Lan' }).evaluate((element, base64) => {
     const data = new DataTransfer()
     data.items.add(new File([Uint8Array.from(atob(base64), char => char.charCodeAt(0))], 'qr.png', { type: 'image/png' }))
     element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
   }, image)
-  await expect(preview(mai)).toContainText('Linh · 85.000 ₫')
+  await expect(preview(mai)).toContainText('Minh · 60.000 ₫')
 })
 
 test('unsafe or unreadable images are refused and a lost reply is not duplicated', async ({ page }) => {
@@ -474,7 +474,7 @@ for (const [width, height] of [[1920, 1000], [1440, 900], [1024, 768], [390, 844
     expect(await place()).toEqual(normal)
     // Đoạn chat dài: cả hai vẫn luôn hiện và không che link cuối.
     for (let count = 0; count < 12; count++) {
-      await mai.getByRole('textbox', { name: 'Nhắn cho Lan' }).fill('http://127.0.0.1:4173/?bill=ca-phe')
+      await mai.getByRole('textbox', { name: 'Nhắn cho Lan' }).fill('http://127.0.0.1:4173/?bill=taxi')
       await mai.getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
       await expect(mai.locator('.chat-bubble')).toHaveCount(count + 1)
     }

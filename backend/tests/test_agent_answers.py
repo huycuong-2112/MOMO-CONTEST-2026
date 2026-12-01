@@ -3,7 +3,7 @@ import sqlite3
 from datetime import datetime
 
 import pytest
-from conftest import COFFEE_QR, dinner, open_phones
+from conftest import BILL_QR, dinner, open_phones
 
 from src.ai.types import Question, QuestionKind, Topic
 from src.services import wallet_answers
@@ -43,8 +43,8 @@ def test_the_agent_says_when_the_app_has_no_due_date(payer):
 def test_shares_that_are_not_saved_as_debts_are_listed_separately(payer):
     reply = ask(payer, "Tôi nợ ai?")["reply"]
     saved, unsaved = reply.split("Phần của bạn chưa ghi nợ nên chưa tính vào Cần trả:")
-    assert "180.000 ₫" in saved and "Cà phê" not in saved
-    assert "Cà phê: 85.000 ₫ cho Linh" in unsaved and "được nhắc 3 lần" in unsaved
+    assert "180.000 ₫" in saved and "Ăn kem" not in saved
+    assert "Ăn kem: 85.000 ₫ cho Hoa" in unsaved and "được nhắc 3 lần" in unsaved
 
 
 def test_periods_limit_the_answer_and_unknown_periods_are_explained(owner, settings):
@@ -73,11 +73,11 @@ def test_cashflow_counts_every_transaction_in_the_period(payer, settings):
     assert "không thấy giao dịch" in ask(payer, "Thống kê chuyển tiền trong tháng này")["reply"]
     for index in range(105):
         payer.post("/me/top-ups", {"amount": 1_000}, headers={"Idempotency-Key": f"top-up-key-{index:04}"})
-    payer.confirm(payer.prepare(COFFEE_QR).json()["paymentId"])
+    payer.confirm(payer.prepare(BILL_QR).json()["paymentId"])
     reply = ask(payer, "Thống kê chuyển tiền trong tháng này")["reply"]
     assert "tháng này (" in reply and "Tiền vào: 105.000 ₫ (105 giao dịch" in reply
     assert "Tiền ra: 85.000 ₫ (1 giao dịch)" in reply and "Tổng: 106 giao dịch" in reply
-    assert ask(payer, "Giao dịch gần đây")["reply"].startswith("Bạn có 106 giao dịch:\n• −85.000 ₫: Cà phê, đến Linh\n   – ")
+    assert ask(payer, "Giao dịch gần đây")["reply"].startswith("Bạn có 106 giao dịch:\n• −85.000 ₫: Ăn kem, đến Hoa\n   – ")
     with sqlite3.connect(settings.db_path) as conn:
         conn.execute("UPDATE transactions SET created_at = created_at - ?", (70 * DAY,))
     assert "không thấy giao dịch" in ask(payer, "Thống kê chuyển tiền trong tháng này")["reply"]
@@ -145,7 +145,7 @@ def test_each_phone_can_read_all_of_its_own_data(home):
     assert "1 tin chưa đọc" in ask(hung, "xem tin nhắn")["reply"]  # hỏi Agent không đánh dấu đã đọc
     assert "Mai nhắc bạn trả Quà bí mật: còn 360.000 ₫" in ask(hung, "ai nhắc tôi trả tiền")["reply"]
     assert "Quà bí mật của Mai: phần của bạn 360.000 ₫, chưa trả, đã ghi nợ" in ask(hung, "tôi tham gia bill nào")["reply"]
-    assert "Cà phê của Linh: phần của bạn 85.000 ₫, chưa trả, chưa ghi nợ" in ask(lan, "tôi tham gia bill nào")["reply"]
+    assert "Ăn kem của Hoa: phần của bạn 85.000 ₫, chưa trả, chưa ghi nợ" in ask(lan, "tôi tham gia bill nào")["reply"]
 
 
 class Fooled:

@@ -65,7 +65,7 @@ test('wallet questions list who owes and which bills', async ({ page }, info) =>
   await phone(page, 'Mai').getByRole('button', { name: 'Về màn hình chính' }).click()
   for (const [name, text, expected] of [
     ['Mai', 'ai đang nợ tui', ['Lan: 120.000 ₫', 'Minh: 120.000 ₫', /Ăn tối, tạo \d\d\/\d\d\/\d{4} \d\d:\d\d \(hôm nay\)/]],
-    ['Lan', 'Thống kê chi tiết hóa đơn nợ', ['tổng 180.000 ₫', 'cho Linh', 'cho Minh', '(5 ngày trước)']],
+    ['Lan', 'Thống kê chi tiết hóa đơn nợ', ['tổng 60.000 ₫', 'Taxi: 60.000 ₫ cho Minh', '(11 ngày trước)']],
   ] as const) {
     if (!await phone(page, name).count()) await toggleUser(page, name)
     await phone(page, name).getByRole('button', { name: 'Mở Pay Agent' }).click()
@@ -123,7 +123,6 @@ test('sharing a bill link opens the real Messages app and reaches the chosen peo
   const send = mai.getByRole('button', { name: 'Gửi tin nhắn', exact: true })
   // Một cuộc trò chuyện thật có sẵn, kèm tin đang soạn dở.
   await mai.getByRole('button', { name: 'Tin nhắn', exact: true }).click()
-  await expect(mai.getByRole('button', { name: 'Linh', exact: true })).toHaveCount(0)
   await mai.getByRole('button', { name: 'Tin nhắn mới' }).click()
   await mai.getByRole('button', { name: 'Lan', exact: true }).click()
   await input('Lan').fill('Chào Lan')
@@ -176,7 +175,6 @@ test('sharing a bill link opens the real Messages app and reaches the chosen peo
   await mai.getByRole('button', { name: 'Về màn hình chính' }).click()
   await mai.getByRole('button', { name: 'Tin nhắn', exact: true }).click()
   await expect(mai.getByRole('note')).toHaveCount(0)
-  await expect(mai.getByRole('button', { name: 'Linh', exact: true })).toHaveCount(0)
 
   // Lan nhận được tin thật và mở được hóa đơn.
   await toggleUser(page, 'Lan')
@@ -446,7 +444,6 @@ test('Messages has no sample chat and the guide offers only Tiền điện nư�
     await toggleUser(page, name)
     await phone(page, name).getByRole('button', { name: 'Tin nhắn', exact: true }).click()
     await expect(phone(page, name).getByText('Chưa có tin nhắn')).toBeVisible()
-    await expect(phone(page, name).getByText('Linh')).toHaveCount(0)
   }
   await page.mouse.move(0, 0)
   await page.screenshot({ path: info.outputPath('empty-inbox.png'), animations: 'disabled' })
@@ -458,4 +455,39 @@ test('Messages has no sample chat and the guide offers only Tiền điện nư�
   await page.getByRole('button', { name: 'Thử với Tiền điện nước' }).click()
   await expect(phone(page, 'Lan').getByRole('heading', { name: 'Tiền điện nước' })).toBeVisible()
   await expect(phone(page, 'Lan').getByRole('region', { name: 'Khay Pay Agent' })).toBeVisible()
+})
+
+test('no Linh sample is left, and the debt guide uses the Taxi bill', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto('/')
+  await toggleUser(page, 'Lan')
+  const lan = phone(page, 'Lan')
+  const seen: string[] = []
+  const look = async () => { seen.push(await page.locator('body').innerText()) }
+  for (const app of ['Tin nhắn', 'Thông báo', 'Tiền điện nước', 'Trình duyệt', 'Pay Agent']) {
+    await lan.getByRole('button', { name: app, exact: true }).click()
+    await look()
+    if (app !== 'Pay Agent') await lan.getByRole('button', { name: 'Về màn hình chính' }).click()
+  }
+  await lan.getByRole('button', { name: /^Cần trả/ }).click()
+  await expect(lan.locator('.debt-card')).toHaveText([/Taxi.*60\.000 ₫.*Minh nhận/])
+  await look()
+  await page.mouse.move(0, 0)
+  await page.screenshot({ path: info.outputPath('debts-taxi.png'), animations: 'disabled' })
+  for (const id of ['ca-phe', 'phim']) {
+    await visitBill(page, 'Lan', '/?bill=' + id)
+    await expect(lan.getByRole('region', { name: 'Trang web' })).toContainText('Không tìm thấy hóa đơn')
+  }
+
+  await page.getByRole('button', { name: 'Cách dùng' }).click()
+  await page.getByRole('button', { name: /^Quản lý hóa đơn nợ/ }).click()
+  await look()
+  await page.getByRole('button', { name: 'Thử ghi nợ' }).click()
+  await expect(lan.getByRole('region', { name: 'Trang web' })).toContainText('Minh nhận tiền')
+  await lan.getByRole('button', { name: /^Lan 60/ }).click()
+  await look()
+  await lan.getByRole('button', { name: 'Ghi nợ', exact: true }).click()
+  await expect(lan.locator('.debt-card')).toHaveCount(1) // đã ghi nợ sẵn nên không thêm khoản thứ hai
+  await page.screenshot({ path: info.outputPath('guide-taxi.png'), animations: 'disabled' })
+  expect(seen.join('\n')).not.toMatch(/Linh|Cà phê|Vé xem phim/)
 })

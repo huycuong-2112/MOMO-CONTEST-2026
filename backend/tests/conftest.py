@@ -7,6 +7,9 @@ from src.ai.agent import Agent
 from src.ai.providers.rules import RulesProvider
 from src.config import Settings
 from src.main import create_app
+from src.repositories import bills, debts
+from src.repositories.bills import Bill, Share
+from src.services import sessions
 
 
 @dataclass
@@ -60,6 +63,32 @@ class Phone:
 
     def wallet(self):
         return self.get("/me/wallet").json()
+
+
+@pytest.fixture(autouse=True)
+def test_bills(request, monkeypatch):
+    """Thêm hai bill của Hoa vào mỗi phiên, chỉ có trong test: bill nhiều người chưa ghi nợ và bill đã ghi nợ.
+
+    Test gắn @pytest.mark.real_seed dùng đúng dữ liệu mẫu của app.
+    """
+    if request.node.get_closest_marker("real_seed"):
+        return
+    real_seed = sessions._seed
+
+    def seed(conn, session_id, lan):
+        def share(bill_id, person_id, name, amount, paid=False, reminders=0):
+            return Share(bill_id, person_id, name, amount, amount if paid else 0, "paid" if paid else "open",
+                         reminders, lan if person_id == "lan" else None)
+
+        bills.insert(conn, session_id, Bill("kem", "Ăn kem", "Hoa", "Chia đều cho ba người", 255_000, None, None, [
+            share("kem", "lan", "Lan", 85_000, reminders=3), share("kem", "hoa", "Hoa", 85_000, paid=True),
+            share("kem", "minh", "Minh", 85_000)]))
+        bills.insert(conn, session_id, Bill("sach", "Mua sách", "Hoa", "", 120_000, None, None, [
+            share("sach", "lan", "Lan", 120_000, reminders=1)]))
+        debts.insert(conn, lan, session_id, "sach", "lan", sessions.now_ms() - 5 * sessions.DAY)
+        real_seed(conn, session_id, lan)
+
+    monkeypatch.setattr(sessions, "_seed", seed)
 
 
 @pytest.fixture
@@ -128,4 +157,4 @@ def dinner(**changes):
 
 
 POWER_QR = {"to": "Điện nước An Bình", "amount": 428_000, "memo": "Hóa đơn tháng 11", "ref": "demo-an-binh"}
-COFFEE_QR = {"to": "Linh", "amount": 85_000, "memo": "Cà phê", "ref": "ca-phe:lan"}
+BILL_QR = {"to": "Hoa", "amount": 85_000, "memo": "Ăn kem", "ref": "kem:lan"}

@@ -11,7 +11,7 @@ const owner = (page: Page) => page.getByRole('region', { name: 'Máy Mai', exact
 async function openShare(page: Page) {
   await page.getByRole('button', { name: /Quản lý hóa đơn nợ/ }).click()
   await page.getByRole('button', { name: 'Thử ghi nợ' }).click()
-  await payer(page).getByRole('button', { name: /^Lan 85/ }).click()
+  await payer(page).getByRole('button', { name: /^Lan 60/ }).click()
 }
 async function tryQr(page: Page) {
   if (!await payer(page).isVisible()) await toggleUser(page, 'Lan')
@@ -33,17 +33,39 @@ async function openDebts(page: Page) {
   await payer(page).getByRole('button', { name: 'Pay Agent', exact: true }).click()
   await payer(page).getByRole('button', { name: /^Cần trả/ }).click()
 }
+/** Mai tạo bill cho Lan, Lan ghi nợ, rồi Mai nhắc. Dùng API thật để thêm khoản nợ cho test. */
+async function addDebt(page: Page, title: string, amount: number, reminders = 0) {
+  expect(await page.evaluate(async ([name, value, count]) => {
+    const { token } = JSON.parse(localStorage.getItem('pay-agent-session-v2')!)
+    const call = async (method: string, path: string, auth: string, body?: unknown, headers = {}) => {
+      const response = await fetch('/api/v1' + path, { method, body: body && JSON.stringify(body), headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + auth, ...headers } })
+      if (!response.ok) throw new Error(path + ' ' + response.status)
+      return response.json()
+    }
+    const users: { id: string; name: string }[] = await call('GET', '/demo/accounts', token)
+    const open = async (user: string) => (await call('POST', '/demo/accounts/' + users.find(item => item.name === user)!.id + '/tokens', token)).token
+    const [mai, lan] = [await open('Mai'), await open('Lan')]
+    const { bill } = await call('POST', '/bills', mai, { title: name, owner: 'Mai', note: '', total: value, people: [{ id: 'lan', name: 'Lan', amount: value, paid: false }] },
+      { 'Idempotency-Key': 'debt-' + name.length + '-' + value })
+    await call('PUT', '/me/debts/' + bill.id + '/lan', lan)
+    for (let sent = 0; sent < (count as number); sent++) await call('POST', '/bills/' + bill.id + '/shares/lan/reminders', mai)
+    return true
+  }, [title, amount, reminders] as [string, number, number])).toBe(true)
+}
 test('debt persists, lists once, and sorts each way', async ({ page }) => {
   await page.goto('/')
+  await expect(userToggles(page).getByRole('button')).toHaveCount(2)
+  await addDebt(page, 'Mua quà', 120000)
+  await addDebt(page, 'Ăn kem', 85000, 2)
   await openShare(page)
   await payer(page).getByRole('button', { name: 'Ghi nợ', exact: true }).click()
-  const card = payer(page).getByRole('button', { name: /^Cà phê 85/ })
+  const card = payer(page).getByRole('button', { name: /^Taxi 60/ })
   await expect(card).toHaveCount(1)
   await expect(owner(page)).toHaveCount(0)
   await card.click()
   await payer(page).getByRole('button', { name: 'Ghi nợ', exact: true }).click()
   await expect(card).toHaveCount(1)
-  for (const [sort, title] of [['Chưa trả lâu nhất', 'Taxi'], ['Số tiền lớn nhất', 'Vé xem phim'], ['Được nhắc nhiều nhất', 'Cà phê']]) {
+  for (const [sort, title] of [['Chưa trả lâu nhất', 'Taxi'], ['Số tiền lớn nhất', 'Mua quà'], ['Được nhắc nhiều nhất', 'Ăn kem'], ['Mới lưu trước', 'Ăn kem']]) {
     await payer(page).getByRole('button', { name: 'Sắp xếp', exact: true }).click()
     await payer(page).getByRole('button', { name: sort, exact: true }).click()
     await expect(payer(page).locator('.debt-card').first()).toContainText(title)
@@ -54,7 +76,7 @@ test('debt persists, lists once, and sorts each way', async ({ page }) => {
 })
 test('failed save can retry and a pending request cannot revive a reset', async ({ page }) => {
   let attempt = 0
-  await page.route('**/api/v1/me/debts/ca-phe/lan', async route => {
+  await page.route('**/api/v1/me/debts/taxi/lan', async route => {
     attempt++
     await new Promise(resolve => setTimeout(resolve, 600))
     if (attempt === 1) await route.fulfill({ status: 503, json: { code: 'SERVICE_UNAVAILABLE', message: 'Lỗi lưu thử nghiệm' } })
@@ -73,13 +95,13 @@ test('failed save can retry and a pending request cannot revive a reset', async 
   await expect(payer(page)).toHaveCount(0)
   await page.waitForTimeout(1000)
   await openDebts(page)
-  await expect(payer(page).locator('.debt-card')).toHaveCount(2)
+  await expect(payer(page).locator('.debt-card')).toHaveCount(1)
   await page.getByRole('button', { name: /Quản lý hóa đơn nợ/ }).click()
   await expect(step).toContainText('Chờ')
 })
 test('a failed save succeeds on retry', async ({ page }) => {
   let failed = false
-  await page.route('**/api/v1/me/debts/ca-phe/lan', async route => {
+  await page.route('**/api/v1/me/debts/taxi/lan', async route => {
     if (failed) return route.continue()
     failed = true
     await route.abort()
@@ -89,17 +111,8 @@ test('a failed save succeeds on retry', async ({ page }) => {
   await payer(page).getByRole('button', { name: 'Ghi nợ', exact: true }).click()
   await expect(payer(page).getByRole('alert')).toContainText('Không kết nối được máy chủ')
   await payer(page).getByRole('button', { name: 'Ghi nợ', exact: true }).click()
-  await expect(payer(page).getByRole('button', { name: /^Cà phê 85/ })).toHaveCount(1)
+  await expect(payer(page).getByRole('button', { name: /^Taxi 60/ })).toHaveCount(1)
   await expect(page.locator('.desktop-timeline li').nth(3)).toContainText('✓ Mô phỏng')
-})
-test('cannot save a second share of the same bill', async ({ page }) => {
-  await page.goto('/')
-  await page.getByRole('button', { name: /Quản lý hóa đơn nợ/ }).click()
-  await page.getByRole('button', { name: 'Thử ghi nợ' }).click()
-  await payer(page).getByRole('button', { name: /^Minh 85/ }).click()
-  await expect(payer(page).getByText('Bạn đã nhận phần Lan trong bill này.')).toBeVisible()
-  await expect(payer(page).getByRole('button', { name: 'Trả qua Pay Agent' })).toBeVisible()
-  await expect(payer(page).getByRole('button', { name: 'Ghi nợ', exact: true })).toHaveCount(0)
 })
 test('an expired session is reported and can be restarted', async ({ page }) => {
   await page.addInitScript(() => {
@@ -114,7 +127,7 @@ test('an expired session is reported and can be restarted', async ({ page }) => 
   await expect(page.locator('.page-error')).toContainText('Phiên demo đã hết hạn')
   await page.getByRole('button', { name: 'Bắt đầu lại' }).click()
   await openDebts(page)
-  await expect(payer(page).locator('.debt-card')).toHaveCount(2)
+  await expect(payer(page).locator('.debt-card')).toHaveCount(1)
 })
 test('a lost create response is retried without a duplicate bill', async ({ page }) => {
   let calls = 0
@@ -435,7 +448,7 @@ test('pays the selected share with its QR and removes it from debts', async ({ p
   await page.goto('/')
   await openShare(page)
   await payer(page).getByRole('button', { name: 'Ghi nợ', exact: true }).click()
-  await payer(page).getByRole('button', { name: /^Cà phê 85/ }).click()
+  await payer(page).getByRole('button', { name: /^Taxi 60/ }).click()
   await payer(page).getByRole('button', { name: 'Trả qua Pay Agent' }).click()
   await payer(page).getByRole('button', { name: 'Thử QR trên màn hình này' }).click()
   await chooseQr(payer(page))
@@ -444,7 +457,8 @@ test('pays the selected share with its QR and removes it from debts', async ({ p
   await payer(page).getByRole('button', { name: 'Đóng Pay Agent' }).click()
   await expect(payer(page).getByText('✓ Đã thanh toán')).toBeVisible()
   await payer(page).getByRole('button', { name: 'Mở Cần trả' }).click()
-  await expect(payer(page).locator('.debt-card')).toHaveCount(2)
+  await expect(payer(page).getByRole('heading', { name: 'Khoản cần trả' })).toBeVisible()
+  await expect(payer(page).locator('.debt-card')).toHaveCount(0)
 })
 
 test('owner creates bill, copies a usable link and reminds a member', async ({ page, context }) => {

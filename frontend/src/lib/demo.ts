@@ -46,9 +46,9 @@ export const payments: Record<Source, Payment> = {
   utilities: { to: 'Điện nước An Bình', amount: 428000, memo: 'Hóa đơn tháng 11', ref: 'demo-an-binh' },
 }
 const person = (id: string, name: string, amount: number, paid = false): Person => ({ id, name, amount, paid, reminders: 0 })
-export const coffee: Bill = { id: 'ca-phe', title: 'Cà phê', owner: 'Linh', note: 'Chia đều cho ba người', total: 255000,
-  people: [{ ...person('lan', 'Lan', 85000), reminders: 3 }, person('linh', 'Linh', 85000, true), person('minh', 'Minh', 85000)] }
-export const sampleName = 'Lan' // người có phần trong các bill mẫu
+/** Bill mẫu duy nhất, Lan là người trả. */
+export const sampleBill: Bill = { id: 'taxi', title: 'Taxi', owner: 'Minh', note: 'Tiền xe về nhà', total: 60000, people: [person('lan', 'Lan', 60000)] }
+export const sampleName = 'Lan' // người có phần trong bill mẫu
 export const sameName = (left: string, right: string) =>
   left.normalize('NFC').trim().toLocaleLowerCase('vi') === right.normalize('NFC').trim().toLocaleLowerCase('vi')
 export function newDraft(creator = 'Mai', others: string[] = []): Bill {

@@ -91,7 +91,7 @@ Sao chép link bill ở một máy. Trên máy khác, mở **Trình duyệt** r�
 
 ### Chỉ chuyển cho người đã khai báo
 
-App chỉ chuyển tiền tới: người dùng có **đúng ngân hàng và STK** trong database, người nhận của bill có trong database, và một người nhận mẫu là **Điện nước An Bình**. Linh chỉ còn là chủ của hai bill mẫu. QR mẫu phải khớp cả tên, số tiền, nội dung và mã. Người khác bị từ chối ở bước chuẩn bị và cả lúc xác nhận.
+App chỉ chuyển tiền tới: người dùng có **đúng ngân hàng và STK** trong database, người nhận của bill có trong database, và một người nhận mẫu là **Điện nước An Bình**. QR mẫu phải khớp cả tên, số tiền, nội dung và mã. Người khác bị từ chối ở bước chuẩn bị và cả lúc xác nhận.
 
 ### Nhắn tin giữa người dùng
 
@@ -122,4 +122,4 @@ Sau khi cài Google Chrome, dùng `npm test` để chạy kiểm thử trình du
 
 Frontend gọi `/api` qua proxy tới `http://127.0.0.1:8010`. Đặt biến `PAY_AGENT_API` nếu backend dùng địa chỉ khác. Sau khi chạy `npm run build` và khởi động lại backend, có thể mở cả web và API tại http://127.0.0.1:8010.
 
-Backend lưu hóa đơn, khoản nợ và giao dịch mô phỏng. Trình duyệt chỉ giữ token của phiên demo, nên link bill dùng được trong cùng hồ sơ trình duyệt. Mỗi lần chuyển mô phỏng sẽ trừ vào số dư demo. **Bắt đầu lại** tạo phiên mới với các bill mẫu và giữ người dùng đã nhập. Khi khởi động, backend dọn phiên quá 7 ngày, trừ phiên có người dùng được nhập hoặc sửa.
+Backend lưu hóa đơn, khoản nợ và giao dịch mô phỏng. Trình duyệt chỉ giữ token của phiên demo, nên link bill dùng được trong cùng hồ sơ trình duyệt. Mỗi lần chuyển mô phỏng sẽ trừ vào số dư demo. **Bắt đầu lại** tạo phiên mới với bill mẫu Taxi và giữ người dùng đã nhập. Khi khởi động, backend dọn phiên quá 7 ngày, trừ phiên có người dùng được nhập hoặc sửa.

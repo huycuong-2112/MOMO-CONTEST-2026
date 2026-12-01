@@ -77,7 +77,7 @@ def check(provider: GroqProvider) -> bool:
         return Question.model_validate(provider.parse_question(text))
 
     cases: list[tuple[str, str, Callable[[str], bool]]] = [
-        ("Chuyển tiền", "Bank 85k cho Linh giúp mình nhé",
+        ("Chuyển tiền", "Bank 85k cho Lan giúp mình nhé",
          lambda text: PaymentIntent.model_validate(provider.parse_payment(text)) == PaymentIntent(wants_transfer=True, amount=85_000)),
         ("Chia tiền", "Ăn lẩu hết 400 nghìn, chia cho Mai, Lan, Minh, riêng Minh trả gấp đôi", split),
         ("Câu hỏi về ví", "Mấy đứa kia còn thiếu mình bao nhiêu?",
