@@ -25,6 +25,7 @@ export function BillDraftCard({ draft, change, actions }: { draft: BillDraft; ch
     <h4 className={status === 'created' ? 'success' : ''}>{status === 'created' ? '✓ Đã tạo bill' : status === 'cancelled' ? 'Đã hủy bản nháp' : 'Bản nháp bill'}</h4>
     <p>Tên bill <b>{bill.title}</b></p><p>Tổng tiền <b>{money(bill.total)}</b></p><p>Người nhận <b>{bill.owner}</b></p>
     <ul>{bill.people.map(person => <li key={person.id}><span>{person.name}{person.paid && ' (bạn)'}</span><b>{money(person.amount)}</b></li>)}</ul>
+    {!bill.people.some(person => person.paid) && <small>{bill.owner} (bạn) không chia, chỉ nhận tiền.</small>}
     {status === 'draft' && <>
       {added.length > 0 && <small className="error">Chưa có trong database, sẽ được thêm khi tạo bill: {added.map(person => person.name).join(', ')}. Hãy kiểm tra lại tên.</small>}
       <button type="button" className="primary" disabled={request.busy} onClick={create}>{request.busy ? 'Đang tạo…' : 'Xác nhận tạo bill'}</button>

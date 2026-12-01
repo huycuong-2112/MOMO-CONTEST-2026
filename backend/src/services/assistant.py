@@ -1,4 +1,6 @@
 """Dùng kết quả của Agent để tạo bản nháp bill và trả lời về ví. Số liệu luôn lấy từ DB."""
+import re
+
 from ..ai.agent import Agent
 from ..ai.types import QuestionKind
 from ..db import Database
@@ -6,7 +8,7 @@ from ..errors import AppError
 from ..repositories import accounts, bills, debts
 from ..repositories.accounts import Account
 from ..schemas.api import AgentMessageIn, AgentMessageOut, AgentSplitIn, AgentSplitOut, DraftPerson
-from ..textutil import is_self, money, nfc, same_name
+from ..textutil import SELF_WORDS, is_self, leaves_out, mentions, money, name_key, nfc, same_name
 from .bills import share_path
 from .debts import SORTS
 from .splitting import split_item
@@ -15,6 +17,17 @@ from .wallet import summarize
 
 def _unclear(message: str) -> AppError:
     return AppError(422, "INTENT_UNCLEAR", message, "text")
+
+
+# Các từ cho thấy người nói có thể cũng chia, nên không tự coi là bill thu tiền một người.
+_SHARING = re.compile(r"(?<!\w)(?:chia|với|cùng|chung|mỗi\s+người|còn\s+lại|một\s+nửa"
+                      r"|(?:tôi|mình|tớ)\s+và|và\s+(?:tôi|mình|tớ))(?!\w)")
+
+
+def _only(text: str, name: str) -> bool:
+    """Câu nói rõ "chỉ Nguyên" hoặc "một mình Nguyên"."""
+    return bool(re.search(rf"(?<!\w)(?:chỉ|mỗi|một\s+mình)\s+(?:(?:có|mình|mỗi|một\s+mình)\s+)*{re.escape(name_key(name))}(?!\w)",
+                          nfc(text).lower()))
 
 
 def draft_split(db: Database, agent: Agent, account: Account, body: AgentSplitIn) -> AgentSplitOut:
@@ -42,13 +55,31 @@ def draft_split(db: Database, agent: Agent, account: Account, body: AgentSplitIn
         # Chủ bill là người dùng máy, có thể mang tên khác đã đặt trong bản nháp. Không chọn tên của người dùng khác.
         owner = next((name for wanted in (body.owner, account.name) for name in members
                       if same_name(name, wanted) and available(name)), None)
-        if not owner:
-            owner = body.owner if body.owner and available(body.owner) else account.name
-            # Chủ bill cũng chia chung. Chỉ tự thêm khi biết chắc phần của họ bằng những người khác.
+        listed = owner is not None
+        owner = owner or (body.owner if body.owner and available(body.owner) else account.name)
+        if listed and len(members) == 1:
+            raise _unclear(f"Bill cần ít nhất một người trả khác {owner}. Ai là người trả?")
+        me = {*SELF_WORDS, account.name, owner}
+        # Với bill nhiều khoản, câu có thể chỉ nói về một khoản, nên phải khớp với cách hiểu của AI.
+        left_out = leaves_out(body.text, me) and (plan.without_me or len(items) == 1)
+        if listed and left_out:
+            if any(same_name(name, owner) and fixed for _, parts in items for name, _, fixed in parts):
+                raise _unclear(f"Câu vừa nói không có {owner}, vừa nêu phần của {owner}. Nói lại giúp mình nhé.")
+            members.remove(owner)
+            items = [(total, [part for part in parts if not same_name(part[0], owner)]) for total, parts in items]
+            if not all(parts for _, parts in items):
+                raise _unclear(f"Có khoản chỉ tính cho {owner}. Ai trả khoản đó?")
+        elif not listed and len(members) == 1:
+            # Bill thu tiền một người, dùng thay cho gửi QR.
+            if not left_out and _SHARING.search(nfc(body.text).lower()) and not _only(body.text, members[0]):
+                raise _unclear(f"Chỉ {members[0]} trả, hay {owner} cũng chia? Trả lời \"chỉ {members[0]} trả\" "
+                               f"hoặc \"chia đều {owner} và {members[0]}\".")
+        elif not listed and not left_out and not (plan.without_me and mentions(body.text, me)):
+            # Mặc định chủ bill cũng chia chung. Chỉ tự thêm khi biết chắc phần của họ bằng những người khác.
             shared = [parts for _, parts in items if len(parts) == len(members)]
             uneven = any(len({weight for _, weight, _ in parts}) > 1 or any(fixed for *_, fixed in parts) for parts in shared)
             if not shared or uneven:
-                raise _unclear(f"Mình chưa rõ phần của {owner}. Thêm {owner} vào câu rồi thử lại.")
+                raise _unclear(f"Mình chưa rõ phần của {owner}. Nói thêm số tiền của {owner}, hoặc \"không có tôi\" nếu {owner} không chia.")
             for parts in shared:
                 parts.insert(0, (owner, parts[0][1], None))
             members.insert(0, owner)

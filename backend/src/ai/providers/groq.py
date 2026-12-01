@@ -32,7 +32,7 @@ def _array(items: dict[str, Any]) -> dict[str, Any]:
 _TEXT, _INTEGER = {"type": "string"}, {"type": "integer"}
 PAYMENT = _object(wants_transfer={"type": "boolean"}, amount={"type": ["integer", "null"]})
 SPLIT = _object(
-    title=_TEXT, members=_array(_TEXT),
+    title=_TEXT, members=_array(_TEXT), without_me={"type": "boolean"},
     items=_array(_object(name=_TEXT, amount=_INTEGER, participants=_array(_object(
         name=_TEXT, weight=_INTEGER, amount={"type": ["integer", "null"]})))),
     clarification={"type": ["string", "null"]},
@@ -102,7 +102,7 @@ class GroqProvider:
         return self._complete("payment.v1", PAYMENT, text)
 
     def parse_split(self, text: str) -> dict[str, Any]:
-        return self._complete("split.v3", SPLIT, text)
+        return self._complete("split.v4", SPLIT, text)
 
     def parse_question(self, text: str, history: Sequence[ChatTurn] = ()) -> dict[str, Any]:
-        return self._complete("chat.v3", QUESTION, text, history)
+        return self._complete("chat.v4", QUESTION, text, history)

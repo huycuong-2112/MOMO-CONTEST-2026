@@ -6,7 +6,7 @@ Pay Agent chạy được ngay với bộ luật trong `backend/src/ai/providers
 
 1. Tạo API key tại [Groq Console](https://console.groq.com/keys). Không gửi key qua chat và không đưa key lên Git.
 2. Trong thư mục `backend`, cài thư viện: `python -m pip install -r requirements.txt` (dùng Python trong `.venv`).
-3. Chạy `python -m src.ai.setup_groq` rồi dán key. Key không hiện ra màn hình và chỉ được lưu trong `backend/.env`. Trên Linux và macOS, chỉ chủ máy đọc được file này. Lệnh sẽ gọi thử Groq bằng tám câu giả và một giây im lặng (để kiểm tra quyền dùng Whisper, chưa kiểm tra giọng thật). Muốn thử lại với key đã lưu, chạy lại lệnh rồi bấm Enter.
+3. Chạy `python -m src.ai.setup_groq` rồi dán key. Key không hiện ra màn hình và chỉ được lưu trong `backend/.env`. Trên Linux và macOS, chỉ chủ máy đọc được file này. Lệnh sẽ gọi thử Groq bằng chín câu giả và một giây im lặng (để kiểm tra quyền dùng Whisper, chưa kiểm tra giọng thật). Muốn thử lại với key đã lưu, chạy lại lệnh rồi bấm Enter.
 4. Khởi động lại backend và tải lại trang. Khi gửi câu đầu tiên, chọn **Đồng ý dùng Groq**.
 
 Mặc định dùng `openai/gpt-oss-120b`. Có thể đặt `AGENT_MODEL=openai/gpt-oss-20b` để chạy nhanh và rẻ hơn. Code dùng [Structured Outputs](https://console.groq.com/docs/structured-outputs) ở chế độ strict, hiện chỉ hai model này hỗ trợ. Xem [lịch ngừng model](https://console.groq.com/docs/deprecations) trước khi đổi. Địa chỉ Groq được cố định trong code để key không bị gửi nhầm sang nơi khác, nên `AGENT_API_URL` không có tác dụng với Groq.
@@ -28,8 +28,8 @@ Mặc định dùng `openai/gpt-oss-120b`. Có thể đặt `AGENT_MODEL=openai/
 | Hàm | Prompt | AI trả về | Backend quyết định |
 | --- | --- | --- | --- |
 | `parse_payment` | `payment.v1.md` | Có muốn chuyển không, số tiền nghe được | Kiểm tra câu từ chối, QR, số tiền và số dư |
-| `parse_split` | `split.v3.md` | Tên bill, thành viên, khoản chi và hệ số | Kiểm tra tên, số tiền rồi tính phần từng người |
-| `parse_question` | `chat.v3.md` | Loại câu hỏi, và câu trả lời nếu chỉ là trò chuyện | Câu về ví hoặc link do code trả lời. Câu trò chuyện phải qua kiểm tra |
+| `parse_split` | `split.v4.md` | Tên bill, thành viên, khoản chi, hệ số và `without_me` | Kiểm tra tên, số tiền rồi tính phần từng người |
+| `parse_question` | `chat.v4.md` | Loại câu hỏi, và câu trả lời nếu chỉ là trò chuyện | Câu về ví hoặc link do code trả lời. Câu trò chuyện phải qua kiểm tra |
 
 ### Tạo bill trong chat
 
@@ -37,8 +37,10 @@ Mặc định dùng `openai/gpt-oss-120b`. Có thể đặt `AGENT_MODEL=openai/
 - AI chỉ điền `amount` cho người được nói rõ số tiền. Code tính phần còn lại theo hệ số. Các phần không khớp tổng thì app báo để kiểm tra lại.
 - Khi câu có số tiền viết bằng chữ số, `check_split` từ chối phần tiền không có trong câu. Ngoại lệ là AI tính sẵn phần còn lại của đúng một người và code tính ra cùng kết quả. Tên kết thúc bằng số như "Cường 1" được che đi trước khi đọc số tiền.
 - Nếu người khác có số tiền riêng mà câu không nói phần của chủ bill, app hỏi lại chứ không đoán.
+- **Bill thu tiền một người:** chủ bill mặc định có phần chia. Nếu chỉ nêu một người trả, chủ bill không có phần. Khi câu có từ như "chia", "với" hoặc "còn lại" và không nói rõ ai chia, app hỏi lại.
+- `without_me` là cách AI hiểu rằng người nói không chia. Khi có từ hai người trả, backend chỉ dùng kết quả này nếu câu có nhắc tới chủ bill. Nếu câu nói rõ "không có tôi" và chỉ có một khoản, code bỏ phần của chủ bill kể cả khi AI hiểu sai. Với nhiều khoản, câu đó có thể chỉ nói về một khoản nên cần cả AI và câu gốc khớp nhau.
 - Thiếu thông tin thì app hỏi và ghép câu bổ sung ngay sau đó với yêu cầu trước. Câu nói rõ "tạo bill" được coi là yêu cầu mới. Tên khác hoa thường dùng đúng tên trong database. Tên chưa có sẽ được cảnh báo trước khi thêm.
-- Bộ luật chỉ tạo được bill chia đều, không hiểu số tiền riêng và không ghép câu bổ sung.
+- Bộ luật chỉ tạo được bill chia đều hoặc bill thu tiền một người, không hiểu số tiền riêng và chưa hỗ trợ đầy đủ câu bổ sung.
 
 ### Trò chuyện
 

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { toggleUser, userToggles } from './helpers'
+import { openDraft, toggleUser, userToggles } from './helpers'
 
 const phone = (page: Page, name: string) => page.getByRole('region', { name: 'Máy ' + name, exact: true })
 const card = (device: Locator) => device.locator('.bill-draft')
@@ -76,6 +76,56 @@ test('rules can create an even bill without any AI', async ({ page }) => {
   await expect(mai.getByText(/bằng Groq/)).toHaveCount(0)
   await card(mai).getByRole('button', { name: 'Xác nhận tạo bill' }).click()
   await expect(card(mai)).toContainText('✓ Đã tạo bill')
+})
+
+test('one person can owe the whole bill, paid through the bill QR', async ({ page }, info) => {
+  await page.goto('/')
+  const mai = await openAgent(page)
+  await say(mai, 'Tạo 1 cái bill cho tôi chuyển tiền ăn trưa 100k. Lan là người phải trả, không có tôi.')
+  await expect(card(mai).locator('li')).toHaveText(['Lan100.000 ₫'])
+  await expect(card(mai)).toContainText('Mai (bạn) không chia, chỉ nhận tiền.')
+  await mai.screenshot({ path: info.outputPath('one-payer.png'), animations: 'disabled' })
+  await card(mai).getByRole('button', { name: 'Sửa chi tiết' }).click()
+  await expect(mai.getByText('Trả toàn bộ bill.')).toBeVisible()
+  await mai.getByRole('button', { name: 'Xác nhận tạo bill' }).click()
+  await expect(mai.locator('.bill-summary')).toContainText('Còn phải thu100.000')
+  await toggleUser(page, 'Lan')
+  const lan = phone(page, 'Lan')
+  await lan.locator('.notice-open').click()
+  await expect(lan.getByText('Bạn là Payer của bill này')).toBeVisible()
+  await expect(lan.locator('.phone-screen')).toContainText('100.000 ₫')
+  await lan.screenshot({ path: info.outputPath('one-payer-lan.png'), animations: 'disabled' })
+  await lan.getByRole('button', { name: 'Trả qua Pay Agent' }).click()
+  await say(lan, 'Chuyển tiền')
+  await lan.getByRole('button', { name: 'Xác nhận chuyển' }).click()
+  await expect(lan.getByText('✓ Đã thanh toán')).toBeVisible()
+  await expect(mai.locator('.bill-person')).toContainText('✓ Đã trả')
+  await expect(mai.locator('.bill-summary')).toContainText('Còn phải thu0')
+  await mai.getByRole('button', { name: 'Về màn hình chính' }).click()
+  await expect(mai.locator('.launcher-profile')).toContainText('1.350.000 ₫')
+})
+
+test('the form can leave the owner out and add them back', async ({ page }, info) => {
+  await page.goto('/')
+  const mai = await openDraft(page)
+  const people = mai.getByRole('textbox', { name: 'Người chia' })
+  const alone = mai.getByRole('checkbox', { name: 'Tôi không chia, chỉ thu tiền' })
+  await alone.check()
+  await expect(people).toHaveValue('Lan, Minh')
+  await people.fill('Lan')
+  await people.blur()
+  await expect(people).toHaveValue('Lan')
+  await alone.uncheck()
+  await expect(people).toHaveValue('Mai, Lan')
+  await alone.check()
+  await expect(people).toHaveValue('Lan')
+  await mai.screenshot({ path: info.outputPath('one-payer-form.png'), animations: 'disabled' })
+  await mai.getByRole('button', { name: 'Xem cách chia' }).click()
+  await expect(mai.locator('.bill-person')).toHaveCount(1)
+  await expect(mai.locator('.bill-person')).toContainText('360.000 ₫')
+  await mai.getByRole('button', { name: 'Xác nhận tạo bill' }).click()
+  await expect(mai.locator('.bill-summary')).toContainText('Còn phải thu360.000')
+  await expect(mai.getByText('Mai (bạn) không chia, chỉ nhận tiền.')).toBeVisible()
 })
 
 for (const app of [undefined, 'Tiền điện nước']) {

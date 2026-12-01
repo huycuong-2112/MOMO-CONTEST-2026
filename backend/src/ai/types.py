@@ -39,6 +39,8 @@ class SplitPlan(AgentResult):
 
     title: str = Field(default="", max_length=200)
     members: list[Name] = Field(default_factory=list, max_length=100)
+    # Người nói không có phần trong bill. Backend kiểm tra lại với câu gốc trước khi dùng.
+    without_me: StrictBool = False
     items: list[SplitItem] = Field(default_factory=list, max_length=100)
     clarification: str | None = Field(default=None, max_length=300)
 
@@ -47,8 +49,8 @@ class SplitPlan(AgentResult):
         if self.clarification:
             return self
         members = [nfc(name).casefold() for name in self.members]
-        if not self.title.strip() or len(members) < 2 or len(set(members)) != len(members) or not self.items:
-            raise ValueError("cần tên bill, ít nhất hai thành viên khác nhau và một khoản chi")
+        if not self.title.strip() or not members or len(set(members)) != len(members) or not self.items:
+            raise ValueError("cần tên bill, các thành viên khác nhau và một khoản chi")
         used = set()
         for item in self.items:
             names = [nfc(participant.name).casefold() for participant in item.participants]

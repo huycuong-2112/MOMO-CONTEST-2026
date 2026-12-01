@@ -1,7 +1,7 @@
 """Bộ luật mặc định, chuyển từ frontend cũ. Cũng là phương án dự phòng khi API AI lỗi."""
 import re
 
-from ...textutil import find_amounts, fold, nfc, to_vnd
+from ...textutil import SELF_WORDS, find_amounts, fold, is_self, leaves_out, nfc, strip_leaves_out, to_vnd
 from ..types import PaymentIntent, Question, QuestionKind, SplitItem, SplitParticipant, SplitPlan
 
 _TRANSFER = re.compile(r"\b(?:chuyen|tra|thanh toan|gui|quet)\b")
@@ -24,6 +24,7 @@ def _asks_to_scan(text: str) -> bool:
 
 
 def _asks_to_create_bill(text: str) -> bool:
+    text = strip_leaves_out(text)  # "không chia cho tôi" không phải là từ chối tạo bill
     plain = fold(text)
     return not _NOT_CREATE.search(nfc(text).lower()) and not _HOW.search(plain) and bool(_CREATE.search(plain))
 
@@ -39,7 +40,19 @@ _SPLIT = re.compile(
     r"chia\s+(?:đều\s+)?(?:cho\s+)?(.+?)[.!?]*$",
     re.IGNORECASE,
 )
-UNCLEAR_SPLIT = "Nhập tên bill, tổng tiền và ít nhất hai tên. Bạn có thể dùng câu mẫu bên dưới."
+# Bill thu tiền một người: "Tiền taxi 80k, An trả", "Tiền taxi 80k cho An".
+_ONE_PAYER = re.compile(
+    r"^(.*?)\s*(?<!\w)(\d+(?:[., ]\d{3})*(?:[.,]\d{1,2})?)\s*(đồng|₫|vnd|nghìn|ngàn|triệu|tr|k)?(?!\w)[,;.\s]*"
+    r"(?:cho\s+(?P<for>[^\d,;.]+?(?:\s+\d{1,2})?)(?:\s+(?:phải\s+)?trả)?|(?:chỉ\s+)?(?P<by>[^\d,;.]+?(?:\s+\d{1,2})?)\s+(?:là\s+người\s+)?(?:phải\s+|cần\s+)?trả)"
+    r"(?:\s+(?:hết|toàn\s+bộ))?[.,!?\s]*$",
+    re.IGNORECASE,
+)
+_CREATE_PREFIX = re.compile(
+    r"^(?:(?:tạo|lập)\s+(?:(?:giúp|cho)\s+(?:tôi|mình|tớ)\s+)?(?:(?:1|một)\s+)?(?:cái\s+)?(?:bill|hóa đơn)(?!\w)\s*"
+    r"(?:(?:giúp|cho)\s+(?:tôi|mình|tớ)(?!\w)\s*)?(?:(?:chuyển|thu)\s+(?=tiền))?)",
+    re.IGNORECASE,
+)
+UNCLEAR_SPLIT = "Nhập tên bill, tổng tiền và ít nhất một người trả. Bạn có thể dùng câu mẫu bên dưới."
 
 
 class RulesProvider:
@@ -51,20 +64,31 @@ class RulesProvider:
 
     def parse_split(self, text: str) -> SplitPlan:
         unclear = SplitPlan(clarification=UNCLEAR_SPLIT)
-        match = _SPLIT.match(nfc(text).strip())
-        if not match:
+        without_me = leaves_out(text, SELF_WORDS)
+        said = strip_leaves_out(text).strip()
+        match = _SPLIT.match(said)
+        one = None if match else _ONE_PAYER.match(said)
+        if not match and not one:
             return unclear
-        title = re.sub(r"^(?:tạo bill|tạo hóa đơn)\s*", "", match[1], flags=re.IGNORECASE)
-        title = re.sub(r"[,;]\s*$", "", title).strip()
-        total = to_vnd(match[2], fold(match[3] or ""))
-        names = [name.strip() for name in re.split(r",\s*|\s+và\s+", match[4], flags=re.IGNORECASE) if name.strip()]
+        found = match or one
+        title = re.sub(r"[,;]\s*$", "", _CREATE_PREFIX.sub("", found[1])).strip()
+        total = to_vnd(found[2], fold(found[3] or ""))
+        if one:
+            names, title = [(one["for"] or one["by"]).strip()], title or "Thu tiền"
+        else:
+            names = [name.strip() for name in re.split(r",\s*|\s+và\s+", match[4], flags=re.IGNORECASE) if name.strip()]
+        # Có "chia" mà chỉ một tên thì chưa rõ người nói có chia không. Cụm như "không có An" hay "Lan và An" không phải tên.
+        if len(names) == 1 and (not one and not without_me or is_self(names[0]) or re.search(r"\s+và\s+", names[0])):
+            return unclear
+        if any(re.match(r"(?:không|ko|khong|trừ|chỉ)(?!\w)", name, re.IGNORECASE) for name in names):
+            return unclear
         if not title or total is None or total < len(names):
             return unclear
         try:
-            return SplitPlan(title=title, members=names, items=[
+            return SplitPlan(title=title, members=names, without_me=without_me, items=[
                 SplitItem(name=title, amount=total, participants=[SplitParticipant(name=name) for name in names]),
             ])
-        except ValueError:  # dưới hai tên, hoặc tên bị trùng
+        except ValueError:  # tên bị trùng
             return unclear
 
     def parse_question(self, text: str, history=()) -> Question:

@@ -47,7 +47,7 @@ Cập nhật ngày 01/12/2026, cho code trong cùng commit với báo cáo này.
 
 | Mã | Mức | Trạng thái | Đã có | Còn thiếu | Bằng chứng |
 | --- | --- | --- | --- | --- | --- |
-| BILL-01 | P0 | 🟡 | Tạo được bill trong app và trong pop-up, dùng cùng API chia tiền. Có số tiền riêng từng người và phần còn lại. Pop-up giữ nguyên màn đang mở. | Bản nháp trong chat chưa ghi **cách chia**. Chưa thử giọng thật. | `agent-bill.spec.ts`, `voice.spec.ts`, `test_groq.py` |
+| BILL-01 | P0 | 🟡 | Tạo được bill trong app và trong pop-up, dùng cùng API chia tiền. Có số tiền riêng từng người, phần còn lại và bill thu tiền một người. Pop-up giữ nguyên màn đang mở. | Bản nháp trong chat chưa ghi **cách chia**. Chưa thử giọng thật. | `agent-bill.spec.ts`, `voice.spec.ts`, `test_groq.py` |
 | BILL-02 | P0 | 🟡 | Khi dùng Groq, Agent hỏi thông tin còn thiếu và giữ lại yêu cầu trước. | Database **không cho trùng tên**, nên chưa có bước chọn đúng người. Bộ luật dự phòng không nối được câu bổ sung. | `acceptance.spec.ts`, `agent-bill.spec.ts` (Groq giả) |
 | BILL-03 | P0 | 🟡 | 100.001 ₫ chia thành 50.001 ₫ và 50.000 ₫. Backend từ chối số âm hoặc lệch tổng. Xác nhận lặp chỉ tạo một bill. Hủy thì không lưu. | Khi nhập số âm, giao diện chỉ **khóa nút lưu**, chưa ghi rõ lý do. | `test_bills_and_debts.py`, `agent-bill.spec.ts`, `demo.spec.ts`; chạy thử: cả hai trường hợp trả `422` |
 | BILL-04 | P0 | ✅ | Sao chép link, gửi trong chat, mở sau khi tải lại trang hoặc bằng app **Trình duyệt** trong máy. Payer thấy phần của mình và QR đúng. | — Chỉ mở được trong cùng phiên. Việc chặn người ngoài bill thuộc DATA-03. | `acceptance.spec.ts`, `browser.spec.ts` |
@@ -93,10 +93,12 @@ Kịch bản 1 và 2 được chạy trong `frontend/tests/acceptance.spec.ts`. 
 | `39088b7` | Gửi QR trong tin nhắn, bong bóng Pay Agent trong cuộc trò chuyện |
 | `b989a33` | Quét QR đang hiện trên máy khi có yêu cầu |
 | `2d2fde7` | Groq hiểu yêu cầu trước, rồi app mới quét hoặc kiểm tra giao dịch |
-| Commit chứa báo cáo này | Các phần mới bên dưới, test theo kịch bản của AC và báo cáo này |
+| `6b90620` | Tạo bill trong chat, mic Groq, lưu đoạn chat, Trình duyệt trong máy, từ chối người lạ, test theo kịch bản của AC và bản đầu của báo cáo này |
+| Commit chứa bản báo cáo này | Bill thu tiền một người, theo phản hồi của Cường |
 
-**Phần mới trong commit này:**
+**Các phần mới nhất:**
 
+- **Bill thu tiền một người (phản hồi của Cường):** nói "Nguyên là người phải trả, không có tôi" hoặc tích **Tôi không chia, chỉ thu tiền** trong form. Người trả nhận thông báo và QR của bill, trả xong thì phần đó tự thành đã trả. Với bill nhiều người, chủ bill vẫn có phần chia theo mặc định.
 - **Tạo bill trong chat:** hỗ trợ số tiền riêng, phần còn lại và câu bổ sung. Có bản nháp để xác nhận, sửa hoặc hủy. Sửa lỗi đọc "Cường 1 200k" thành 1.200.000 ₫, lỗi này ảnh hưởng cả lệnh chuyển tiền.
 - **Trình duyệt trong máy giả lập:** dán và mở link bill. Không tải website bên ngoài.
 - **Lưu đoạn chat với Agent:** lưu trong database theo từng người, gồm cả bản nháp bill và biên lai.
@@ -114,14 +116,14 @@ Kịch bản 1 và 2 được chạy trong `frontend/tests/acceptance.spec.ts`. 
 
 | Nhóm | Kết quả ngày 01/12/2026 |
 | --- | --- |
-| Backend (`pytest`) | **379/379 đạt** |
-| Trình duyệt (Playwright, Chromium) | **150/150 đạt** |
+| Backend (`pytest`) | **407/407 đạt** |
+| Trình duyệt (Playwright, Chromium) | **152/152 đạt** |
 | Kiểm tra kiểu TypeScript | Đạt |
 | Nâng cấp database đến bản `009` | Chạy thử trên **bản sao** database đang dùng. Dữ liệu cũ giữ nguyên |
 
 **Groq thật:** test tự động không gọi Groq. Người phụ trách nhánh đã thử và xác nhận Agent hiểu đúng lệnh ở bản `2d2fde7`. Người phụ trách nhánh cũng có ảnh chụp bill 300.000 ₫ chia số tiền riêng cho ba người đã được tạo trong chat. Đây là thử thủ công, **không phải phép đo độ chính xác**.
 
-**Chưa kiểm thử:** Whisper với giọng thật, mic thật, QR từ app ngân hàng thật, ảnh chụp bằng camera điện thoại, hai thiết bị thật, Google Chrome bản thường và Windows. Danh sách mã ngân hàng chưa được đối chiếu với NAPAS.
+**Chưa kiểm thử:** bill thu tiền một người với Groq thật, Whisper với giọng thật, mic thật, QR từ app ngân hàng thật, ảnh chụp bằng camera điện thoại, hai thiết bị thật, Google Chrome bản thường và Windows. Danh sách mã ngân hàng chưa được đối chiếu với NAPAS.
 
 ## 6. Cách chạy
 

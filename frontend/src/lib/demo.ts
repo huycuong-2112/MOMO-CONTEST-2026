@@ -60,14 +60,18 @@ export function withOwner(draft: Bill, owner: string, creator: string): Bill {
 }
 /** "tôi" hoặc tên người dùng máy viết khác hoa thường đều đổi thành đúng tên tài khoản. */
 export const ownName = (name: string, creator: string) => [creator, 'tôi', 'mình', 'tớ'].some(word => sameName(word, name)) ? creator : name
-/** Chủ bill là người dùng máy và luôn có phần chia. Danh sách thiếu chủ bill thì tự thêm vào đầu. */
-export function withPeople(draft: Bill, names: string[], creator: string, others: string[]): Bill {
+/** Chủ bill là người dùng máy. Danh sách thiếu chủ bill thì tự thêm vào đầu, trừ khi họ không chia (`alone`). */
+export function withPeople(draft: Bill, names: string[], creator: string, others: string[], alone = false): Bill {
   const available = (name: string) => !others.some(other => sameName(other, name))
   const listed = names.find(name => sameName(name, draft.owner) && available(name)) ?? names.find(name => sameName(name, creator))
   const owner = listed ?? (draft.owner && available(draft.owner) ? draft.owner : creator)
-  const members = listed ? names : [owner, ...names]
+  const members = listed || alone ? names : [owner, ...names]
   return withOwner({ ...draft, people: members.map((name, index) => person(sameName(name, 'Lan') ? 'lan' : 'person-' + index, name, 0)) }, owner, creator)
 }
+
+/** Chủ bill có phần chia không. Bill thu tiền một người thì không có. */
+export const ownerShares = (draft: Bill, creator: string) =>
+  draft.people.some(item => sameName(item.name, draft.owner) || sameName(item.name, creator))
 
 export const roleText: Record<BillRole, string> = { owner: 'Bạn là Owner của bill này', payer: 'Bạn là Payer của bill này' }
 /** Số tiền còn phải trả của một phần. */

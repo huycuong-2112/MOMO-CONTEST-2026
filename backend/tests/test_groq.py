@@ -254,6 +254,85 @@ def test_owner_part_is_never_guessed_when_others_have_fixed_amounts(make_client)
     assert (result["code"], "phần của Mai" in result["message"]) == ("INTENT_UNCLEAR", True)
 
 
+# ---- Bill thu tiền một người, hoặc bill không có phần của chủ bill
+CUONG = "Tạo 1 cái bill cho tôi chuyển tiền ăn trưa 100k. Nguyên là người phải trả, không có tôi."
+
+
+def people(result):
+    return [(item["name"], item["amount"], item["paid"]) for item in result["people"]]
+
+
+def test_one_person_can_owe_the_whole_bill(make_client):
+    plan = {**bill_plan(("Nguyên", None), total=100_000), "without_me": True}
+    owner, result = draft(make_client, plan, CUONG, users=("Nguyên",))
+    assert (result["provider"], result["owner"], result["total"]) == ("groq", "Mai", 100_000)
+    assert people(result) == [("Nguyên", 100_000, False)]
+    result.pop("provider")
+    created = owner.create_bill(result).json()
+    assert created["payments"]["person-0"]["to"] == "Mai"
+    assert created["payments"]["person-0"]["amount"] == 100_000
+    assert owner.wallet()["incoming"] == 100_000
+    payer = owner.open("Nguyên")
+    assert payer.get("/me/notifications").json()[0]["amount"] == 100_000
+    assert payer.put(f"/me/debts/{created['bill']['id']}/person-0").status_code == 201
+
+
+@pytest.mark.parametrize(("parts", "flag"), [
+    ((("Nguyên", 100_000),), False), ((("tôi", None), ("Nguyên", None)), False),
+], ids=["AI không bật cờ", "AI vẫn thêm người nói"])
+def test_saying_not_me_wins_over_the_ai(make_client, parts, flag):
+    _, result = draft(make_client, {**bill_plan(*parts, total=100_000), "without_me": flag}, CUONG, users=("Nguyên",))
+    assert people(result) == [("Nguyên", 100_000, False)]
+
+
+def test_not_me_with_an_amount_for_me_is_asked_again(make_client):
+    text = "Tạo bill 100k, tôi 40k, Nguyên 60k, không có tôi"
+    _, result = draft(make_client, bill_plan(("tôi", 40_000), ("Nguyên", 60_000), total=100_000), text)
+    assert (result["code"], "vừa nói không có Mai" in result["message"]) == ("INTENT_UNCLEAR", True)
+
+
+@pytest.mark.parametrize(("text", "flag", "expected"), [
+    ("Tạo bill 100k chia đều Lan và Minh", True, ["Mai", "Lan", "Minh"]),  # AI tự bỏ chủ bill thì không nhận
+    ("Tạo bill 100k chia đều Lan và Minh", False, ["Mai", "Lan", "Minh"]),
+    ("Tạo bill 100k chia đều Lan và Minh, không có Minh2, mình không uống nước", False, ["Mai", "Lan", "Minh"]),
+    ("Tạo bill 100k chia đều Lan và Minh, không có mình", False, ["Lan", "Minh"]),
+    ("Tạo bill 100k chia đều Lan và Minh, không có Mai", False, ["Lan", "Minh"]),
+    ("Tạo bill 100k chia đều Lan và Minh, tôi chỉ trả hộ", True, ["Lan", "Minh"]),
+    ("Tạo bill 100k chia đều Lan và Minh, không có tôi. À thêm tôi vào", False, ["Mai", "Lan", "Minh"]),
+])
+def test_owner_is_left_out_only_when_the_user_says_so(make_client, text, flag, expected):
+    _, result = draft(make_client, {**bill_plan(("Lan", None), ("Minh", None), total=100_000), "without_me": flag}, text)
+    assert [item["name"] for item in result["people"]] == expected
+    assert sum(item["amount"] for item in result["people"]) == 100_000
+
+
+@pytest.mark.parametrize(("text", "clear"), [
+    ("Tạo bill 100k chia với Nguyên", False), ("Tạo bill 100k cho tôi và Nguyên", False),
+    ("Tạo bill 100k, Nguyên trả một nửa", False), ("Tạo bill 100k cho Nguyên", True),
+    ("Nguyên nợ tôi 100k, tạo bill đi", True), ("Tạo bill 100k chia với Nguyên. chỉ Nguyên trả", True),
+])
+def test_one_name_with_sharing_words_is_asked_again(make_client, text, clear):
+    _, result = draft(make_client, bill_plan(("Nguyên", None), total=100_000), text, users=("Nguyên",))
+    if clear:
+        assert people(result) == [("Nguyên", 100_000, False)]
+    else:
+        assert result["message"].startswith("Chỉ Nguyên trả, hay Mai cũng chia?")
+
+
+def test_owner_cannot_be_the_only_payer(make_client):
+    _, result = draft(make_client, bill_plan(("tôi", None), total=100_000), "Tạo bill 100k cho tôi")
+    assert result["message"] == "Bill cần ít nhất một người trả khác Mai. Ai là người trả?"
+
+
+def test_one_item_can_leave_the_owner_out(make_client):
+    text = "Ăn tối 300k cho tôi và Lan, nước 60k không có tôi"
+    plan = {"title": "Ăn tối", "clarification": None, "without_me": False, "members": ["tôi", "Lan"], "items": [
+        {"name": "Ăn tối", "amount": 300_000, "participants": [{"name": "tôi"}, {"name": "Lan"}]},
+        {"name": "Nước", "amount": 60_000, "participants": [{"name": "Lan"}]}]}
+    _, result = draft(make_client, plan, text)
+    assert people(result) == [("Mai", 150_000, True), ("Lan", 210_000, False)]
+
+
 # ---- Lệnh nhập key
 @pytest.fixture
 def folder(tmp_path, monkeypatch):
@@ -300,13 +379,14 @@ def test_check_reports_success_wrong_answers_and_errors(capsys):
         return reply({
             "chat": {"kind": "other", "reply": "Chào bạn!"} if "Chào" in text else {
                 "kind": "create_bill" if text == setup_groq.BILL else "transfer" if "bank" in text else "read_qr" if "cái mã" in text else "receivables", "reply": None},
-            "payment": {"wants_transfer": True, "amount": 85_000},             "split": bill_plan(("tôi", None), ("An 1", 200_000), ("Bình 2", 50_000)) if text == setup_groq.BILL else {"title": "Ăn lẩu", "members": ["Mai", "Lan", "Minh"], "clarification": None,
+            "payment": {"wants_transfer": True, "amount": 85_000},
+            "split": {**bill_plan(("An", None), total=100_000), "without_me": True} if text == setup_groq.ONE_PAYER else bill_plan(("tôi", None), ("An 1", 200_000), ("Bình 2", 50_000)) if text == setup_groq.BILL else {"title": "Ăn lẩu", "members": ["Mai", "Lan", "Minh"], "clarification": None,
                       "items": [{"name": "Ăn lẩu", "amount": 400_000, "participants": people}]},
         }[name])
 
     assert setup_groq.check(provider(answer)) is True
-    assert capsys.readouterr().out.count("✓") == 9
+    assert capsys.readouterr().out.count("✓") == 10
     assert setup_groq.check(provider(lambda _: reply({"kind": "other"}))) is False
     assert "chưa đúng mong đợi" in capsys.readouterr().out
     assert setup_groq.check(provider(lambda _: httpx.Response(401))) is False
-    assert capsys.readouterr().out.count("Key sai hoặc đã bị xóa") == 9
+    assert capsys.readouterr().out.count("Key sai hoặc đã bị xóa") == 10

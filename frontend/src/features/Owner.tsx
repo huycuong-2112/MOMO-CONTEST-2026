@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { AppHeader, Icon } from '../components/ui'
 import { AgentSheet, Inbox } from './PhoneHome'
-import { demoApi, money, newDraft, newRequestKey, ownName, remaining, roleText, withOwner, withPeople, type Bill, type BillDraft, type Person } from '../lib/demo'
+import { demoApi, money, newDraft, newRequestKey, ownerShares, ownName, remaining, roleText, withOwner, withPeople, type Bill, type BillDraft, type Person } from '../lib/demo'
 import { useDemoRequest } from './useDemoRequest'
 import { useLiveData } from './useLiveData'
 import { MicNote, useMic } from './useMic'
@@ -56,6 +56,12 @@ export function BillManager({ account, name, others, bill, prepared, empty, back
   function displayField(key: EditField) {
     if (key === 'total') return money(draft.total)
     return draft[key] || (key === 'occurredAt' ? '29/11/2026 · 19:30' : '—')
+  }
+  const sharing = ownerShares(draft, name)
+  function shareOwner(join: boolean) {
+    const names = draft.people.filter(person => join || !person.paid).map(person => person.name)
+    // Phần tiền về 0 để bước Xem cách chia tính lại từ đầu.
+    setDraft(withPeople(draft, names, name, others, !join)); request.setError('')
   }
   const allocated = draft.people.reduce((sum, person) => sum + person.amount, 0)
   function review(event: React.FormEvent) {
@@ -157,17 +163,18 @@ export function BillManager({ account, name, others, bill, prepared, empty, back
         <button type="button" className="voice" onClick={() => { setVoice(true); request.setError('') }}><Icon name="mic" /> Dùng giọng nói</button>
         <label>Tên bill<input required placeholder="Nhập tên bill" value={draft.title} onChange={event => setDraft({ ...draft, title: event.target.value })}/></label>
         <label>Khoản chi · Ghi chú<input placeholder="Thêm ghi chú" value={draft.note} onChange={event => setDraft({ ...draft, note: event.target.value })}/></label>
-        <label>Người chia<input key={draft.id + choosingInput} placeholder="Thêm người chia" defaultValue={choosingInput ? '' : draft.people.map(person => person.name).join(', ')} onBlur={event => {
+        <label>Người chia<input key={draft.id + choosingInput + sharing} placeholder="Thêm người chia" defaultValue={choosingInput ? '' : draft.people.map(person => person.name).join(', ')} onBlur={event => {
           if (choosingInput && !event.target.value.trim()) return
           if (event.target.value === draft.people.map(person => person.name).join(', ')) return
           const names = event.target.value.split(',').map(item => ownName(item.trim(), name)).filter(Boolean)
-          const next = withPeople(draft, names, name, others)
+          const next = withPeople(draft, names, name, others, !sharing)
           const unique = new Set(names.map(item => item.normalize('NFC').toLocaleLowerCase('vi'))).size === names.length
           if (unique && next.people.some(person => !person.paid)) {
             setDraft(next); request.setError('')
             event.target.value = next.people.map(person => person.name).join(', ')
           } else { event.target.value = draft.people.map(person => person.name).join(', '); request.setError('Nhập ít nhất một người trả. Các tên cần khác nhau và cách nhau bằng dấu phẩy.') }
         }}/></label>
+        {!choosingInput && <label className="users-check"><input type="checkbox" checked={!sharing} onChange={event => shareOwner(!event.target.checked)}/> Tôi không chia, chỉ thu tiền</label>}
         {!choosingInput && <small>Chủ bill: {draft.owner} · Người trả: {draft.people.filter(person => !person.paid).map(person => person.name).join(', ')}</small>}
         {/* Cần key riêng: nếu React dùng lại nút này làm nút gửi, một lần bấm sẽ gửi luôn form. */}
         {choosingInput ? <button key="manual" type="button" className="primary" onClick={() => {
@@ -186,11 +193,12 @@ export function BillManager({ account, name, others, bill, prepared, empty, back
           <div className="split"><span>Chủ bill</span><b>{draft.owner} (bạn)</b></div>
           <div className="split"><span>Thời gian chi</span><b>{displayField('occurredAt')}</b></div>
         </div>
+        {!sharing && <small>{draft.owner} (bạn) không chia, chỉ nhận tiền.</small>}
         <div className="split"><h4>{view === 'review' ? 'Phần từng người' : 'Thành viên'}</h4>{view === 'review' && <small>{draft.people.length} người</small>}</div>
         {draft.people.map(person => <div className="card bill-person" key={person.id}>
           <div className="split"><b>{person.name}</b><strong>{money(person.amount)}</strong></div>
           {view === 'bill' && <small>{paymentStatus(person, draft.owner)}{person.reminders > 0 ? ' · ' + person.reminders + ' lần nhắc' : ''}</small>}
-          <div className="split"><small>{person.amount === Math.floor(draft.total / draft.people.length) || person.amount === Math.ceil(draft.total / draft.people.length) ? 'Chia đều từ tổng bill.' : 'Đã chỉnh phần tiền.'}</small>
+          <div className="split"><small>{draft.people.length === 1 ? 'Trả toàn bộ bill.' : person.amount === Math.floor(draft.total / draft.people.length) || person.amount === Math.ceil(draft.total / draft.people.length) ? 'Chia đều từ tổng bill.' : 'Đã chỉnh phần tiền.'}</small>
             {view === 'review' ? <button className="remind" onClick={() => { setAdjusting(person.id); setEditedValue(String(person.amount)) }} aria-label={'Sửa phần của ' + person.name}>Sửa</button>
               : !person.paid && <button className="remind" aria-label={'Nhắc trả ' + person.name} disabled={request.busy} onClick={() => { setRecipient(person.id); setView('remind') }}>Nhắc trả</button>}
           </div>

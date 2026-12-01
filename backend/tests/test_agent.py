@@ -89,6 +89,28 @@ def test_split_draft_uses_current_owner_and_code_calculated_amounts(owner):
     assert owner.create_bill({key: value for key, value in draft.items() if key != "provider"}).status_code == 201
 
 
+@pytest.mark.parametrize(("text", "title", "expected"), [
+    ("Tạo 1 cái bill cho tôi chuyển tiền ăn trưa 100k. Nguyên là người phải trả, không có tôi.", "tiền ăn trưa", ["Nguyên"]),
+    ("Tạo bill 100k cho Nguyên", "Thu tiền", ["Nguyên"]),
+    ("Tạo bill ăn trưa 100k cho Cường 1", "ăn trưa", ["Cường 1"]),
+    ("Tạo bill ăn trưa 100k, chia cho Lan, không chia cho tôi", "ăn trưa", ["Lan"]),
+    ("Tạo bill Ăn tối 100k, chia đều Lan và Minh, trừ mình ra", "Ăn tối", ["Lan", "Minh"]),
+])
+def test_rules_support_bills_without_the_owner(owner, text, title, expected):
+    assert owner.post("/agent/messages", {"text": text}).json()["kind"] == "create_bill"
+    result = owner.post("/agent/split", {"text": text}).json()
+    assert (result["provider"], result["title"], [item["name"] for item in result["people"]]) == ("rules", title, expected)
+    assert not any(item["paid"] for item in result["people"])
+
+
+@pytest.mark.parametrize("text", [
+    "Tạo bill 100k cho tôi", "Tạo bill 100k, chia đều Lan, không có Mai", "Tạo bill ăn 100k, Lan và Minh trả",
+    "Tạo bill ăn 100k, không có tôi",
+])
+def test_rules_never_read_other_words_as_a_name(owner, text):
+    assert owner.post("/agent/split", {"text": text}).json()["code"] == "INTENT_UNCLEAR"
+
+
 def test_unclear_split_asks_user(owner):
     response = owner.post("/agent/split", {"text": "Ăn tối"})
     assert (response.status_code, response.json()["code"]) == (422, "INTENT_UNCLEAR")

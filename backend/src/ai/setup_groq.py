@@ -19,6 +19,7 @@ from .providers.groq import GroqProvider
 from .types import PaymentIntent, Question, SplitPlan
 
 BILL = "Tạo bill cho tôi, An 1 và Bình 2, số tiền 300k, An 1 200k, Bình 2 50k và còn lại của tôi"
+ONE_PAYER = "Tạo 1 cái bill cho tôi chuyển tiền ăn trưa 100k. An là người phải trả, không có tôi."
 HINTS = {
     "HTTP 401": "Key sai hoặc đã bị xóa. Tạo key mới tại https://console.groq.com/keys",
     "HTTP 403": "Tài khoản hoặc mạng hiện tại không được phép gọi Groq.",
@@ -53,7 +54,7 @@ def save(path: Path, values: dict[str, str]) -> None:
 
 
 def check(provider: GroqProvider) -> bool:
-    """Gọi thẳng Groq bằng tám câu giả và một giây im lặng, không chuyển sang bộ luật khi có lỗi."""
+    """Gọi thẳng Groq bằng chín câu giả và một giây im lặng, không chuyển sang bộ luật khi có lỗi."""
     def split(text: str) -> bool:
         plan = SplitPlan.model_validate(provider.parse_split(text))
         check_split(plan, text)
@@ -66,6 +67,11 @@ def check(provider: GroqProvider) -> bool:
         parts = {part.name.casefold(): part.amount for part in plan.items[0].participants}
         return plan.items[0].amount == 300_000 and parts in (
             {"tôi": None, "an 1": 200_000, "bình 2": 50_000}, {"tôi": 50_000, "an 1": 200_000, "bình 2": 50_000})
+
+    def one_payer(text: str) -> bool:
+        plan = SplitPlan.model_validate(provider.parse_split(text))
+        check_split(plan, text)
+        return plan.without_me and plan.members == ["An"] and sum(item.amount for item in plan.items) == 100_000
 
     def chat(text: str) -> bool:
         question = Question.model_validate(provider.parse_question(text))
@@ -84,6 +90,7 @@ def check(provider: GroqProvider) -> bool:
          lambda text: Question.model_validate(provider.parse_question(text)).kind == "transfer"),
         ("Hiểu lệnh tạo bill", BILL, lambda text: Question.model_validate(provider.parse_question(text)).kind == "create_bill"),
         ("Tiền riêng từng người", BILL, fixed),
+        ("Bill thu tiền một người", ONE_PAYER, one_payer),
         ("Trò chuyện", "Chào bạn, bạn giúp được gì cho mình?", chat),
         ("Dùng được Whisper (chưa thử giọng thật)", "", lambda _: isinstance(provider.transcribe(silence(), "audio/wav"), str)),
     ]
@@ -127,7 +134,7 @@ def main() -> int:
     if key and settings.agent_api_key != key:
         print("Biến môi trường AGENT_API_KEY đang ghi đè key vừa lưu. Hãy bỏ biến này rồi chạy lại.")
         return 1
-    print(f"Đang gọi thử {provider.model} bằng tám câu mẫu và một giây im lặng…")
+    print(f"Đang gọi thử {provider.model} bằng chín câu mẫu và một giây im lặng…")
     try:
         passed = check(provider)
     finally:
