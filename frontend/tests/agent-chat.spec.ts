@@ -6,7 +6,7 @@ const mai = (page: Page) => page.getByRole('region', { name: 'Máy Mai', exact: 
 /** Giả Groq bằng câu trả lời cố định, không gọi AI thật. */
 async function fakeGroq(page: Page, consent = true) {
   const bodies: Body[] = []
-  if (consent) await page.addInitScript(() => localStorage.setItem('pay-agent-ai-consent-v1', 'groq:yes'))
+  if (consent) await page.addInitScript(() => localStorage.setItem('pay-agent-ai-consent-v2', 'groq:yes'))
   await page.route('**/api/v1/health', route => route.fulfill({ json: { status: 'ok', agentProvider: 'groq' } }))
   await page.route('**/agent/messages', route => {
     const body = route.request().postDataJSON() as Body
@@ -25,7 +25,7 @@ async function say(page: Page, text: string) {
 }
 const reply = (page: Page, text: string) => mai(page).locator('.agent-reply').getByText(text, { exact: true })
 
-test('the agent keeps the conversation but never sends wallet answers back', async ({ page }, info) => {
+test('with data consent, the agent sends earlier questions and answers back', async ({ page }, info) => {
   const bodies = await fakeGroq(page)
   await mai(page).getByRole('button', { name: 'Mở Pay Agent' }).click()
   for (const text of ['Chào', 'Ai còn nợ mình?', 'Câu hai']) {
@@ -36,10 +36,9 @@ test('the agent keeps the conversation but never sends wallet answers back', asy
   await expect(mai(page).locator('.agent-turns .bubble')).toHaveText(['Chào', 'Ai còn nợ mình?', 'Câu hai'])
   await expect(reply(page, 'Trả lời: Chào')).toBeAttached()
   await expect(mai(page).getByText('Hiểu yêu cầu bằng Groq. Nội dung do app trả lời.').last()).toBeVisible()
-  // Câu hỏi về ví được gửi lại để hiểu câu nối tiếp, nhưng không kèm số liệu.
-  expect(bodies[2].history).toEqual([{ role: 'user', text: 'Chào' }, { role: 'assistant', text: 'App đã trả lời bằng câu có sẵn.' },
-    { role: 'user', text: 'Ai còn nợ mình?' }, { role: 'assistant', text: 'App đã trả lời bằng dữ liệu trong ví.' }])
-  expect(JSON.stringify(bodies)).not.toMatch(/240\.000|Trả lời:/)
+  // Nội dung đồng ý nói rõ câu trả lời có số liệu cũng được gửi lại, để Groq hiểu câu nối tiếp.
+  expect(bodies[2].history).toEqual([{ role: 'user', text: 'Chào' }, { role: 'assistant', text: 'Trả lời: Chào' },
+    { role: 'user', text: 'Ai còn nợ mình?' }, { role: 'assistant', text: 'Bạn còn cần thu 240.000 ₫' }])
   for (let number = 1; number <= 6; number++) {
     await say(page, 'Tin ' + number)
     await expect(reply(page, 'Trả lời: Tin ' + number)).toBeInViewport()

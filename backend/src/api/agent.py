@@ -21,8 +21,11 @@ def split(body: AgentSplitIn, db: Db, agent: AgentDep, account: CurrentAccount) 
 
 
 @router.post("/messages", response_model_exclude_none=True)
-def message(body: AgentMessageIn, db: Db, agent: AgentDep, account: CurrentAccount) -> AgentMessageOut:
-    return assistant.answer(db, agent, account, body)
+def message(body: AgentMessageIn, db: Db, agent: AgentDep, account: CurrentAccount,
+            x_ai_data_consent: Annotated[str, Header()] = "") -> AgentMessageOut:
+    # Đồng ý gửi câu chữ không bao gồm gửi dữ liệu ví. Thiếu đồng ý này thì AI chỉ phân loại câu như trước.
+    use_tools = x_ai_data_consent == agent.provider.name and hasattr(agent.provider, "chat")
+    return assistant.answer(db, agent, account, body, use_tools)
 
 
 @router.get("/chat")

@@ -12,7 +12,8 @@ ANSWERS: dict[Topic, str] = {
                     "tin nhắn, thông báo hoặc hồ sơ của mình. "
                     "Bạn cũng có thể nhờ mình tạo bill, lấy link bill, hoặc đọc mã QR đang hiện để chuyển tiền.",
     Topic.SOURCE: "Số liệu lấy từ database của app, theo tài khoản đang dùng trên máy này. Phần hướng dẫn được viết sẵn trong app. "
-                  "Nếu bạn bật AI bên ngoài, AI chỉ giúp hiểu câu hỏi. AI không xem được số liệu và không viết câu trả lời.",
+                  "Nếu bạn đồng ý dùng Groq, app gửi các số liệu cần thiết cho Groq để viết câu trả lời, rồi đối chiếu lại. "
+                  "Groq không truy cập được database và không xem được dữ liệu của người khác.",
     Topic.TRANSFER: "Mở ví Pay Agent rồi bấm Chuyển tiền, sau đó chọn Nhập tay hoặc Quét QR. "
                     "Kiểm tra thông tin rồi bấm xác nhận thì tiền mô phỏng mới được chuyển.",
     Topic.SCAN_QR: "Mở màn hình có mã QR, mở Pay Agent rồi nhắn \"Quét mã QR trên màn hình\" và bấm chọn mã. Nếu có ảnh QR, hãy mở ví Pay Agent rồi bấm Quét QR ở cuối màn hình.",

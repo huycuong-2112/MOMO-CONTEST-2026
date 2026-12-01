@@ -214,13 +214,20 @@ def _parse(said: str, today: date) -> Span | None:
 
 
 def _join(first: _Found, last: _Found, kinds: dict[_Found, str]) -> Span:
-    span = first.span
-    if first.guessed_year:
-        # "từ tháng 11 đến tháng 2" đi qua năm mới, và "từ tháng 1 đến tháng 3/2025" đều thuộc năm 2025.
-        year = last.span.first.year
-        span = _move_year(span, kinds[first], year)
-        if span.first >= last.span.end:
-            span = _move_year(span, kinds[first], year - 1)
-    if span.first >= last.span.end:
+    start, stop = first.span, last.span
+    if first.guessed_year and last.guessed_year:
+        # Hai đầu cùng năm, tính theo ngày bắt đầu đã tới. Hỏi "từ 1/12 đến 10/12" vào ngày 1/12 vẫn là năm nay.
+        # Khoảng đi qua năm mới mà không nói năm, như "từ tháng 11 đến tháng 2", thì có thể là hai mùa khác nhau nên phải hỏi lại.
+        stop = _move_year(stop, kinds[last], start.first.year)
+    elif first.guessed_year:
+        # "từ tháng 1 đến tháng 3/2025" đều thuộc năm 2025, còn "từ tháng 12 đến tháng 11/2026" bắt đầu từ năm 2025.
+        start = _move_year(start, kinds[first], stop.first.year)
+        if start.first >= stop.end:
+            start = _move_year(start, kinds[first], stop.first.year - 1)
+    elif last.guessed_year:
+        stop = _move_year(stop, kinds[last], start.first.year)
+        if start.first >= stop.end:
+            stop = _move_year(stop, kinds[last], start.first.year + 1)
+    if start.first >= stop.end:
         raise UnclearPeriod
-    return _between(span.first, last.span.end)
+    return _between(start.first, stop.end)

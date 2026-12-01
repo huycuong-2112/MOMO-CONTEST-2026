@@ -405,3 +405,6 @@ class AgentMessageOut(Schema):
     reply: str
     link: str | None = None
     provider: str
+    # Chỉ có khi AI viết câu trả lời từ dữ liệu. data là số liệu do code viết để đối chiếu.
+    ai_written: Literal[True] | None = None
+    data: str | None = None

@@ -404,7 +404,14 @@ def test_check_reports_success_wrong_answers_and_errors(capsys):
     def answer(request):
         if str(request.url) == AUDIO_URL:
             return httpx.Response(200, json={"text": ""})
-        name = json.loads(request.content)["response_format"]["json_schema"]["name"]
+        body = json.loads(request.content)
+        if body.get("tool_choice") == "required":
+            queries = [{"source": "debts", "period": month} for month in ("tháng 11", "tháng 12")]
+            return httpx.Response(200, json={"choices": [{"finish_reason": "tool_calls", "message": {"tool_calls": [
+                {"id": "1", "type": "function", "function": {"name": "get_data", "arguments": json.dumps({"queries": queries})}}]}}]})
+        if "tools" in body:
+            return reply("Tháng 11/2026 nhiều hơn 60.000 ₫")
+        name = body["response_format"]["json_schema"]["name"]
         people = [{"name": who, "weight": 2 if who == "Minh" else 1} for who in ("Mai", "Lan", "Minh")]
         text = json.loads(request.content)["messages"][-1]["content"]
         return reply({
@@ -417,11 +424,11 @@ def test_check_reports_success_wrong_answers_and_errors(capsys):
         }[name])
 
     assert setup_groq.check(provider(answer)) is True
-    assert capsys.readouterr().out.count("✓") == 15
+    assert capsys.readouterr().out.count("✓") == 16
     assert setup_groq.check(provider(lambda _: reply({"kind": "other"}))) is False
     assert "chưa đúng mong đợi" in capsys.readouterr().out
     assert setup_groq.check(provider(lambda _: httpx.Response(401))) is False
-    assert capsys.readouterr().out.count("Key sai hoặc đã bị xóa") == 15
+    assert capsys.readouterr().out.count("Key sai hoặc đã bị xóa") == 16
 
 
 def test_bill_names_made_up_by_groq_are_replaced(make_client):

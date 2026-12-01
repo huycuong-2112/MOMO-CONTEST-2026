@@ -89,6 +89,15 @@ class Agent:
                 log.warning("Provider %s lỗi ở %s (%s), chuyển sang bộ luật", self.provider.name, method, reason)
         return getattr(self.rules, method)(text, *extra), self.rules.name
 
+    def chat(self, messages: list, tools: list | None, tool_choice: str | None, left: float) -> dict:
+        """Gọi provider một lần khi dùng tool, không chờ quá `left` giây. Nơi gọi tự xử lý lỗi."""
+        future = self._pool.submit(self.provider.chat, messages, tools, tool_choice)
+        try:
+            return future.result(timeout=min(self.timeout, left))
+        except Exception:
+            future.cancel()
+            raise
+
     def transcribe(self, audio: bytes, content_type: str) -> str:
         """Không có phương án dự phòng: lỗi thì báo để người dùng nhập tay. Không ghi nội dung nghe được."""
         future = self._pool.submit(self.provider.transcribe, audio, content_type)

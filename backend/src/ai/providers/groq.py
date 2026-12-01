@@ -1,4 +1,5 @@
-"""Gọi model trên Groq. Chỉ gửi prompt, câu của người dùng và các câu trò chuyện trước với Groq.
+"""Gọi model trên Groq. Các hàm parse_* chỉ gửi prompt, câu của người dùng và các câu trò chuyện trước với Groq.
+Riêng chat() gửi thêm kết quả tool, gồm dữ liệu ví của người dùng máy.
 
 Tài liệu: https://console.groq.com/docs/structured-outputs
 """
@@ -89,6 +90,20 @@ class GroqProvider:
         if choice["finish_reason"] != "stop" or not choice["message"].get("content"):
             raise ProviderError("câu trả lời chưa hoàn chỉnh")
         return json.loads(choice["message"]["content"])
+
+    def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None, tool_choice: str | None) -> dict[str, Any]:
+        """Gọi Groq một lần khi dùng tool. `messages` có dữ liệu ví, nên chỉ gọi khi người dùng đã đồng ý gửi dữ liệu."""
+        response = self._client.post(URL, json={
+            "model": self.model, "messages": messages,
+            **({"tools": tools, "tool_choice": tool_choice} if tools else {}),
+            "reasoning_effort": "low", "include_reasoning": False, "max_completion_tokens": 1024, "temperature": 0,
+        })
+        if response.status_code != 200:
+            raise ProviderError(f"HTTP {response.status_code}")
+        choice = response.json()["choices"][0]
+        if choice["finish_reason"] not in ("stop", "tool_calls"):
+            raise ProviderError("câu trả lời chưa hoàn chỉnh")
+        return choice["message"]
 
     def transcribe(self, audio: bytes, content_type: str) -> str:
         """Chuyển giọng nói tiếng Việt thành chữ. Trả chuỗi rỗng nếu không có tiếng nói."""

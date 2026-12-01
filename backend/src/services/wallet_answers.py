@@ -15,7 +15,8 @@ from ..ai.types import Missing, Order, Question, QuestionKind
 from ..db import now_ms
 from ..repositories import accounts, bills, debts, messages, notifications, payments, users
 from ..repositories.accounts import Account
-from ..repositories.bills import Bill
+from ..repositories.bills import Bill, Share
+from ..repositories.debts import Debt
 from ..textutil import fold, is_self, mentions, money, name_key, nfc, same_name
 from . import periods
 from .periods import VIETNAM, Span, UnclearPeriod
@@ -25,7 +26,7 @@ T = TypeVar("T")
 
 _DUE = re.compile(r"(?<!\w)(?:thời\s+hạn|đến\s+hạn|quá\s+hạn|hết\s+hạn|trễ\s+hạn|hạn\s+(?:chót|cuối|trả|thanh\s+toán|nợ)|deadline"
                   r"|(?:khi\s+nào|bao\s+giờ|ngày\s+nào)\s+(?:\S+\s+)?(?:phải|cần)\s+trả)(?!\w)")
-_TIME_WORD = re.compile(r"(?<!\w)(?:nay|hôm|ngày|tuần|tháng|quý|năm|hom|ngay|tuan|thang|quy)(?!\w)")
+TIME_WORD = re.compile(r"(?<!\w)(?:nay|hôm|ngày|tuần|tháng|quý|năm|hom|ngay|tuan|thang|quy)(?!\w)")
 _ONLY_TIME = re.compile(r"(?:ngay|tuan|thang|quy|nam|hom)\s+[\w/.-]+")  # bill tên "Tháng 12" không che mất thời gian trong câu
 _ORDERS = {
     Order.LARGEST: re.compile(r"(?:nhiều|lớn|cao)\s+nhất"), Order.SMALLEST: re.compile(r"(?:ít|nhỏ|thấp)\s+nhất"),
@@ -44,6 +45,7 @@ class Filter:
     order: Order = Order.DEFAULT
     limit: int = MAX_LINES
     missing: set[Missing] = field(default_factory=set)
+    full: bool = False  # đủ chi tiết cho AI đọc, không rút gọn như khi hiện trên máy
 
 
 def _known_names(conn: Connection, account: Account) -> list[str]:
@@ -78,9 +80,9 @@ def read_filter(conn: Connection, account: Account, question: Question, text: st
         people, titles = spoken(question.people), spoken(question.titles)
     people = [name for name in people if not is_self(name) and not same_name(name, account.name)]
     # Tên bill có thể chứa thời gian, như "Tiền nhà tháng 11". Khi đó đây là tên, không phải bộ lọc.
-    named = [title for title in _found_in(text, _known_titles(conn, account)) if not _ONLY_TIME.fullmatch(fold(title).strip())]
+    named = _named_titles(conn, account, text)
     titles = [title for title in titles if fold(title).strip() not in _GENERIC
-              and (any(_matches(name, [title], [], partly=True) for name in named) or not _is_time(title))]
+              and (any(_matches(name, [title], [], partly=True) for name in named) or not is_time(title))]
     span, unclear = _read_span(question, text, earlier, named)
 
     missing = set(question.missing) if not by_rules else set()
@@ -93,7 +95,27 @@ def read_filter(conn: Connection, account: Account, question: Question, text: st
     return Filter(people, titles, span, unclear, order, limit, missing)
 
 
-def _is_time(text: str) -> bool:
+def asks_due_date(text: str) -> bool:
+    return bool(_DUE.search(nfc(text).lower()))
+
+
+def said_span(conn: Connection, account: Account, text: str) -> Span | None:
+    """Khoảng thời gian trong câu, bỏ qua thời gian nằm trong tên bill của người hỏi."""
+    return periods.parse(_without_titles(text, _named_titles(conn, account, text)), now_ms())
+
+
+def _named_titles(conn: Connection, account: Account, text: str) -> list[str]:
+    return [title for title in _found_in(text, _known_titles(conn, account)) if not _ONLY_TIME.fullmatch(fold(title).strip())]
+
+
+def _without_titles(text: str, named: Sequence[str]) -> str:
+    asked = nfc(text)
+    for title in sorted(named, key=len, reverse=True):
+        asked = re.sub(rf"(?<!\w){re.escape(nfc(title).strip())}(?!\w)", " ", asked, flags=re.IGNORECASE)
+    return asked
+
+
+def is_time(text: str) -> bool:
     try:
         return periods.parse(text, now_ms()) is not None
     except UnclearPeriod:
@@ -102,15 +124,13 @@ def _is_time(text: str) -> bool:
 
 def _read_span(question: Question, text: str, earlier: Sequence[str], named: Sequence[str]) -> tuple[Span | None, bool]:
     """Trả (khoảng thời gian, có phải hỏi lại không). Ngày luôn do code đọc từ câu của người dùng, không lấy từ AI."""
-    asked = nfc(text)
-    for title in sorted(named, key=len, reverse=True):
-        asked = re.sub(rf"(?<!\w){re.escape(nfc(title).strip())}(?!\w)", " ", asked, flags=re.IGNORECASE)
+    asked = _without_titles(text, named)
     try:
         span = periods.parse(asked, now_ms())
         if span is None and question.has_period:
             # Câu nối tiếp như "chi tiết hơn đi" dùng khoảng thời gian ở câu gần nhất có nói tới.
             span = next((found for line in reversed(earlier) if (found := periods.parse(line, now_ms()))), None)
-            if span is None and _TIME_WORD.search(asked.lower()):
+            if span is None and TIME_WORD.search(asked.lower()):
                 return None, True  # AI thấy có thời gian nhưng code chưa đọc được
     except UnclearPeriod:
         return None, True
@@ -199,9 +219,32 @@ def _lines(lines: list[str], limit: int) -> str:
     return "".join("\n• " + line for line in lines[:limit]) + (f"\nVà {hidden} mục khác." if hidden > 0 else "")
 
 
+def _unpaid(conn: Connection, account: Account, wanted: Filter) -> list[tuple[Share, Bill]]:
+    return _pick([(share, bill) for bill in bills.created_by(conn, account.id) for share in bill.shares if share.remaining],
+                 wanted, lambda part: part[0].name, lambda part: part[1].title, lambda part: part[1].created_at)
+
+
+def _saved(conn: Connection, account: Account, wanted: Filter) -> list[Debt]:
+    return _pick(debts.open_for(conn, account.id), wanted, lambda debt: debt.recipient, lambda debt: debt.title, lambda debt: debt.saved_at)
+
+
+def totals(conn: Connection, account: Account, kind: QuestionKind, wanted: Filter) -> list[tuple[str, int]]:
+    """Các tổng để code tính tiếp. Cùng cách lọc với câu trả lời."""
+    if kind == QuestionKind.RECEIVABLES:
+        return [("Cần thu", sum(share.remaining for share, _ in _unpaid(conn, account, wanted)))]
+    if kind == QuestionKind.DEBTS:
+        return [("Cần trả", sum(debt.amount for debt in _saved(conn, account, wanted)))]
+    if kind == QuestionKind.BALANCE:
+        return [("Số dư hiện tại", accounts.refresh(conn, account).balance)]
+    if kind == QuestionKind.CASHFLOW:
+        rows = _transactions(conn, account, wanted)
+        sent = sum(row["amount"] for row in rows if row["payer_account_id"] == account.id)
+        return [("Tiền vào", sum(row["amount"] for row in rows) - sent), ("Tiền ra", sent)]
+    return []
+
+
 def receivables(conn: Connection, account: Account, wanted: Filter) -> str:
-    parts = _pick([(share, bill) for bill in bills.created_by(conn, account.id) for share in bill.shares if share.remaining],
-                  wanted, lambda part: part[0].name, lambda part: part[1].title, lambda part: part[1].created_at)
+    parts = _unpaid(conn, account, wanted)
     if not parts:
         return f"Mình không thấy khoản cần thu nào{_scope(wanted)}." if _scope(wanted) else "Hiện chưa có khoản nào cần thu."
     groups: dict[str, list] = {}
@@ -225,7 +268,7 @@ def receivables(conn: Connection, account: Account, wanted: Filter) -> str:
 
 
 def owed(conn: Connection, account: Account, wanted: Filter) -> str:
-    saved = _pick(debts.open_for(conn, account.id), wanted, lambda debt: debt.recipient, lambda debt: debt.title, lambda debt: debt.saved_at)
+    saved = _saved(conn, account, wanted)
     # Phần đã gắn với người hỏi nhưng chưa ghi nợ: nói riêng, để tổng vẫn khớp với màn Cần trả.
     unsaved = [row for row in _joined(conn, account, wanted) if row["remaining"] and not row["saved"]]
     extra = "\n\nPhần của bạn chưa ghi nợ nên chưa tính vào Cần trả:" + _lines(
@@ -285,7 +328,7 @@ def my_messages(conn: Connection, account: Account, wanted: Filter) -> str:
     found.sort(key=lambda item: item[1]["id"], reverse=wanted.order != Order.OLDEST)
     return f"Có {len(found)} tin nhắn{_scope(only, 'giữa bạn và', 'gửi')}:" + _lines([
         f"{'Bạn gửi ' + name if row['sender_id'] == account.id else name}: {_short(row['text'])}{' (kèm mã QR)' if row['qr'] and row['text'] else ''}"
-        f"\n   – {_when(row['created_at'])}" for name, row in found], min(wanted.limit, 5))
+        f"\n   – {_when(row['created_at'])}" for name, row in found], wanted.limit if wanted.full else min(wanted.limit, 5))
 
 
 def _short(text: str) -> str:
@@ -321,7 +364,7 @@ def my_bills(conn: Connection, account: Account, wanted: Filter) -> str:
     if not found:
         return f"Mình không thấy bill nào do bạn tạo{_scope(wanted, 'có')}." if _scope(wanted, "có") else "Bạn chưa tạo bill nào."
     found = _sort(found, wanted, lambda bill: bill.total, lambda bill: bill.created_at, Order.NEWEST)
-    detailed = min(len(found), wanted.limit) <= 2
+    detailed = wanted.full or min(len(found), wanted.limit) <= 2
     lines = []
     for bill in found:
         line = f"{bill.title}: {money(bill.total)}, tạo {_when(bill.created_at)}"
@@ -382,7 +425,7 @@ def history(conn: Connection, account: Account, wanted: Filter) -> str:
         sent, who = row["payer_account_id"] == account.id, _counterparty(row, account)
         lines.append(f"{'−' if sent else '+'}{money(row['amount'])}: {row['memo'] or row['content']}"
                      + (f", {'đến' if sent else 'từ'} {who}" if who else "") + f"\n   – {_when(row['created_at'])}")
-    return f"Bạn có {len(rows)} giao dịch{_scope(wanted, 'với', 'thực hiện')}:" + _lines(lines, min(wanted.limit, 5))
+    return f"Bạn có {len(rows)} giao dịch{_scope(wanted, 'với', 'thực hiện')}:" + _lines(lines, wanted.limit if wanted.full else min(wanted.limit, 5))
 
 
 def cashflow(conn: Connection, account: Account, wanted: Filter) -> str:

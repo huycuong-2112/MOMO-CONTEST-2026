@@ -39,7 +39,7 @@ const press = (page: Page) => mai(page).getByRole('button', { name: 'Nói với 
 const agree = (page: Page) => page.getByRole('button', { name: 'Đồng ý gửi giọng nói' }).click()
 
 test('voice needs its own consent, then fills the box without sending', async ({ page }, info) => {
-  await page.addInitScript(() => localStorage.setItem('pay-agent-ai-consent-v1', 'groq:yes'))
+  await page.addInitScript(() => localStorage.setItem('pay-agent-ai-consent-v2', 'groq:yes'))
   const sent = await setup(page)
   const messages: string[] = []
   page.on('request', request => { if (request.url().endsWith('/agent/messages')) messages.push(request.url()) })

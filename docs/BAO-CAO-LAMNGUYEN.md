@@ -59,7 +59,7 @@ Cập nhật ngày 01/12/2026, cho code trong cùng commit với báo cáo này.
 | DATA-01 | P0 | 🟡 | Agent trả link của bill **do mình tạo**, theo tên hoặc bill mới nhất, có nút sao chép. Nếu có nhiều bill khớp, Agent liệt kê để người dùng mở **Cần thu** và chọn. | Chưa chọn được bill ngay trong chat. Người được chia sẻ chưa tìm được link. | `test_agent_answers.py` |
 | DATA-02 | P0 | 🟡 | Số liệu lấy từ database theo tài khoản, nêu từng người và từng khoản. Khoản đã trả biến mất. Có câu trả lời khi không có dữ liệu. | Thống kê có kỳ, tiền vào, tiền ra và số giao dịch, nhưng nhóm chưa chốt kỳ và múi giờ. Tổng cần trả chỉ tính khoản **đã ghi nợ**, phần chưa ghi nợ được nêu riêng. Chưa thử cách hiểu câu mới với Groq thật. | `acceptance.spec.ts`, `test_agent_answers.py` |
 | DATA-03 | P0 | ❌ | Phiên khác bị từ chối. Chỉ người tạo bill lấy được link qua Agent hoặc API lấy link. | **Người ngoài bill ở cùng phiên vẫn xem được tên bill, tổng tiền và thành viên** khi có mã hoặc link. | Chạy thử: người thứ ba nhận `200` kèm đủ dữ liệu; phiên khác nhận `404` |
-| DATA-04 | P0 | 🟡 | AI không truy cập được database, không đổi được quyền, không tự ghi dữ liệu. App không tự gửi ghi chú bill cho AI. | Có câu từ chối cố định cho yêu cầu ngoài app và câu hỏi dữ liệu người khác, nhưng **việc Groq nhận ra các câu này chưa được thử với Groq thật**. | `test_groq.py`, `test_agent_answers.py` (AI giả bị lừa vẫn không lấy được dữ liệu người khác) |
+| DATA-04 | P0 | 🟡 | AI không truy cập được database, không đổi được quyền, không tự ghi dữ liệu. Tool chỉ đọc dữ liệu và không chọn được tài khoản. App chỉ gửi dữ liệu cho Groq khi người dùng đồng ý. | Có câu từ chối cố định cho yêu cầu ngoài app và câu hỏi dữ liệu người khác, nhưng **việc Groq nhận ra các câu này chưa được thử với Groq thật**. | `test_groq.py`, `test_agent_answers.py` (AI giả bị lừa vẫn không lấy được dữ liệu người khác) |
 | DATA-05 | P0 | ❌ | Token của một máy không gọi được API quản lý. | Chưa có tài khoản admin và phạm vi quyền. **Token của phiên trong trình duyệt** quản lý được người dùng. | Chạy thử: token máy `403`, token phiên `200` |
 
 ### Ghi nợ và tiến trình
@@ -100,10 +100,13 @@ Kịch bản 1 và 2 được chạy trong `frontend/tests/acceptance.spec.ts`. 
 | `219eff4` | Gửi link bill bằng app Tin nhắn thật, thông báo nổi trên màn hình, gợi ý chat chỉ hiện lần đầu, ghi nợ thì tên trong bill đổi theo người nhận, luôn chọn QR trước khi hiện thẻ |
 | `9c8e381` | Xóa đoạn chat mẫu với Linh và người nhận mẫu `demo-linh` |
 | `9b38f36` | Xóa mọi dữ liệu mẫu còn lại của Linh, chỉ giữ bill mẫu Taxi |
-| Commit chứa bản báo cáo này | Agent lọc đúng tháng và khoảng thời gian, chưa rõ thì hỏi lại |
+| `93ec3ff` | Agent lọc đúng tháng và khoảng thời gian, chưa rõ thì hỏi lại |
+| Commit chứa bản báo cáo này | Tool calling với Groq: trả lời câu nhiều phần từ dữ liệu của người dùng máy |
 
 **Các phần mới nhất:**
 
+- **Tool calling với Groq:** theo yêu cầu, dữ liệu demo được gửi cho Groq để viết câu trả lời. Agent trả lời được câu nhiều phần, như "so sánh nợ tháng 11 với tháng 12" hay "số dư của tôi và ai nợ tôi". Code quyết định tài khoản, đổi thời gian ra ngày và tính sẵn tổng, chênh lệch. Số tiền, ngày, con số hoặc tên người dùng không khớp thì app dùng câu do code viết. Kiểm tra này **không bắt được mọi lỗi ý nghĩa**, nên câu của Groq có nhãn và nút **Xem số liệu từ app**. Chuyển tiền và tạo bill vẫn cần người dùng xác nhận. Mọi người được hỏi đồng ý lại, vì trước đây app nói không gửi dữ liệu ví.
+- **Sửa khoảng có ngày chưa tới:** hỏi "từ 1/12 đến 10/12" vào ngày 1/12 không còn bị hiểu thành năm trước.
 - **Lọc đúng thời gian:** trước đây code không hiểu tháng cụ thể, nên "Thống kê tháng 12" bị bỏ bộ lọc và vẫn hiện khoản Taxi của tháng 11. Groq đã hiểu đúng đây là câu thống kê, lỗi nằm ở code lọc. Giờ code tự đọc ngày, tuần, tháng, quý, năm và khoảng từ ngày này đến ngày kia. Nếu nhận ra thời gian nhưng chưa rõ, Agent hỏi lại và không hiện số liệu. Câu trả lời luôn ghi khoảng đã lọc.
 - **Xóa mọi dữ liệu mẫu của Linh:** gồm chat, người nhận QR, hai bill Cà phê và Vé xem phim, giao dịch trả cho Linh và các lượt chat Agent có tên Linh. Bản `010` xóa người nhận QR, bản `011` xóa phần còn lại ở mọi phiên. Khi xóa giao dịch, tiền được hoàn vào ví người trả để số dư khớp với lịch sử. Người dùng thật tên Linh và dữ liệu của họ không bị động tới. Phiên mới chỉ còn bill mẫu **Taxi** của Minh, và kịch bản **Thử ghi nợ** dùng bill này. Nhật ký hệ thống (`audit_log`) được giữ nguyên.
 - **Luôn chọn QR:** mọi yêu cầu chuyển tiền trong khay Agent đều quét những gì đang hiện rồi chờ bấm chọn mã, kể cả khi chỉ có một mã. Trước đây, ở màn có sẵn QR, app dùng luôn mã của màn đó dù mã đã bị cuộn khuất. Khi trả bill, thẻ và biên lai ghi rõ trả phần của ai, ví dụ "Lan (trả giúp)". Nếu mất mạng lúc chọn mã thì chỉ cần bấm lại, app vẫn nhớ câu lệnh.
@@ -111,13 +114,13 @@ Kịch bản 1 và 2 được chạy trong `frontend/tests/acceptance.spec.ts`. 
 - **Gợi ý trong khay Agent:** chỉ hiện ở lần đầu mở khay trên mỗi máy, và ẩn khi gửi tin đầu tiên hoặc đóng khay. Tải lại trang hay xóa đoạn chat không làm gợi ý hiện lại, **Bắt đầu lại** thì có. Trạng thái này được lưu trong trình duyệt. Nút **Xóa đoạn chat** nằm ở đầu khay.
 - **Gửi link bill bằng Tin nhắn thật:** nút **Mở Tin nhắn** sau khi sao chép link trước đây mở một đoạn chat giả chỉ có Linh, và báo "Đã gửi" dù không gửi tin nào. Giờ nút này mở app Tin nhắn thật. Chọn người nhận thì link được điền sẵn, người dùng tự bấm gửi. Có thể gửi lần lượt cho nhiều người, tin đang soạn được giữ lại, và quay lại thì về đúng bill.
 - **Thông báo nhắc trả:** nổi trên cùng màn hình và không đẩy nội dung xuống. Trong lúc hiện, thông báo có thể che nút phía dưới cho tới khi được bấm hoặc đóng.
-- **Groq không còn viết câu trả lời:** bản trước từng hướng dẫn mở mục "Thống kê" dù app không có. Giờ Groq chỉ phân loại câu hỏi, còn mọi câu trả lời do app viết. Các câu cũ do Groq viết vẫn còn trong đoạn chat đã lưu và có ghi chú. Bấm **Xóa đoạn chat** để xóa.
+- **Chặn Groq bịa nội dung:** một bản cũ từng hướng dẫn mở mục "Thống kê" dù app không có. Bản `07e1655` bỏ hẳn câu do Groq viết. Giờ Groq được viết lại khi dùng tool calling, nhưng code kiểm tra trước khi hiện (xem mục đầu). Câu cũ trong đoạn chat đã lưu vẫn có ghi chú. Bấm **Xóa đoạn chat** để xóa.
 - **Mỗi máy chỉ xem dữ liệu của người dùng máy đó:** xem được hồ sơ, số dư, giao dịch, bill mình tạo, phần của mình trong bill người khác, tin nhắn và thông báo. Hỏi dữ liệu riêng của người khác thì bị từ chối. Test cho một AI giả cố chọn sai mọi loại dữ liệu, kèm câu tự nhận là người khác hoặc admin, và không lấy được dữ liệu riêng nào. Quy tắc này áp dụng cho **Agent**. Quyền mở bill bằng link vẫn thuộc DATA-03, và bảng **Người dùng** vẫn thuộc DATA-05.
 - **Trả lời đúng phần được hỏi:** có ngày tạo bill, ngày ghi nợ, số ngày và số lần nhắc. Lọc được theo người, bill và kỳ. App không lưu hạn trả, và Agent nói rõ khi được hỏi.
 - **Chủ bill không tự trả được (phản hồi của nhóm):** backend chặn cả khi tạo thẻ lẫn khi xác nhận, và không cho ghi nợ phần chưa trả trong bill của mình. Màn hình của chủ bill không có nút **Ghi nợ** và **Trả qua Pay Agent**. Những phần đã bị tự trả trước bản này vẫn giữ trạng thái đã trả.
 - **Bong bóng Agent sau khi trả:** vẫn hiện ở màn phần tiền. Khay đang mở vẫn trò chuyện tiếp được và không tạo giao dịch lần hai.
 - **Thử QR trên màn hình này:** gửi luôn như tự nhắn. Vẫn phải chọn mã rồi bấm **Xác nhận chuyển**.
-- **Hỏi về ví linh hoạt hơn:** nêu từng người nợ, từng khoản cần trả, số dư và giao dịch gần đây. Hỏi được về một người cụ thể, và hiểu các cách nói như "ai đang nợ tui". Groq có ngữ cảnh cho câu hỏi nối tiếp nhưng không nhận số liệu.
+- **Hỏi về ví linh hoạt hơn:** nêu từng người nợ, từng khoản cần trả, số dư và giao dịch gần đây. Hỏi được về một người cụ thể, và hiểu các cách nói như "ai đang nợ tui". Groq có ngữ cảnh cho câu hỏi nối tiếp.
 - **Agent tự giải thích:** nếu số tiền trong câu khác QR, Agent nêu cả hai số trong chat và không tạo giao dịch. Các lý do từ chối khi tạo thẻ, như người nhận không hợp lệ hay phần đã trả, cũng được trả lời trong chat.
 - **Bill chỉ ghi tên:** tạo bill không tự tìm hay tạo người dùng và không gửi thông báo. Tên trong bill không được so với database. Quy tắc gắn người trả nằm ở mục **Nhận phần khi ghi nợ**.
 - **Hóa đơn trên web:** mọi link bill bấm trong máy đều mở bằng **Trình duyệt** của máy. Chọn tên, xem QR, ghi nợ và trả tiền đều ở trang này. Không còn link nào trong máy làm tải lại cả trang demo.
@@ -136,22 +139,22 @@ Kịch bản 1 và 2 được chạy trong `frontend/tests/acceptance.spec.ts`. 
 
 - Tiền là số nguyên VND. Chuẩn bị và xác nhận là hai bước riêng. Xác nhận dùng dữ liệu đã lưu và chống trùng.
 - AI chỉ hiểu yêu cầu và đề xuất cách chia. **Code tính và kiểm tra tiền. Người dùng xác nhận thì bill hoặc giao dịch mới được tạo.**
-- App không tự gửi ảnh màn hình, nội dung QR, số dư, danh sách nợ hay tin nhắn giữa người dùng cho AI. Nếu người dùng tự nhập hoặc nói những thông tin đó với Agent, chúng vẫn có thể được gửi đi.
+- App không gửi ảnh màn hình hay nội dung QR cho AI. Số dư, khoản nợ, hồ sơ, tin nhắn và dữ liệu khác của người dùng máy **chỉ được gửi cho Groq khi người dùng đồng ý**, theo nội dung trong hộp thoại. Đây là app demo nên chỉ dùng dữ liệu giả.
 - Phiên dùng token demo, **không phải đăng nhập thật**. Dữ liệu trong SQLite, gồm tin nhắn và đoạn chat, **chưa được mã hóa**. Chỉ dùng dữ liệu demo.
 
 ## 5. Kiểm thử
 
 | Nhóm | Kết quả ngày 01/12/2026 |
 | --- | --- |
-| Backend (`pytest`) | **531/531 đạt** |
-| Trình duyệt (Playwright, Chromium) | **182/182 đạt** |
+| Backend (`pytest`) | **621/621 đạt** |
+| Trình duyệt (Playwright, Chromium) | **186/186 đạt** |
 | Kiểm tra kiểu TypeScript | Đạt |
 | Nâng cấp database đến bản `009` | Chạy thử trên **bản sao** database đang dùng. Dữ liệu cũ giữ nguyên |
 | Nâng cấp database lên bản `011` | Chạy thử bản `011` trên **bản sao** database đang dùng: xóa 30 bill mẫu, 15 khoản ghi nợ, 1 giao dịch (hoàn 85.000 ₫) và 7 lượt chat. Bill Taxi được giữ, không có lỗi khóa ngoại. Test tự động nâng cấp từ bản `009` lên `011`, có cả người dùng thật tên Linh |
 
 **Groq thật:** test tự động không gọi Groq. Người phụ trách nhánh đã thử và xác nhận Agent hiểu đúng lệnh ở bản `2d2fde7`. Người phụ trách nhánh cũng có ảnh chụp bill 300.000 ₫ chia số tiền riêng cho ba người đã được tạo trong chat. Đây là thử thủ công, **không phải phép đo độ chính xác**.
 
-**Chưa kiểm thử:** hai prompt `chat.v7` và `split.v5` (hiểu câu hỏi chi tiết, câu nối tiếp, câu ngoài phạm vi và lập bill) và bill thu tiền một người với Groq thật, Whisper với giọng thật, mic thật, QR từ app ngân hàng thật, ảnh chụp bằng camera điện thoại, hai thiết bị thật, Google Chrome bản thường và Windows. Danh sách mã ngân hàng chưa được đối chiếu với NAPAS.
+**Chưa kiểm thử:** **tool calling** (`tools.v1`), hai prompt `chat.v7` và `split.v5` (hiểu câu hỏi chi tiết, câu nối tiếp, câu ngoài phạm vi và lập bill) và bill thu tiền một người với Groq thật, Whisper với giọng thật, mic thật, QR từ app ngân hàng thật, ảnh chụp bằng camera điện thoại, hai thiết bị thật, Google Chrome bản thường và Windows. Danh sách mã ngân hàng chưa được đối chiếu với NAPAS.
 
 ## 6. Cách chạy
 

@@ -33,12 +33,14 @@ function ReceiptCard({ receipt }: { receipt: Receipt }) {
 function Answer({ answer, latest, openBillTab }: { answer: AgentAnswer; latest: boolean; openBillTab: (tab: WalletTab) => void }) {
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState('')
-  const { kind, topic, reply, link, provider } = answer
+  const { kind, topic, reply, link, provider, aiWritten, data } = answer
   return <div className="card soft stack"><p className="agent-reply" role={latest ? 'status' : undefined}>{reply}</p>
     {provider !== 'rules' && <small>{/* Chỉ còn ở đoạn chat lưu từ bản cũ, khi AI còn tự viết câu trả lời. */}
-      {kind === 'other' && !topic ? 'Câu cũ do ' + providerLabel(provider) + ' viết, có thể chưa chính xác.'
+      {aiWritten ? providerLabel(provider) + ' viết từ dữ liệu trong app, có thể chưa chính xác.'
+      : kind === 'other' && !topic ? 'Câu cũ do ' + providerLabel(provider) + ' viết, có thể chưa chính xác.'
       : kind === 'create_bill' ? 'Hiểu yêu cầu bằng ' + providerLabel(provider) + '. Hãy kiểm tra kỹ tên và số tiền.'
       : 'Hiểu yêu cầu bằng ' + providerLabel(provider) + '. Nội dung do app trả lời.'}</small>}
+    {aiWritten && data && <details className="agent-data"><summary>Xem số liệu từ app</summary><p className="agent-source">{data}</p></details>}
     {link && <><input aria-label="Link hóa đơn" readOnly value={link} onFocus={event => event.target.select()}/>
       <button onClick={async () => {
         try { await navigator.clipboard.writeText(link); setCopied(true) }

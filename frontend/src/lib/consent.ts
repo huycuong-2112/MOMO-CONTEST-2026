@@ -1,7 +1,8 @@
 // Câu của người dùng chỉ được gửi tới AI bên ngoài khi họ đồng ý. Backend cũng kiểm tra header này.
 export type AiProvider = { name: string; label: string }
 type Choice = 'yes' | 'no'
-const storageKey = 'pay-agent-ai-consent-v1'
+// v2: Groq nhận cả dữ liệu ví để trả lời. Lựa chọn v1 chỉ đồng ý gửi câu chữ nên phải hỏi lại.
+const storageKey = 'pay-agent-ai-consent-v2'
 // Đồng ý gửi chữ không bao gồm giọng nói. Chỉ nhớ khi đồng ý, nên lần sau bấm mic vẫn hỏi lại nếu chưa đồng ý.
 const voiceKey = 'pay-agent-voice-consent-v1'
 const labels: Record<string, string> = { groq: 'Groq', external: 'API AI của nhóm', rules: 'Bộ luật' }
@@ -27,6 +28,8 @@ export function aiProvider(): Promise<AiProvider> {
   }).catch(error => { loading = undefined; throw error })
   return loading
 }
+/** Chỉ Groq gọi tool và nhận dữ liệu. API AI của nhóm chỉ nhận câu chữ. */
+export const sendsData = (provider: AiProvider) => provider.name === 'groq'
 // Lựa chọn gắn với tên provider, nên đổi sang dịch vụ khác thì phải hỏi lại.
 export function savedChoice(provider: AiProvider): Choice | undefined {
   let saved = memory
@@ -82,5 +85,6 @@ export async function aiHeaders(): Promise<Record<string, string>> {
   if (!provider || provider.name === 'rules') return {}
   const choice = savedChoice(provider)
   const allowed = choice ? choice === 'yes' : await askConsent(provider)
-  return allowed ? { 'X-AI-Consent': provider.name } : {}
+  if (!allowed) return {}
+  return { 'X-AI-Consent': provider.name, ...(sendsData(provider) ? { 'X-AI-Data-Consent': provider.name } : {}) }
 }

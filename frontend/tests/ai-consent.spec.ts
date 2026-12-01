@@ -26,7 +26,7 @@ test('nothing is sent until the user agrees, and the choice is remembered', asyn
   await page.route('**/agent/messages', route => route.fulfill({ json: { kind: 'stats', reply: 'Cần thu 0 ₫', provider: 'groq' } }))
   await expect(page.getByRole('button', { name: 'AI: Bộ luật' })).toBeVisible()
   await ask(page)
-  const dialog = page.getByRole('dialog', { name: 'Dùng Groq để hiểu câu của bạn?' })
+  const dialog = page.getByRole('dialog', { name: 'Cho Groq đọc dữ liệu để trả lời?' })
   await expect(dialog).toBeVisible()
   await page.screenshot({ path: info.outputPath('dialog.png'), animations: 'disabled' })
   await page.waitForTimeout(300)
@@ -60,7 +60,7 @@ test('closing the question uses rules once and asks again next time', async ({ p
 })
 
 test('agreeing to one provider does not cover another', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('pay-agent-ai-consent-v1', 'external:yes'))
+  await page.addInitScript(() => localStorage.setItem('pay-agent-ai-consent-v2', 'external:yes'))
   const sent = await setup(page)
   await ask(page)
   await page.getByRole('button', { name: 'Chỉ dùng bộ luật' }).click()
@@ -68,7 +68,7 @@ test('agreeing to one provider does not cover another', async ({ page }) => {
 })
 
 test('splitting and on-screen QR requests carry the consent', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('pay-agent-ai-consent-v1', 'groq:yes'))
+  await page.addInitScript(() => localStorage.setItem('pay-agent-ai-consent-v2', 'groq:yes'))
   const sent = await setup(page)
   const phone = await openDraft(page)
   await phone.getByRole('button', { name: 'Dùng giọng nói' }).click()
@@ -85,7 +85,7 @@ test('splitting and on-screen QR requests carry the consent', async ({ page }) =
 })
 
 test('rules never ask and an unknown configuration never sends consent', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('pay-agent-ai-consent-v1', 'groq:yes'))
+  await page.addInitScript(() => localStorage.setItem('pay-agent-ai-consent-v2', 'groq:yes'))
   const sent = await setup(page, 'rules')
   await ask(page)
   await expect(mai(page).getByRole('status')).toContainText('Cần thu 0 ₫')
@@ -112,5 +112,82 @@ for (const width of [390, 320]) {
     expect(await dialog.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
     await dialog.getByRole('button', { name: 'Đồng ý dùng Groq' }).click()
     await expect(page.getByRole('button', { name: 'AI: Groq' })).toBeVisible()
+  })
+}
+
+test('an earlier text-only consent is asked again before any wallet data is sent', async ({ page }, info) => {
+  await page.addInitScript(() => localStorage.setItem('pay-agent-ai-consent-v1', 'groq:yes'))
+  const headers: Record<string, string>[] = []
+  page.on('request', request => { if (request.url().endsWith('/agent/messages')) headers.push(request.headers()) })
+  await setup(page)
+  await expect(page.getByRole('button', { name: 'AI: Bộ luật' })).toBeVisible()
+  await ask(page)
+  const dialog = page.getByRole('dialog', { name: 'Cho Groq đọc dữ liệu để trả lời?' })
+  for (const text of ['số dư, giao dịch, bill, khoản nợ', 'tin nhắn của bạn', 'số tài khoản', 'Chỉ dùng dữ liệu giả', 'gồm cả câu trả lời có số liệu']) {
+    await expect(dialog).toContainText(text)
+  }
+  expect(headers).toEqual([])
+  await dialog.getByRole('button', { name: 'Chỉ dùng bộ luật' }).click()
+  await expect.poll(() => headers.length).toBe(1)
+  expect([headers[0]['x-ai-consent'], headers[0]['x-ai-data-consent']]).toEqual([undefined, undefined])
+  await page.getByRole('button', { name: 'AI: Bộ luật' }).click()
+  await dialog.getByRole('button', { name: 'Đồng ý dùng Groq' }).click()
+  await ask(page)
+  await expect.poll(() => headers.length).toBe(2)
+  expect([headers[1]['x-ai-consent'], headers[1]['x-ai-data-consent']]).toEqual(['groq', 'groq'])
+  // Bảng đồng ý dài hơn nên phải vừa màn hình nhỏ và bấm được cả hai nút.
+  await page.setViewportSize({ width: 320, height: 600 })
+  await page.getByRole('button', { name: 'AI: Groq' }).click()
+  await expect(dialog).toBeVisible()
+  expect(await dialog.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
+  for (const name of ['Chỉ dùng bộ luật', 'Đồng ý dùng Groq']) {
+    await dialog.getByRole('button', { name }).scrollIntoViewIfNeeded()
+    await expect(dialog.getByRole('button', { name })).toBeInViewport()
+  }
+  await page.screenshot({ path: info.outputPath('consent-320.png') })
+})
+
+test('the team API never receives wallet data or earlier answers', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('pay-agent-ai-consent-v2', 'external:yes'))
+  const requests: { headers: Record<string, string>; body: { history: { role: string; text: string }[] } }[] = []
+  await page.route('**/agent/messages', route => {
+    requests.push({ headers: route.request().headers(), body: route.request().postDataJSON() })
+    return route.fulfill({ json: { kind: 'receivables', reply: 'Bạn còn cần thu 240.000 ₫', provider: 'external' } })
+  })
+  await setup(page, 'external')
+  for (const text of ['Ai nợ tôi?', 'còn Lan thì sao?']) {
+    await ask(page, text)
+    await expect(mai(page).locator('.agent-turns .bubble.mine').last()).toHaveText(text)
+    await expect(mai(page).getByText('Đang trả lời…')).toHaveCount(0)
+  }
+  expect(requests.map(item => [item.headers['x-ai-consent'], item.headers['x-ai-data-consent']])).toEqual([['external', undefined], ['external', undefined]])
+  expect(JSON.stringify(requests[1].body)).not.toContain('240.000')
+  await page.getByRole('button', { name: /^AI:/ }).click()
+  await expect(page.getByRole('dialog')).toContainText('Không gửi kèm: số dư')
+})
+
+for (const width of [1440, 320]) {
+  test('an answer written by Groq is labelled and shows the app data at ' + width, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.addInitScript(() => localStorage.setItem('pay-agent-ai-consent-v2', 'groq:yes'))
+    const data = 'Mình không thấy khoản cần trả nào, ghi nợ trong tháng 12/2026.\n\nBạn cần trả Minh, tổng 60.000 ₫, ghi nợ trong tháng 11/2026:\n• Taxi: 60.000 ₫ cho Minh'
+    await page.route('**/agent/messages', route => route.fulfill({ json: route.request().postDataJSON().text === 'Số dư'
+      ? { kind: 'balance', provider: 'groq', reply: 'Số dư ví của Mai là 1.250.000 ₫ (mô phỏng).' }
+      : { kind: 'debts', provider: 'groq', aiWritten: true, data, reply: 'Tháng 11/2026 bạn cần trả nhiều hơn tháng 12/2026 60.000 ₫.' } }))
+    await setup(page)
+    await ask(page, 'So sánh nợ tháng 11 với tháng 12')
+    const label = mai(page).getByText('Groq viết từ dữ liệu trong app, có thể chưa chính xác.')
+    await expect(label).toBeVisible()
+    await expect(mai(page).getByText('Taxi: 60.000 ₫ cho Minh')).toBeHidden()
+    await mai(page).getByText('Xem số liệu từ app').click()
+    await expect(mai(page).getByText('Taxi: 60.000 ₫ cho Minh')).toBeVisible()
+    expect(await mai(page).locator('.phone-screen').evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
+    await mai(page).scrollIntoViewIfNeeded()
+    await page.screenshot({ path: info.outputPath('tool-answer-' + width + '.png'), animations: 'disabled' })
+    // Câu do app viết, ví dụ khi câu của Groq không khớp dữ liệu, không mang nhãn này.
+    await ask(page, 'Số dư')
+    await expect(mai(page).getByText('Hiểu yêu cầu bằng Groq. Nội dung do app trả lời.')).toBeVisible()
+    await expect(label).toHaveCount(1)
+    await expect(mai(page).locator('.agent-data')).toHaveCount(1)
   })
 }

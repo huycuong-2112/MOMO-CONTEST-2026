@@ -32,10 +32,12 @@ export type User = UserProfile & {
   receivable: number; payable: number; canRename: boolean; canDelete: boolean
 }
 export type UserDetail = User & { transactions: { id: string; direction: 'in' | 'out'; amount: number; content: string; createdAt: number }[] }
-/** Các loại câu hỏi được trả lời bằng dữ liệu của người dùng máy. Câu trả lời không bao giờ được gửi cho AI. */
+/** Các loại câu hỏi được trả lời bằng dữ liệu của người dùng máy. */
 const dataKinds = ['receivables', 'debts', 'stats', 'balance', 'history', 'cashflow', 'bills', 'joined', 'messages', 'notices', 'profile'] as const
 /** `topic` là chủ đề của câu trả lời viết sẵn trong app. Lượt `other` cũ không có `topic`, vì do AI viết hoặc do giao diện tạo. */
-export type AgentAnswer = { kind: typeof dataKinds[number] | 'create_bill' | 'bill_link' | 'read_qr' | 'transfer' | 'other'; topic?: string; reply: string; link?: string; provider: string }
+export type AgentAnswer = { kind: typeof dataKinds[number] | 'create_bill' | 'bill_link' | 'read_qr' | 'transfer' | 'other'; topic?: string; reply: string; link?: string; provider: string
+  /** AI viết câu này từ dữ liệu của app. `data` là số liệu do app viết, để đối chiếu. */
+  aiWritten?: true; data?: string }
 /** Bản nháp bill trong chat. `key` giữ nguyên để một bản nháp chỉ tạo được một bill. */
 export type BillDraft = { bill: Bill; key: string; status: 'draft' | 'cancelled' | 'created'; link?: string }
 /** `unfinished` là yêu cầu tạo bill còn thiếu thông tin, chờ câu sau bổ sung. */
@@ -171,12 +173,15 @@ export const demoApi = {
   async ask(text: string, turns: AgentTurn[], signal: AbortSignal, account: string, consent?: Record<string, string>): Promise<AgentAnswer> {
     const headers = consent ?? await aiHeaders()
     // Chỉ gửi lại các lượt do chính AI này xử lý, không gửi câu từng dùng bộ luật.
-    // Chỉ gửi lại câu của người dùng, để hiểu "còn Lan thì sao?". Câu trả lời có thể chứa dữ liệu riêng,
-    // nên luôn được thay bằng một câu cố định.
+    // Câu trả lời có thể chứa dữ liệu ví, nên chỉ gửi lại khi người dùng đã đồng ý gửi dữ liệu, để hiểu "người đó nợ từ bao giờ?".
+    // Chưa đồng ý thì thay bằng một câu cố định.
+    const sendData = 'X-AI-Data-Consent' in headers
+    const shortened = (text: string) => text.length > 1000 ? text.slice(0, 999) + '…' : text
     const asked = (turn: AgentTurn) => dataKinds.some(kind => kind === turn.answer.kind)
     const history = turns.filter(turn => (turn.answer.kind === 'other' || asked(turn) || turn.unfinished) && turn.answer.provider === headers['X-AI-Consent']).slice(-4)
       .flatMap(turn => [{ role: 'user', text: turn.text },
         { role: 'assistant', text: turn.unfinished ? 'Bạn bổ sung thông tin còn thiếu để tạo bill nhé.'
+          : sendData && turn.answer.reply.trim() ? shortened(turn.answer.reply)
           : asked(turn) ? 'App đã trả lời bằng dữ liệu trong ví.' : 'App đã trả lời bằng câu có sẵn.' }])
     const answer = await api<AgentAnswer>(account, 'POST', '/agent/messages', { body: { text, history }, headers, signal })
     return { ...answer, link: answer.link && absolute(answer.link) }

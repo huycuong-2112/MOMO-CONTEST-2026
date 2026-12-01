@@ -10,7 +10,7 @@ from ..repositories import accounts
 from ..repositories.accounts import Account
 from ..schemas.api import AgentMessageIn, AgentMessageOut, AgentSplitIn, AgentSplitOut, DraftPerson
 from ..textutil import SELF_WORDS, fold, is_self, leaves_out, mentions, money, name_key, nfc, same_name
-from . import wallet_answers
+from . import tool_answers, wallet_answers
 from .bills import share_path
 from .help_answers import ANSWERS
 from .splitting import split_item
@@ -125,9 +125,16 @@ def draft_split(db: Database, agent: Agent, account: Account, body: AgentSplitIn
 _ACTIONS = (QuestionKind.CREATE_BILL, QuestionKind.TRANSFER, QuestionKind.READ_QR)
 
 
-def answer(db: Database, agent: Agent, account: Account, body: AgentMessageIn) -> AgentMessageOut:
-    """AI chỉ phân loại câu. Mọi chữ hiện ra đều do code viết, từ dữ liệu của tài khoản đang dùng hoặc từ help_answers.py."""
-    question, provider = agent.parse_question(body.text, body.history)  # gọi AI trước khi mở transaction
+def answer(db: Database, agent: Agent, account: Account, body: AgentMessageIn, use_tools: bool = False) -> AgentMessageOut:
+    """Có đồng ý gửi dữ liệu thì AI gọi tool và viết câu trả lời (tool_answers.py).
+
+    Không thì AI chỉ phân loại câu, mọi chữ hiện ra do code viết từ dữ liệu của tài khoản đang dùng hoặc help_answers.py.
+    """
+    chosen = tool_answers.answer(db, agent, account, body) if use_tools else None
+    if isinstance(chosen, tool_answers.Written):
+        return AgentMessageOut(kind=chosen.kind, reply=chosen.reply, provider=agent.provider.name,
+                               ai_written=True if chosen.by_ai else None, data=chosen.data)
+    question, provider = chosen or agent.parse_question(body.text, body.history)  # gọi AI trước khi mở transaction
     kind, link, topic = question.kind, None, None
     if kind == QuestionKind.OTHER and provider == agent.rules.name and question.topic == Topic.UNCLEAR:
         # Bộ luật không biết tên người hỏi, nên thử lại với "tôi", ví dụ hỏi "ai nợ Lan" trên máy Lan.

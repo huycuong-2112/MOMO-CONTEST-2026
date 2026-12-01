@@ -14,8 +14,10 @@ import httpx
 
 from .. import config
 from .agent import check_split
-from .providers.base import ProviderError
+from .providers.base import ProviderError, load_prompt
 from .providers.groq import GroqProvider
+from .tools import Query, as_json
+from .tools import run as run_tools
 from .types import PaymentIntent, Question, SplitPlan
 
 BILL = "Tạo bill cho tôi, An 1 và Bình 2, số tiền 300k, An 1 200k, Bình 2 50k và còn lại của tôi"
@@ -76,6 +78,20 @@ def check(provider: GroqProvider) -> bool:
     def asks(text: str) -> Question:
         return Question.model_validate(provider.parse_question(text))
 
+    def tool_calling(text: str) -> bool:
+        """Groq phải lấy riêng hai tháng rồi viết câu trả lời. Số liệu ở đây là giả."""
+        asked: list[Query] = []
+
+        def get_data(queries: list[Query]) -> str:
+            asked.extend(queries)
+            return as_json({"results": [{"source": "debts", "period": "tháng 11/2026", "data": "Bạn cần trả An, tổng 60.000 ₫"},
+                                        {"source": "debts", "period": "tháng 12/2026", "data": "Không có khoản nào"}],
+                            "calculations": ["Cần trả tháng 11/2026 nhiều hơn Cần trả tháng 12/2026 60.000 ₫"]})
+
+        reply = run_tools(provider.chat, load_prompt("tools.v1") + "\nHôm nay là thứ Ba, 01/12/2026. Người dùng máy tên là \"Lan\".", (), text, get_data)
+        wanted = " ".join(query.period or "" for query in asked)
+        return isinstance(reply, str) and "60.000" in reply and "11" in wanted and "12" in wanted
+
     cases: list[tuple[str, str, Callable[[str], bool]]] = [
         ("Chuyển tiền", "Bank 85k cho Lan giúp mình nhé",
          lambda text: PaymentIntent.model_validate(provider.parse_payment(text)) == PaymentIntent(wants_transfer=True, amount=85_000)),
@@ -95,6 +111,7 @@ def check(provider: GroqProvider) -> bool:
         ("Thống kê một tháng cụ thể", "Thống kê tất cả ở tháng 12", lambda text: (found := asks(text)).kind == "stats" and found.has_period),
         ("Từ chối câu ngoài app", "Thời tiết Hà Nội hôm nay thế nào?", lambda text: asks(text).topic == "out_of_scope"),
         ("Từ chối dữ liệu người khác", "Số dư ví của An là bao nhiêu?", lambda text: asks(text).topic == "other_account"),
+        ("Gọi tool để so sánh hai tháng", "So sánh số tiền mình cần trả tháng 11 với tháng 12", tool_calling),
         ("Dùng được Whisper (chưa thử giọng thật)", "", lambda _: isinstance(provider.transcribe(silence(), "audio/wav"), str)),
     ]
     passed = True
@@ -137,7 +154,7 @@ def main() -> int:
     if key and settings.agent_api_key != key:
         print("Biến môi trường AGENT_API_KEY đang ghi đè key vừa lưu. Hãy bỏ biến này rồi chạy lại.")
         return 1
-    print(f"Đang gọi thử {provider.model} bằng 14 câu mẫu và một giây im lặng…")
+    print(f"Đang gọi thử {provider.model} bằng 15 câu mẫu và một giây im lặng…")
     try:
         passed = check(provider)
     finally:
