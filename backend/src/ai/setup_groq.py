@@ -13,7 +13,7 @@ from pathlib import Path
 import httpx
 
 from .. import config
-from .agent import check_reply, check_split
+from .agent import check_split
 from .providers.base import ProviderError
 from .providers.groq import GroqProvider
 from .types import PaymentIntent, Question, SplitPlan
@@ -54,7 +54,7 @@ def save(path: Path, values: dict[str, str]) -> None:
 
 
 def check(provider: GroqProvider) -> bool:
-    """Gọi thẳng Groq bằng chín câu giả và một giây im lặng, không chuyển sang bộ luật khi có lỗi."""
+    """Gọi thẳng Groq bằng các câu giả và một giây im lặng, không chuyển sang bộ luật khi có lỗi."""
     def split(text: str) -> bool:
         plan = SplitPlan.model_validate(provider.parse_split(text))
         check_split(plan, text)
@@ -73,10 +73,8 @@ def check(provider: GroqProvider) -> bool:
         check_split(plan, text)
         return plan.without_me and plan.members == ["An"] and sum(item.amount for item in plan.items) == 100_000
 
-    def chat(text: str) -> bool:
-        question = Question.model_validate(provider.parse_question(text))
-        check_reply(question, text, ())
-        return question.kind == "other"
+    def asks(text: str) -> Question:
+        return Question.model_validate(provider.parse_question(text))
 
     cases: list[tuple[str, str, Callable[[str], bool]]] = [
         ("Chuyển tiền", "Bank 85k cho Linh giúp mình nhé",
@@ -91,7 +89,11 @@ def check(provider: GroqProvider) -> bool:
         ("Hiểu lệnh tạo bill", BILL, lambda text: Question.model_validate(provider.parse_question(text)).kind == "create_bill"),
         ("Tiền riêng từng người", BILL, fixed),
         ("Bill thu tiền một người", ONE_PAYER, one_payer),
-        ("Trò chuyện", "Chào bạn, bạn giúp được gì cho mình?", chat),
+        ("Trò chuyện", "Chào bạn, bạn giúp được gì cho mình?", lambda text: asks(text).kind == "other"),
+        ("Hỏi thời gian khoản cần thu", "Liệt kê thời gian các khoản cần thu", lambda text: asks(text).kind == "receivables"),
+        ("Hỏi khoản cần trả", "Thống kê số tiền cần trả và thời hạn", lambda text: asks(text).kind == "debts"),
+        ("Từ chối câu ngoài app", "Thời tiết Hà Nội hôm nay thế nào?", lambda text: asks(text).topic == "out_of_scope"),
+        ("Từ chối dữ liệu người khác", "Số dư ví của An là bao nhiêu?", lambda text: asks(text).topic == "other_account"),
         ("Dùng được Whisper (chưa thử giọng thật)", "", lambda _: isinstance(provider.transcribe(silence(), "audio/wav"), str)),
     ]
     passed = True
@@ -134,7 +136,7 @@ def main() -> int:
     if key and settings.agent_api_key != key:
         print("Biến môi trường AGENT_API_KEY đang ghi đè key vừa lưu. Hãy bỏ biến này rồi chạy lại.")
         return 1
-    print(f"Đang gọi thử {provider.model} bằng chín câu mẫu và một giây im lặng…")
+    print(f"Đang gọi thử {provider.model} bằng 13 câu mẫu và một giây im lặng…")
     try:
         passed = check(provider)
     finally:

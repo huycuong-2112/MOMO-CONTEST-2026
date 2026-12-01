@@ -192,7 +192,7 @@ test('the chat bubble reads the visible QR, can cancel, and pays after confirmat
   await expect(seen(mai)).toHaveCount(0) // chưa yêu cầu thì chưa quét
   await expect(mai.getByRole('textbox', { name: 'Nhắn cho Lan' })).toBeHidden()
   await say(mai, 'Chuyển 30k')
-  await expect(mai.getByRole('alert')).toContainText('QR ghi 20.000 ₫')
+  await expect(mai.locator('.agent-reply').last()).toContainText('QR ghi 20.000 ₫')
   await say(mai, 'Chuyển tiền theo mã QR này')
   const card = mai.locator('.receipt')
   await expect(card).toContainText('Người nhận Lan')
@@ -217,7 +217,7 @@ test('the chat bubble reads the visible QR, can cancel, and pays after confirmat
   // Người gửi cũng thấy bong bóng, nhưng không tự chuyển cho mình được.
   await bubble(lan).click()
   await say(lan, 'Chuyển tiền')
-  await expect(lan.getByRole('alert')).toContainText('Đây là tài khoản của bạn')
+  await expect(lan.locator('.agent-reply').last()).toContainText('Đây là tài khoản của bạn')
 })
 
 test('the agent asks for a missing amount and accepts a refusal', async ({ page }) => {
@@ -231,7 +231,7 @@ test('the agent asks for a missing amount and accepts a refusal', async ({ page 
   await expect(question).toBeVisible()
   await expect(mai.locator('.receipt')).toHaveCount(0)
   await say(mai, 'thôi không chuyển 50k nữa')
-  await expect(mai.getByRole('alert')).toContainText('Nhập yêu cầu chuyển tiền')
+  await expect(mai.locator('.agent-reply').last()).toContainText('không tạo bill hay giao dịch nào')
   await expect(mai.locator('.receipt')).toHaveCount(0)
   await say(mai, 'Chuyển tiền')
   await expect(question).toHaveCount(2)

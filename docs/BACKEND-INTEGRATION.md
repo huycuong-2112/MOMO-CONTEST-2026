@@ -66,7 +66,7 @@ Mọi đường dẫn bắt đầu bằng `/api/v1`. Trừ `POST /demo/sessions`
 | `POST /payments/request/check` | Trả `204` nếu `request` là lệnh chuyển tiền, nếu không trả `INTENT_UNCLEAR`. Dùng trước khi hỏi chọn mã QR. Không lưu dữ liệu |
 | `POST /payments/manual/prepare` | Gửi `bankName`, `accountNumber`, `amount` và `memo`. Trả thẻ xác nhận giống QR ngoài và tìm người nhận theo cùng cách. Chưa trừ tiền |
 | `POST /payments/{paymentId}/confirm` | Nhận biên lai có `transactionId` và `simulated: true`. Gửi lại sẽ nhận biên lai cũ |
-| `POST /agent/split` · `POST /agent/messages` | Tạo bản nháp từ câu nói; trò chuyện và trả lời câu hỏi về ví. `/agent/messages` nhận thêm `history` (tối đa 8 câu, gồm `role` và `text`), trả `kind` (gồm `create_bill`, `read_qr` và `transfer`), `reply`, `provider` và có thể có `link`. `create_bill` và `transfer` chỉ là cách hiểu câu, không lưu bill hay giao dịch |
+| `POST /agent/split` · `POST /agent/messages` | Tạo bản nháp từ câu nói; trò chuyện và trả lời câu hỏi về ví. `/agent/messages` nhận thêm `history` (tối đa 8 câu, gồm `role` và `text`), trả `kind` (gồm `receivables`, `debts`, `stats`, `balance`, `history`, `cashflow`, `bills`, `joined`, `messages`, `notices`, `profile`, `bill_link`, `create_bill`, `read_qr`, `transfer` và `other`), `topic` khi `kind` là `other`, `reply`, `provider` và có thể có `link`. `create_bill` và `transfer` chỉ là cách hiểu câu, không lưu bill hay giao dịch |
 | `POST /simulator/incoming` | Giả lập tiền về với `txnId`, `amount` và `content`. Chưa có màn hình dùng API này |
 | `GET /agent/chat` · `PUT /agent/chat` | Đọc hoặc thay toàn bộ đoạn chat với Agent (`turns`, tối đa 40 lượt). Backend chỉ giữ hộ, không dùng để quyết định giao dịch |
 | `POST /agent/transcriptions` | Gửi đoạn ghi âm trong thân request (WebM, OGG, MP4 hoặc WAV, tối đa 2 MB), nhận `text`. Bắt buộc có `X-AI-Voice-Consent` đúng tên provider. Không lưu đoạn ghi âm |
@@ -99,7 +99,7 @@ Lỗi có dạng `{"code", "message"}` và có thể có thêm `field`. Ngoài c
 | `422` · `503` | `NO_SPEECH` · `VOICE_FAILED` | Không nghe rõ, hoặc Groq gặp lỗi |
 | `413` | `CHAT_TOO_LARGE` | Đoạn chat quá dài để lưu |
 | `422` | `SELF_MESSAGE` | Không thể nhắn tin cho chính mình |
-| `409` | `SELF_TRANSFER` | Tài khoản nhận là của chính người chuyển |
+| `409` | `SELF_TRANSFER` | Tài khoản nhận là của chính người chuyển, hoặc chủ bill tự trả một phần trong bill của mình. Kiểm tra cả khi tạo thẻ và khi xác nhận |
 | `422` | `BALANCE_LIMIT` | Số dư sau khi nạp vượt quá 1.000 tỷ đồng |
 | `409` | `RECIPIENT_CHANGED` | Thông tin người nhận đã đổi sau khi tạo thẻ xác nhận |
 | `409` | `BALANCE_CHANGED` | Số dư đã thay đổi sau khi mở form |

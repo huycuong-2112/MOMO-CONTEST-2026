@@ -34,6 +34,7 @@ class Bill:
     occurred_at: str | None
     created_by: str | None
     shares: list[Share]
+    created_at: int = 0  # đọc từ database, khi tạo bill mới thì insert() tự điền
 
     def role_of(self, account_id: str) -> str | None:
         """Vai chỉ có nghĩa trong một bill: người tạo là Owner, người có phần là Payer."""
@@ -55,6 +56,7 @@ def _bill(conn: Connection, row: Row) -> Bill:
         row["created_by"],
         [Share(s["bill_id"], s["person_id"], s["name"], s["amount"], s["paid_amount"], s["status"],
                s["reminders"], s["account_id"]) for s in shares],
+        row["created_at"],
     )
 
 
@@ -66,6 +68,22 @@ def get(conn: Connection, session_id: str, bill_id: str) -> Bill | None:
 def created_by(conn: Connection, account_id: str) -> list[Bill]:
     rows = conn.execute("SELECT * FROM bills WHERE created_by = ? ORDER BY seq", (account_id,)).fetchall()
     return [_bill(conn, row) for row in rows]
+
+
+def shares_of(conn: Connection, account_id: str) -> list[Row]:
+    """Các phần đã gắn với tài khoản trong bill của người khác. Không kèm phần của những người còn lại."""
+    return conn.execute(
+        """
+        SELECT bills.title, bills.owner, bills.total, bills.created_at, bills.occurred_at, shares.amount, shares.paid_amount,
+          shares.status, shares.reminders, MAX(0, shares.amount - shares.paid_amount) AS remaining,
+          EXISTS (
+            SELECT 1 FROM debts WHERE debts.account_id = shares.account_id AND debts.session_id = shares.session_id
+              AND debts.bill_id = shares.bill_id AND debts.person_id = shares.person_id
+          ) AS saved
+        FROM shares JOIN bills ON bills.session_id = shares.session_id AND bills.id = shares.bill_id
+        WHERE shares.account_id = ? AND bills.created_by IS NOT shares.account_id ORDER BY bills.seq
+        """, (account_id,)
+    ).fetchall()
 
 
 def insert(conn: Connection, session_id: str, bill: Bill) -> None:

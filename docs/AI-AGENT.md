@@ -6,7 +6,7 @@ Pay Agent chạy được ngay với bộ luật trong `backend/src/ai/providers
 
 1. Tạo API key tại [Groq Console](https://console.groq.com/keys). Không gửi key qua chat và không đưa key lên Git.
 2. Trong thư mục `backend`, cài thư viện: `python -m pip install -r requirements.txt` (dùng Python trong `.venv`).
-3. Chạy `python -m src.ai.setup_groq` rồi dán key. Key không hiện ra màn hình và chỉ được lưu trong `backend/.env`. Trên Linux và macOS, chỉ chủ máy đọc được file này. Lệnh sẽ gọi thử Groq bằng chín câu giả và một giây im lặng (để kiểm tra quyền dùng Whisper, chưa kiểm tra giọng thật). Muốn thử lại với key đã lưu, chạy lại lệnh rồi bấm Enter.
+3. Chạy `python -m src.ai.setup_groq` rồi dán key. Key không hiện ra màn hình và chỉ được lưu trong `backend/.env`. Trên Linux và macOS, chỉ chủ máy đọc được file này. Lệnh sẽ gọi thử Groq bằng 13 câu giả và một giây im lặng (để kiểm tra quyền dùng Whisper, chưa kiểm tra giọng thật). Muốn thử lại với key đã lưu, chạy lại lệnh rồi bấm Enter.
 4. Khởi động lại backend và tải lại trang. Khi gửi câu đầu tiên, chọn **Đồng ý dùng Groq**.
 
 Mặc định dùng `openai/gpt-oss-120b`. Có thể đặt `AGENT_MODEL=openai/gpt-oss-20b` để chạy nhanh và rẻ hơn. Code dùng [Structured Outputs](https://console.groq.com/docs/structured-outputs) ở chế độ strict, hiện chỉ hai model này hỗ trợ. Xem [lịch ngừng model](https://console.groq.com/docs/deprecations) trước khi đổi. Địa chỉ Groq được cố định trong code để key không bị gửi nhầm sang nơi khác, nên `AGENT_API_URL` không có tác dụng với Groq.
@@ -28,8 +28,8 @@ Mặc định dùng `openai/gpt-oss-120b`. Có thể đặt `AGENT_MODEL=openai/
 | Hàm | Prompt | AI trả về | Backend quyết định |
 | --- | --- | --- | --- |
 | `parse_payment` | `payment.v1.md` | Có muốn chuyển không, số tiền nghe được | Kiểm tra câu từ chối, QR, số tiền và số dư |
-| `parse_split` | `split.v4.md` | Tên bill, thành viên, khoản chi, hệ số và `without_me` | Kiểm tra tên, số tiền rồi tính phần từng người |
-| `parse_question` | `chat.v4.md` | Loại câu hỏi, và câu trả lời nếu chỉ là trò chuyện | Câu về ví hoặc link do code trả lời. Câu trò chuyện phải qua kiểm tra |
+| `parse_split` | `split.v5.md` | Tên bill, thành viên, khoản chi, hệ số và `without_me` | Kiểm tra tên, số tiền rồi tính phần từng người |
+| `parse_question` | `chat.v6.md` | Loại câu hỏi, chủ đề và bộ lọc. **Không có trường nào để AI viết câu trả lời** | Lấy dữ liệu theo tài khoản của máy, kiểm tra bộ lọc và viết toàn bộ câu trả lời |
 
 ### Tạo bill trong chat
 
@@ -44,13 +44,17 @@ Mặc định dùng `openai/gpt-oss-120b`. Có thể đặt `AGENT_MODEL=openai/
 
 ### Trò chuyện
 
-- Mọi khay Pay Agent đều trò chuyện được. Ở màn có QR, **AI hiểu yêu cầu trước** qua `/agent/messages`: `read_qr` thì app quét màn hình, `transfer` thì app sang bước kiểm tra giao dịch, các loại khác thì trả lời. `transfer` không tạo thẻ. Bước chuẩn bị vẫn gọi `parse_payment` và kiểm tra lại câu từ chối, số tiền. Lỗi khác như sai số tiền vẫn hiện bình thường.
+- Mọi khay Pay Agent đều trò chuyện được. Ở màn có QR, **AI hiểu yêu cầu trước** qua `/agent/messages`: `read_qr` thì app quét màn hình, `transfer` thì app sang bước kiểm tra giao dịch, các loại khác thì trả lời. `transfer` không tạo thẻ. Bước chuẩn bị vẫn gọi `parse_payment` và kiểm tra lại câu từ chối, số tiền. Khi không tạo được thẻ vì sai số tiền, người nhận không hợp lệ, tự trả cho mình hoặc phần đã trả, Agent giải thích ngay trong chat. Lỗi mạng và các lỗi khác vẫn báo đỏ để gửi lại.
 - **AI chỉ hiểu câu quét, không nhìn màn hình.** Khi chưa đồng ý dùng AI hoặc AI lỗi, `_asks_to_scan` và `_asks_to_pay` trong `rules.py` nhận ra một số mẫu câu. Bấm nút **Quét mã QR trên màn hình** thì không cần AI vì yêu cầu đã rõ. `captureScreen` vẽ lại các ảnh đang hiện trong màn hình của máy, đúng vị trí và phần bị cắt, bỏ khay Agent ra. Trình duyệt đọc QR từ ảnh đó. Ảnh không được gửi đi hay lưu lại, backend chỉ nhận nội dung mã để kiểm tra. Đây là ảnh ghép từ các thẻ `<img>`, không phải ảnh chụp đầy đủ: không có chữ, và không thấy QR vẽ bằng canvas, SVG hay ảnh nền.
 - Trong cuộc trò chuyện giữa hai người dùng, nội dung mã QR và tin nhắn không được gửi cho AI. AI chỉ nhận câu nhập trong khay Pay Agent. Khi Agent đã hỏi số tiền, câu trả lời có chữ số được ghép với lệnh trước rồi mới kiểm tra, để vẫn nhận ra câu từ chối.
 - Đoạn chat của từng người được lưu trong database và dùng chung cho mọi khay, tối đa 40 lượt. Lưu không có nghĩa là gửi cho AI: giới hạn ở dòng dưới vẫn áp dụng.
-- Frontend gửi lại tối đa 4 lượt trò chuyện gần nhất trong `history`. Chỉ gồm các lượt `kind: other`, và yêu cầu tạo bill còn thiếu thông tin, do đúng provider đang dùng xử lý. Với yêu cầu tạo bill, câu trả lời của app được thay bằng một câu cố định. Các lượt về ví, link, hoặc dùng bộ luật không được gửi lại.
-- `check_reply` từ chối câu trả lời có số tiền viết bằng chữ số mà người dùng chưa nói, câu khớp mẫu "đã làm thay", hoặc liên kết. Khi đó app dùng bộ luật. Đây là kiểm tra theo mẫu, không chặn được mọi thông tin sai (ví dụ số tiền viết bằng chữ), nên giao diện luôn ghi câu trả lời có thể chưa chính xác.
-- Bộ luật không trò chuyện tự do được, chỉ gợi ý các câu hỏi về ví hoặc cách chuyển tiền.
+- Frontend gửi lại tối đa 4 lượt gần nhất trong `history`, chỉ gồm các lượt do đúng provider đang dùng xử lý. **Chỉ câu của người dùng được gửi lại.** Câu trả lời của app luôn được thay bằng một câu cố định, nên AI hiểu được câu như "còn Lan thì sao?" mà không nhận dữ liệu. Các lượt về link hoặc dùng bộ luật không được gửi lại.
+- **AI không viết chữ nào hiện trong câu trả lời.** AI chỉ chọn giá trị từ danh sách cố định, và chép tên người (`people`) hoặc tên bill (`titles`) trong câu. Backend bỏ tên mà người dùng chưa nói. Câu trả lời có dữ liệu do `wallet_answers.py` viết, phần hướng dẫn và từ chối nằm trong `help_answers.py`. Đổi tên nút hoặc màn hình thì phải sửa `help_answers.py`. AI vẫn có thể **hiểu sai loại câu hỏi**, khi đó câu trả lời không đúng ý nhưng nội dung vẫn lấy từ app.
+- **Phạm vi dữ liệu:** tài khoản luôn lấy từ token của máy, không lấy từ câu chat hay kết quả của AI. Mọi truy vấn trong `wallet_answers.py` đều lọc theo tài khoản đó. Một người xem được hồ sơ, số dư, giao dịch, thông báo, tin nhắn mình gửi hoặc nhận, toàn bộ bill mình tạo và **riêng phần của mình** trong bill người khác tạo. Bill chỉ trùng tên mà chưa gắn với tài khoản thì không được tính. `asks_about_others` chỉ giúp từ chối rõ ràng thay vì trả lời nhầm, **không phải lớp phân quyền**. Dữ liệu chỉ hiện trên máy và không được gửi cho AI.
+- **Thời gian:** khoản cần thu có ngày tạo bill, khoản cần trả có ngày ghi nợ, giao dịch, tin nhắn và thông báo có giờ. Lọc được theo hôm nay, tuần này (từ thứ Hai), tháng này và tháng trước, theo giờ Việt Nam. App **không lưu hạn trả**. Nếu nhận ra câu hỏi cần thông tin mà app không có, Agent sẽ nói rõ.
+- Với "thống kê", nếu câu chỉ hỏi khoản cần thu hoặc khoản cần trả thì code chỉ trả lời phía đó, kể cả khi AI chọn `stats`.
+- Khi lập bill, AI chỉ chọn mã cho thông tin còn thiếu (`total`, `payer`, `conflict`, `unclear`), câu hỏi lại do code viết. Nếu tên bill hoặc khoản chi có từ không nằm trong câu, code dùng tên mặc định.
+- Bộ luật dùng chung các câu trả lời này nhưng hiểu được ít cách nói hơn.
 
 Kiểu dữ liệu nằm trong `backend/src/ai/types.py`. JSON có trường lạ hoặc sai kiểu sẽ bị từ chối. Khi sửa cấu trúc, cập nhật cả kiểu dữ liệu, prompt và test. Với thay đổi lớn, tạo prompt phiên bản mới rồi đổi tên prompt trong `groq.py` và `external.py`. Với Groq, cập nhật cả JSON Schema trong `groq.py`.
 

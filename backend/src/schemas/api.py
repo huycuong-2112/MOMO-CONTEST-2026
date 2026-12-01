@@ -4,7 +4,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StringConstraints
 from pydantic.alias_generators import to_camel
 
-from ..ai.types import ChatTurn, QuestionKind
+from ..ai.types import ChatTurn, QuestionKind, Topic
 from ..textutil import MAX_MONEY
 
 BillRole = Literal["owner", "payer"]
@@ -398,6 +398,7 @@ class AgentMessageIn(Schema):
 
 class AgentMessageOut(Schema):
     kind: QuestionKind  # other là trò chuyện, các loại khác lấy số liệu hoặc link từ database
+    topic: Topic | None = None  # chỉ có khi kind là other
     reply: str
     link: str | None = None
     provider: str

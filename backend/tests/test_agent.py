@@ -70,10 +70,23 @@ def test_question_dataset(case):
     ("read_qr", ["quét mã QR trên màn hình", "Quét QR", "quet ma qr tren man hinh", "Đọc mã QR này giúp mình", "quét màn hình đi",
                  "Kiểm tra mã QR", "scan QR", "Thử QR trên màn hình này", "quét mã bên kia vừa gửi", "Quét đi"]),
     ("transfer", ["Chuyển tiền", "Chuyển tiền theo mã QR", "quét QR rồi chuyển 50k", "Quét mã và thanh toán", "quét mã rồi trả giúp mình",
-                  "gửi Linh 85k", "Gửi 50.000 đồng"]),
+                  "gửi Linh 85k", "Gửi 50.000 đồng", "trả khoản tôi nợ Linh"]),
     ("create_bill", ["tạo bill nhóm cho tôi và Lan", SAMPLE, "Tạo giúp mình một hóa đơn", "chia tiền ăn tối giúp mình",
                      "tạo bill 300k cho tôi và Lan, Lan trả 200k"]),
     ("bill_link", ["Lấy link bill vừa tạo"]),
+    ("receivables", ["ai đang nợ tui", "Lan còn nợ mình không", "ai chưa trả tiền mình", "Lan nợ tôi bao nhiêu",
+                     "Liệt kê thời gian các khoản cần thu", "Lan nợ tui bao ngày rồi"]),
+    ("debts", ["tui đang nợ ai", "mình còn nợ Linh bao nhiêu", "chi tiết các khoản nợ", "Tôi cần trả bao nhiêu?",
+               "Thống kê chi tiết hóa đơn nợ", "thống kê số tiền cần trả và thời hạn"]),
+    ("stats", ["Thống kê", "thống kê cần thu và cần trả"]),
+    ("cashflow", ["Thống kê chuyển tiền trong tháng này", "tổng tiền vào tuần này"]),
+    ("bills", ["Liệt kê các bill", "bill ăn tối ai chưa trả"]),
+    ("joined", ["tôi tham gia bill nào", "phần của mình trong bill cà phê"]),
+    ("messages", ["Mai nhắn cho tôi gì", "xem tin nhắn"]),
+    ("notices", ["có thông báo nào không", "ai nhắc mình trả tiền"]),
+    ("profile", ["số tài khoản của tôi", "thông tin của mình"]),
+    ("balance", ["số dư của mình", "ví còn bao nhiêu tiền"]),
+    ("history", ["xem lịch sử giao dịch", "giao dịch gần đây"]),
     ("other", ["đừng tạo bill", "thôi không chia tiền nữa", "Cách tạo bill?", "chào", "đừng quét mã QR", "không cần quét QR", "Cách quét mã QR?", "quét QR thế nào", "mã QR là gì", "Trả lời giúp mình"]),
 ])
 def test_rules_fallback_separates_scans_transfers_and_chat(kind, texts):
@@ -127,9 +140,19 @@ def test_answers_use_account_data(owner, payer):
     link = ask(owner, "Lấy link bill vừa tạo")
     assert (link["reply"], link["link"]) == ("Đây là link bill của bạn. Ăn tối", bill["link"])
     assert "240.000 ₫" in ask(owner, "Ai còn nợ tôi?")["reply"]
-    assert ask(payer, "Tôi nợ ai?")["reply"] == "Bạn cần trả Linh, Minh, tổng 180.000 ₫."
-    assert ask(owner, "Thống kê")["reply"] == "Cần thu 240.000 ₫ · Cần trả 0 ₫."
+    assert ask(payer, "Tôi nợ ai?")["reply"].startswith("Bạn cần trả Linh, Minh, tổng 180.000 ₫:\n• Vé xem phim: 120.000 ₫ cho Linh")
+    owing = ask(owner, "ai đang nợ tui")["reply"]
+    assert owing.startswith("Bạn còn cần thu 240.000 ₫:\n• Lan: 120.000 ₫\n   – Ăn tối, tạo ") and "\n• Minh: 120.000 ₫" in owing
+    assert ask(owner, "Thống kê")["reply"] == "Cần thu 240.000 ₫ · Cần trả 0 ₫.\n\n" + owing
     assert "link" not in ask(payer, "Thống kê")
+
+
+def test_long_wallet_answers_are_shortened(owner):
+    for index in range(10):
+        name = f"Bạn {index}"
+        owner.create_bill(dinner(total=10_000, people=[{"id": "a", "name": name, "amount": 10_000, "paid": False}]), key=f"key-1234567{index}")
+    reply = owner.post("/agent/messages", {"text": "Ai nợ tôi?"}).json()["reply"]
+    assert "100.000 ₫" in reply and reply.count("•") == 8 and reply.endswith("Và 2 mục khác.")
 
 
 # ---- Provider ngoài

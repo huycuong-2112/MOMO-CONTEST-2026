@@ -213,3 +213,25 @@ def test_request_check_only_accepts_transfer_requests(owner):
 def test_home_made_app_qr_cannot_pretend_to_be_a_sample_payee(payer, changes):
     assert payer.prepare({**LINH_QR, **changes}, "Chuyển tiền").json()["code"] == "RECIPIENT_NOT_FOUND"
     assert payer.prepare(LINH_QR, "Chuyển tiền").status_code == payer.prepare(POWER_QR, "Chuyển tiền").status_code == 200
+
+
+def test_owner_cannot_pay_or_save_their_own_bill(owner, payer, settings):
+    """Mai tự trả phần của Lan thì phần đó không được đánh dấu đã trả."""
+    created = owner.create_bill(dinner()).json()
+    bill_id, qr = created["bill"]["id"], created["payments"]["lan"]
+    blocked = owner.prepare(qr)
+    assert (blocked.status_code, blocked.json()["code"]) == (409, "SELF_TRANSFER")
+    assert owner.put(f"/me/debts/{bill_id}/lan").json()["code"] == "SHARE_NOT_ALLOWED"
+    # Thẻ được tạo trước khi có quy tắc này cũng không xác nhận được.
+    old = payer.prepare(qr).json()["paymentId"]
+    with sqlite3.connect(settings.db_path) as conn:
+        conn.execute("UPDATE payment_intents SET account_id = (SELECT created_by FROM bills WHERE id = ?) WHERE id = ?", (bill_id, old))
+    assert owner.confirm(old).json()["code"] == "SELF_TRANSFER"
+    assert owner.get(f"/bills/{bill_id}").json()["people"][1]["paid"] is False
+    assert owner.wallet()["balance"] == 1_250_000 and owner.get("/me/transactions").json() == []
+    assert payer.confirm(payer.prepare(qr).json()["paymentId"]).status_code == 200  # người khác vẫn trả được
+
+
+def test_wrong_amount_explains_both_amounts(payer):
+    message = payer.prepare({**LINH_QR}, "Trả 200k").json()["message"]
+    assert "QR ghi 85.000 ₫" in message and "chuyển 200.000 ₫" in message and "chưa tạo giao dịch" in message

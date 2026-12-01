@@ -7,6 +7,7 @@ from ..db import Database
 from ..errors import AppError, share_closed
 from ..repositories import accounts, bills, payments
 from ..repositories.accounts import Account
+from ..repositories.bills import Bill
 from ..schemas.api import PrepareExternalIn, PrepareIn, PrepareManualIn, PreparedPayment, QrInfo, Receipt
 from ..textutil import find_amounts, fold, money, nfc
 from . import directory, vietqr
@@ -39,8 +40,19 @@ def read_request(agent: Agent, request: str) -> tuple[set[int], str]:
 
 
 def _check_heard(heard: set[int], amount: int) -> None:
-    if heard - {amount}:
-        raise AppError(422, "AMOUNT_MISMATCH", f"QR ghi {money(amount)}. Kiểm tra số tiền rồi gửi lại.", "request")
+    other = sorted(heard - {amount})
+    if other:
+        raise AppError(422, "AMOUNT_MISMATCH",
+                       f"QR ghi {money(amount)}, nhưng mình hiểu bạn muốn chuyển {' hoặc '.join(map(money, other))}. "
+                       "Mình chưa tạo giao dịch nào. Nếu số tiền trên QR đúng, hãy nhắn \"Chuyển tiền theo QR\". "
+                       "Nếu không, hãy hỏi lại người gửi mã.", "request")
+
+
+def _block_own_bill(bill: Bill, account: Account) -> None:
+    """Chủ bill là người nhận tiền, nên tự trả sẽ đánh dấu đã thu dù không ai trả."""
+    if bill.created_by == account.id:
+        raise AppError(409, "SELF_TRANSFER", "Bạn là người nhận tiền của bill này nên không thể tự trả cho mình. "
+                       "Chưa có tiền nào được chuyển. Hãy gửi link bill cho người cần trả.")
 
 
 def prepare(db: Database, agent: Agent, account: Account, body: PrepareIn) -> PreparedPayment:
@@ -54,6 +66,7 @@ def prepare(db: Database, agent: Agent, account: Account, body: PrepareIn) -> Pr
         bill_id, _, person_id = qr.ref.partition(":")
         bill = bills.get(conn, account.session_id, bill_id) if person_id else None
         if bill:
+            _block_own_bill(bill, account)
             share = require_share(bill, person_id)
             if share.closed:
                 raise share_closed()
@@ -168,6 +181,7 @@ def confirm(db: Database, account: Account, payment_id: str) -> Receipt:
             share = receiver = None
             if intent["bill_id"]:
                 bill = require_bill(conn, account, intent["bill_id"])
+                _block_own_bill(bill, account)  # ví dụ thẻ được tạo trước khi có quy tắc này
                 share, receiver = require_share(bill, intent["person_id"]), bill.created_by
                 if share.closed:
                     raise share_closed()

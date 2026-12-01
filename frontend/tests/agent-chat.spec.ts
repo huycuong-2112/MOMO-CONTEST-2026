@@ -13,7 +13,7 @@ async function fakeGroq(page: Page, consent = true) {
     bodies.push(body)
     const kind = body.text.includes('nợ') ? 'receivables' : /QR|ô vuông/.test(body.text) ? 'read_qr' : /^(Chuyển|Bắn)/.test(body.text) ? 'transfer' : 'other'
     const reply = kind === 'receivables' ? 'Bạn còn cần thu 240.000 ₫' : kind === 'read_qr' ? 'Mình chưa thấy mã QR' : 'Trả lời: ' + body.text
-    return route.fulfill({ json: { kind, reply, provider: route.request().headers()['x-ai-consent'] ? 'groq' : 'rules' } })
+    return route.fulfill({ json: { kind, topic: kind === 'other' ? 'features' : undefined, reply, provider: route.request().headers()['x-ai-consent'] ? 'groq' : 'rules' } })
   })
   await page.goto('/')
   await toggleUser(page, 'Mai')
@@ -35,8 +35,11 @@ test('the agent keeps the conversation but never sends wallet answers back', asy
   }
   await expect(mai(page).locator('.agent-turns .bubble')).toHaveText(['Chào', 'Ai còn nợ mình?', 'Câu hai'])
   await expect(reply(page, 'Trả lời: Chào')).toBeAttached()
-  await expect(mai(page).getByText('Groq trả lời, có thể chưa chính xác.').last()).toBeVisible()
-  expect(bodies[2].history).toEqual([{ role: 'user', text: 'Chào' }, { role: 'assistant', text: 'Trả lời: Chào' }])
+  await expect(mai(page).getByText('Hiểu yêu cầu bằng Groq. Nội dung do app trả lời.').last()).toBeVisible()
+  // Câu hỏi về ví được gửi lại để hiểu câu nối tiếp, nhưng không kèm số liệu.
+  expect(bodies[2].history).toEqual([{ role: 'user', text: 'Chào' }, { role: 'assistant', text: 'App đã trả lời bằng câu có sẵn.' },
+    { role: 'user', text: 'Ai còn nợ mình?' }, { role: 'assistant', text: 'App đã trả lời bằng dữ liệu trong ví.' }])
+  expect(JSON.stringify(bodies)).not.toMatch(/240\.000|Trả lời:/)
   for (let number = 1; number <= 6; number++) {
     await say(page, 'Tin ' + number)
     await expect(reply(page, 'Trả lời: Tin ' + number)).toBeInViewport()
@@ -63,8 +66,14 @@ test('the tray on a QR screen can chat and still prepares a transfer', async ({ 
   await say(page, 'Bạn thấy QR nào?')
   await expect(mai(page).locator(".screen-qrs button")).toHaveText(["Điện nước An Bình · 428.000 ₫"])
   await say(page, 'Chuyển 90k')
-  await expect(mai(page).getByRole('alert')).toContainText('QR ghi 428.000 ₫')
-  expect(bodies).toHaveLength(4) // hiểu là chuyển tiền; sai số tiền thì báo lỗi, không trò chuyện
+  // Sai số tiền thì Agent giải thích trong chat, không hiện lỗi đỏ và không tạo thẻ.
+  await expect(mai(page).locator('.agent-reply').last()).toContainText('QR ghi 428.000 ₫, nhưng mình hiểu bạn muốn chuyển 90.000 ₫')
+  await expect(mai(page).getByRole('alert')).toHaveCount(0)
+  await expect(mai(page).locator('.receipt')).toHaveCount(0)
+  await expect(mai(page).getByRole('textbox', { name: 'Nhắn Pay Agent' })).toHaveValue('')
+  await mai(page).scrollIntoViewIfNeeded()
+  await page.screenshot({ path: info.outputPath('wrong-amount.png'), animations: 'disabled' })
+  expect(bodies).toHaveLength(4)
   await say(page, 'Chuyển tiền')
   await expect(mai(page).locator('.receipt')).toContainText('Xác nhận chuyển khoản')
   expect(bodies).toHaveLength(5)
@@ -77,7 +86,7 @@ test('rules keep the transfer hint and earlier rules turns are not sent after co
   await say(page, 'chào')
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(mai(page).getByRole('alert')).toContainText('Nhập yêu cầu quét hoặc chuyển tiền từ QR')
+  await expect(mai(page).locator('.agent-reply').last()).toContainText('Trả lời: chào')
   await expect(page.getByRole('dialog')).toHaveCount(0) // mỗi câu chỉ hỏi một lần
   await mai(page).getByRole('button', { name: 'Về màn hình chính' }).click()
   await mai(page).getByRole('button', { name: 'Mở Pay Agent' }).click()
@@ -140,7 +149,7 @@ test('a refusal is blocked even if Groq mistakes it for a transfer', async ({ pa
   await mai(page).getByRole('button', { name: 'Tiền điện nước' }).click()
   await mai(page).getByRole('button', { name: 'Mở Pay Agent' }).click()
   await say(page, 'Đừng chuyển tiền')
-  await expect(mai(page).getByRole('alert')).toContainText('Nhập yêu cầu chuyển tiền từ QR để tiếp tục')
+  await expect(mai(page).locator('.agent-reply').last()).toContainText('chưa tạo giao dịch nào')
   await expect(mai(page).locator('.receipt')).toHaveCount(0)
 })
 

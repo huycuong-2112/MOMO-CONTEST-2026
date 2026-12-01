@@ -2,7 +2,7 @@
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StringConstraints, field_validator, model_validator
 
 from ..textutil import MAX_MONEY, nfc
 
@@ -42,7 +42,13 @@ class SplitPlan(AgentResult):
     # Người nói không có phần trong bill. Backend kiểm tra lại với câu gốc trước khi dùng.
     without_me: StrictBool = False
     items: list[SplitItem] = Field(default_factory=list, max_length=100)
-    clarification: str | None = Field(default=None, max_length=300)
+    # Chỉ là mã. Câu hỏi lại do code viết.
+    clarification: Literal["total", "payer", "conflict", "unclear"] | None = None
+
+    @field_validator("clarification", mode="before")
+    @classmethod
+    def none_means_clear(cls, value):
+        return None if value == "none" else value
 
     @model_validator(mode="after")
     def check(self):
@@ -66,10 +72,67 @@ class QuestionKind(StrEnum):
     RECEIVABLES = "receivables"  # ai còn nợ tôi
     DEBTS = "debts"              # tôi nợ ai
     STATS = "stats"              # thống kê
+    BALANCE = "balance"          # số dư ví
+    HISTORY = "history"          # danh sách giao dịch
+    CASHFLOW = "cashflow"        # tổng tiền vào và tiền ra
+    BILLS = "bills"              # bill mình tạo, ai đã trả
+    JOINED = "joined"            # phần của mình trong bill người khác tạo
+    MESSAGES = "messages"        # tin nhắn của mình
+    NOTICES = "notices"          # thông báo nhắc trả
+    PROFILE = "profile"          # hồ sơ của mình
     CREATE_BILL = "create_bill"  # lập bản nháp bill, chưa lưu gì
     BILL_LINK = "bill_link"      # lấy link bill vừa tạo
     READ_QR = "read_qr"          # quét QR đang hiện, chưa chuyển tiền
     TRANSFER = "transfer"        # muốn chuyển tiền, còn phải qua các bước kiểm tra
+    OTHER = "other"
+
+
+class Topic(StrEnum):
+    """Chủ đề cho kind other. Câu trả lời của từng chủ đề nằm trong services/help_answers.py."""
+
+    GREETING = "greeting"
+    THANKS = "thanks"
+    CANCELLED = "cancelled"
+    FEATURES = "features"
+    SOURCE = "source"
+    TRANSFER = "transfer"
+    SCAN_QR = "scan_qr"
+    RECEIVE = "receive"
+    TOP_UP = "top_up"
+    HISTORY = "history"
+    CREATE_BILL = "create_bill"
+    PAY_BILL = "pay_bill"
+    REMIND = "remind"
+    MESSAGES = "messages"
+    USERS = "users"
+    SAFETY = "safety"
+    OTHER_ACCOUNT = "other_account"  # hỏi dữ liệu riêng của người khác
+    NO_DATA = "no_data"
+    OUT_OF_SCOPE = "out_of_scope"
+    UNCLEAR = "unclear"
+
+
+class Period(StrEnum):
+    ALL = "all"
+    TODAY = "today"
+    WEEK = "week"
+    MONTH = "month"
+    LAST_MONTH = "last_month"
+
+
+class Order(StrEnum):
+    DEFAULT = "default"
+    NEWEST = "newest"
+    OLDEST = "oldest"
+    LARGEST = "largest"
+    SMALLEST = "smallest"
+
+
+class Missing(StrEnum):
+    """Phần được hỏi mà app không có, để câu trả lời nói rõ."""
+
+    DUE_DATE = "due_date"
+    PERIOD = "period"
     OTHER = "other"
 
 
@@ -81,6 +144,14 @@ class ChatTurn(BaseModel):
 
 
 class Question(AgentResult):
+    """Cách hiểu câu hỏi. Không có trường nào cho AI viết câu trả lời, nên AI không thể bịa nội dung hiện ra."""
+
     kind: QuestionKind
-    # Câu trả lời của AI, chỉ dùng khi kind là other. Các loại khác do code trả lời bằng dữ liệu thật.
-    reply: Annotated[str, StringConstraints(strip_whitespace=True, max_length=800)] | None = None
+    topic: Topic = Topic.UNCLEAR  # chỉ dùng khi kind là other
+    # Tên người và tên bill trong câu, chỉ dùng để lọc dữ liệu của chính người hỏi.
+    people: list[Name] = Field(default_factory=list, max_length=20)
+    titles: list[Name] = Field(default_factory=list, max_length=20)
+    period: Period = Period.ALL
+    order: Order = Order.DEFAULT
+    limit: StrictInt | None = None
+    missing: list[Missing] = Field(default_factory=list, max_length=10)

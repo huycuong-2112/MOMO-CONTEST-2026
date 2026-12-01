@@ -117,7 +117,7 @@ test('handover scenarios 1 and 2 end with the expected balances', async ({ page,
   await binh.getByRole('button', { name: 'Về màn hình chính' }).click()
   await binh.getByRole('button', { name: 'Mở Pay Agent' }).click()
   await say(binh, 'Tôi nợ ai?')
-  await expect(binh.locator('.agent-reply').last()).toHaveText('Bạn cần trả An, tổng 180.000 ₫.')
+  await expect(binh.locator('.agent-reply').last()).toContainText('Bạn cần trả An, tổng 180.000 ₫:')
   await binh.getByRole('button', { name: 'Xem hóa đơn' }).last().click()
   await binh.locator('.debt-card').click()
   await binh.getByRole('button', { name: 'Trả qua Pay Agent' }).click()

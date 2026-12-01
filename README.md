@@ -116,7 +116,7 @@ Bấm **Quét QR** trong ví hoặc **Đưa ảnh QR vào** trong khay Pay Agent
 - App không tra cứu ở ngân hàng, nên tên người nhận luôn là **chưa xác minh với ngân hàng**. Nếu tên trong QR khác tên trong database, app sẽ cảnh báo. QR không bị lỗi không có nghĩa là người nhận đáng tin.
 - Chuyển tiền là mô phỏng và chỉ thay đổi số dư demo. App chưa hỗ trợ QR cửa hàng và QR riêng của MoMo, và không tự mở liên kết trong QR.
 
-Trong bảng hướng dẫn có ba kịch bản **Chuyển tiền từ QR**, **Quản lý hóa đơn nhóm** và **Quản lý hóa đơn nợ**. Khi dùng thử qua URL ngoài máy local, tính năng mic cần HTTPS và quyền truy cập mic của trình duyệt. Hai nguồn QR có nút **Dùng câu mẫu** để thử bằng ô nhập.
+Trong bảng hướng dẫn có ba kịch bản **Chuyển tiền từ QR**, **Quản lý hóa đơn nhóm** và **Quản lý hóa đơn nợ**. Khi dùng thử qua URL ngoài máy local, tính năng mic cần HTTPS và quyền truy cập mic của trình duyệt. Hai nguồn QR có nút **Thử QR trên màn hình này**. Bấm nút sẽ gửi luôn câu mẫu cho Agent, và vẫn phải xác nhận thì tiền mới được chuyển.
 
 Sau khi cài Google Chrome, dùng `npm test` để chạy kiểm thử trình duyệt và `npm run build` để tạo bản build trong `frontend/dist/`. Test tự bật backend bằng `backend/.venv` với cơ sở dữ liệu riêng, dùng cổng 4173 và 8011. Nếu muốn dùng Chromium của Playwright thay cho Chrome, chạy `npx playwright install chromium` và đặt biến môi trường `PLAYWRIGHT_CHANNEL=chromium`.
 

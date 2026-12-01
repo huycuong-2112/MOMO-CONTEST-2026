@@ -31,7 +31,10 @@ def save(db: Database, account: Account, bill_id: str, person_id: str) -> tuple[
     """Trả (thẻ nợ, có lưu mới hay không)."""
     with db.write() as conn:
         accounts.refresh(conn, account)
-        share = require_share(require_bill(conn, account, bill_id), person_id)
+        bill = require_bill(conn, account, bill_id)
+        share = require_share(bill, person_id)
+        if bill.created_by == account.id and not share.closed:
+            raise AppError(403, "SHARE_NOT_ALLOWED", "Bạn là người nhận tiền của bill này nên không thể ghi nợ cho mình.")
         if share.closed and can_claim(account, share):
             raise share_closed()  # người khác đã trả giúp
         share = link_account(conn, account, share)

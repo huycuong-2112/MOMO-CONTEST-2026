@@ -11,7 +11,7 @@ from .providers.base import AgentProvider, ProviderError
 from .providers.external import ExternalProvider
 from .providers.groq import GroqProvider
 from .providers.rules import RulesProvider
-from .types import AgentResult, ChatTurn, PaymentIntent, Question, QuestionKind, SplitItem, SplitPlan
+from .types import AgentResult, ChatTurn, PaymentIntent, Question, SplitItem, SplitPlan
 
 log = logging.getLogger("pay_agent")
 Result = TypeVar("Result", bound=AgentResult)
@@ -51,29 +51,6 @@ def check_split(plan: SplitPlan, text: str) -> None:
         # AI có thể tự tính giúp "phần còn lại" của đúng một người. Chỉ nhận khi code tính ra cùng kết quả.
         if unheard and not (len(unheard) == 1 and len(fixed) == len(item.participants) and sum(fixed) == item.amount):
             raise ValueError("phần tiền của một người không có trong câu")
-
-
-# AI không thực hiện được thao tác nào trong ví, nên không nhận câu nói rằng mình đã làm.
-_CLAIM = re.compile(
-    r"(?:^|[.!?\n]\s*|\b(?:minh|toi|pay agent|he thong|app)\s+)(?:da|vua)\s+(?:\w+\s+){0,2}?"
-    r"(?:chuyen|tra|thanh toan|nap|tao|nhac|xoa|huy|xac nhan)\b"
-    r"|\b(?:chuyen|tra|thanh toan|nap|tao|xoa|huy)(?:\s+\w+){0,2}\s+thanh cong\b"
-)
-
-
-def check_reply(question: Question, text: str, history: Sequence[ChatTurn]) -> None:
-    """Chặn câu trả lời tự nêu số tiền, nói đã làm thay hoặc chứa liên kết."""
-    if question.kind != QuestionKind.OTHER:
-        return
-    if not question.reply:
-        raise ProviderError("thiếu câu trả lời")
-    said = {amount for part in (text, *(turn.text for turn in history if turn.role == "user")) for amount in find_amounts(part)}
-    if not set(find_amounts(question.reply)) <= said:
-        raise ProviderError("câu trả lời có số tiền tự nêu")
-    if _CLAIM.search(fold(question.reply)):
-        raise ProviderError("câu trả lời nhận là đã thực hiện thao tác")
-    if re.search(r"https?://|www\.", question.reply, re.IGNORECASE):
-        raise ProviderError("câu trả lời có liên kết")
 
 
 class Agent:
@@ -130,7 +107,7 @@ class Agent:
         return self._run("parse_split", text, SplitPlan, check_split)
 
     def parse_question(self, text: str, history: Sequence[ChatTurn] = ()) -> tuple[Question, str]:
-        return self._run("parse_question", text, Question, lambda result, said: check_reply(result, said, history), history)
+        return self._run("parse_question", text, Question, None, history)
 
 
 def build_agent(settings: Settings) -> Agent:

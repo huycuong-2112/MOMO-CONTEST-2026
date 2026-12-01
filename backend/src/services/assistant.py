@@ -2,17 +2,18 @@
 import re
 
 from ..ai.agent import Agent
-from ..ai.types import QuestionKind
+from ..ai.providers.rules import one_side
+from ..ai.types import QuestionKind, Topic
 from ..db import Database
 from ..errors import AppError
-from ..repositories import accounts, bills, debts
+from ..repositories import accounts, bills
 from ..repositories.accounts import Account
 from ..schemas.api import AgentMessageIn, AgentMessageOut, AgentSplitIn, AgentSplitOut, DraftPerson
-from ..textutil import SELF_WORDS, is_self, leaves_out, mentions, money, name_key, nfc, same_name
+from ..textutil import SELF_WORDS, fold, is_self, leaves_out, mentions, money, name_key, nfc, same_name
+from . import wallet_answers
 from .bills import share_path
-from .debts import SORTS
+from .help_answers import ANSWERS
 from .splitting import split_item
-from .wallet import summarize
 
 
 def _unclear(message: str) -> AppError:
@@ -30,10 +31,26 @@ def _only(text: str, name: str) -> bool:
                           nfc(text).lower()))
 
 
+# Câu hỏi lại khi lập bill. AI chỉ chọn mã.
+_CLARIFY = {
+    "total": "Tổng tiền của bill là bao nhiêu?",
+    "payer": "Ai là người phải trả? Nhập tên giúp mình nhé.",
+    "conflict": "Các phần chưa khớp nhau. Nói lại tổng tiền và phần của từng người giúp mình nhé.",
+    "unclear": "Nhập tên bill, tổng tiền và ít nhất một người trả. Bạn có thể dùng câu mẫu bên dưới.",
+}
+
+
+def _grounded(label: str, text: str, fallback: str) -> str:
+    """Tên bill và khoản chi chỉ gồm các từ người dùng đã nói. Nếu không thì dùng tên mặc định."""
+    words = re.findall(r"\w+", fold(label))
+    return label.strip() if words and set(words) <= set(re.findall(r"\w+", fold(text))) else fallback
+
+
 def draft_split(db: Database, agent: Agent, account: Account, body: AgentSplitIn) -> AgentSplitOut:
     plan, provider = agent.parse_split(body.text)
     if plan.clarification:
-        raise _unclear(plan.clarification)
+        raise _unclear(_CLARIFY[plan.clarification])
+    by_rules = provider == agent.rules.name
 
     with db.read() as conn:
         # Viết khác hoa thường thì dùng đúng tên trong database, để không tạo thêm người mới.
@@ -101,41 +118,57 @@ def draft_split(db: Database, agent: Agent, account: Account, body: AgentSplitIn
                     amount=amounts[nfc(name).casefold()], paid=same_name(name, owner) or same_name(name, account.name))
         for index, name in enumerate(members)
     ]
-    note = " · ".join(f"{item.name} {money(item.amount)}" for item in plan.items) if len(plan.items) > 1 else None
-    return AgentSplitOut(title=plan.title.strip(), owner=owner, total=sum(item.amount for item in plan.items),
+    names = [item.name if by_rules else _grounded(item.name, body.text, f"Khoản {index}") for index, item in enumerate(plan.items, 1)]
+    note = " · ".join(f"{name} {money(item.amount)}" for name, item in zip(names, plan.items, strict=True)) if len(names) > 1 else None
+    title = plan.title.strip() if by_rules else _grounded(plan.title, body.text, "Thu tiền" if len(members) == 1 else "Bill nhóm")
+    return AgentSplitOut(title=title, owner=owner, total=sum(item.amount for item in plan.items),
                          people=people, note=note, provider=provider)
 
 
+# Yêu cầu làm việc, không phải câu hỏi về dữ liệu. Mỗi việc có bước kiểm tra quyền riêng.
+_ACTIONS = (QuestionKind.CREATE_BILL, QuestionKind.TRANSFER, QuestionKind.READ_QR)
+
+
 def answer(db: Database, agent: Agent, account: Account, body: AgentMessageIn) -> AgentMessageOut:
+    """AI chỉ phân loại câu. Mọi chữ hiện ra đều do code viết, từ dữ liệu của tài khoản đang dùng hoặc từ help_answers.py."""
     question, provider = agent.parse_question(body.text, body.history)  # gọi AI trước khi mở transaction
-    link = None
+    kind, link, topic = question.kind, None, None
+    if kind == QuestionKind.OTHER and provider == agent.rules.name and question.topic == Topic.UNCLEAR:
+        # Bộ luật không biết tên người hỏi, nên thử lại với "tôi", ví dụ hỏi "ai nợ Lan" trên máy Lan.
+        own = re.sub(rf"(?<!\w){re.escape(name_key(account.name))}(?!\w)", "tôi", nfc(body.text).lower())
+        question = agent.rules.parse_question(own)
+        # Chỉ dùng cho câu hỏi về dữ liệu, không biến câu này thành yêu cầu chuyển tiền hay tạo bill.
+        kind = question.kind if question.kind not in _ACTIONS else QuestionKind.OTHER
+    if kind == QuestionKind.STATS:
+        kind = one_side(body.text) or kind  # "thống kê khoản cần trả" thì không trả lời thêm khoản cần thu
     with db.read() as conn:
-        wallet = summarize(conn, account)
-        if question.kind == QuestionKind.BILL_LINK:
+        if kind not in _ACTIONS and wallet_answers.asks_about_others(conn, account, question, body.text):
+            kind, question = QuestionKind.OTHER, question.model_copy(update={"topic": Topic.OTHER_ACCOUNT})
+        earlier = [turn.text for turn in body.history if turn.role == "user"]
+        wanted = wallet_answers.read_filter(conn, account, question, body.text, earlier, provider == agent.rules.name)
+        if kind == QuestionKind.BILL_LINK:
             created = bills.created_by(conn, account.id)
-            if created:
-                link = share_path(created[-1].id)
-                reply = "Đây là link bill của bạn. " + created[-1].title
+            found = wallet_answers.find_bills(conn, account, wanted.titles) if wanted.titles else created[-1:]
+            if len(found) > 1:
+                reply = wallet_answers.same_title(found)
+            elif found:
+                link = share_path(found[0].id)
+                reply = "Đây là link bill của bạn. " + found[0].title
+            elif wanted.titles:
+                reply = f"Mình không thấy bill nào do bạn tạo có tên {', '.join(wanted.titles)}."
             else:
                 reply = "Bạn chưa có bill vừa tạo."
-        elif question.kind == QuestionKind.READ_QR:
+        elif kind == QuestionKind.READ_QR:
             reply = "Mình chưa thấy mã QR trên màn hình này. Bạn mở màn hình có mã QR rồi gọi mình lại nhé."
-        elif question.kind == QuestionKind.CREATE_BILL:
+        elif kind == QuestionKind.CREATE_BILL:
             # Khay Agent tiếp tục gọi /agent/split để lập bản nháp. Ở đây không lưu gì.
             reply = "Mình sẽ lập bản nháp để bạn kiểm tra trước khi tạo bill."
-        elif question.kind == QuestionKind.TRANSFER:
+        elif kind == QuestionKind.TRANSFER:
             # Khay có QR tự chuyển câu này sang bước kiểm tra giao dịch. Ở đây không tạo giao dịch nào.
             reply = "Hãy mở màn hình có mã QR rồi nhắn lại, hoặc mở ví Pay Agent và bấm Chuyển tiền."
-        elif question.kind == QuestionKind.RECEIVABLES:
-            reply = (f"Bạn còn cần thu {money(wallet.incoming)} từ các phần chưa thanh toán." if wallet.incoming
-                     else "Hiện chưa có khoản nào cần thu.")
-        elif question.kind == QuestionKind.DEBTS:
-            saved = sorted(debts.open_for(conn, account.id), key=SORTS["recent"])
-            recipients = list(dict.fromkeys(debt.recipient for debt in saved))
-            reply = (f"Bạn cần trả {', '.join(recipients)}, tổng {money(wallet.outgoing)}." if recipients
-                     else "Hiện chưa có khoản nào cần trả.")
-        elif question.kind == QuestionKind.STATS:
-            reply = f"Cần thu {money(wallet.incoming)} · Cần trả {money(wallet.outgoing)}."
+        elif kind == QuestionKind.OTHER:
+            topic = question.topic
+            reply = ANSWERS[topic]
         else:
-            reply = question.reply or "Bạn có thể hỏi ai còn nợ mình, mình đang nợ ai hoặc xem thống kê."
-    return AgentMessageOut(kind=question.kind, reply=reply, link=link, provider=provider)
+            reply = wallet_answers.write(conn, account, kind, wanted)
+    return AgentMessageOut(kind=kind, topic=topic, reply=reply, link=link, provider=provider)

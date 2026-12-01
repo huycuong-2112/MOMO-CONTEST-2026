@@ -3,13 +3,13 @@
 Tài liệu: https://console.groq.com/docs/structured-outputs
 """
 import json
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import Any
 
 import httpx
 
 from ...config import Settings
-from ..types import ChatTurn, QuestionKind
+from ..types import ChatTurn, Missing, Order, Period, QuestionKind, Topic
 from .base import ProviderError, load_prompt
 
 # Địa chỉ cố định để API key không bị gửi nhầm sang máy chủ khác.
@@ -29,15 +29,23 @@ def _array(items: dict[str, Any]) -> dict[str, Any]:
     return {"type": "array", "items": items}
 
 
+def _choice(values: Iterable[str]) -> dict[str, Any]:
+    return {"type": "string", "enum": [str(value) for value in values]}
+
+
 _TEXT, _INTEGER = {"type": "string"}, {"type": "integer"}
 PAYMENT = _object(wants_transfer={"type": "boolean"}, amount={"type": ["integer", "null"]})
 SPLIT = _object(
     title=_TEXT, members=_array(_TEXT), without_me={"type": "boolean"},
     items=_array(_object(name=_TEXT, amount=_INTEGER, participants=_array(_object(
         name=_TEXT, weight=_INTEGER, amount={"type": ["integer", "null"]})))),
-    clarification={"type": ["string", "null"]},
+    clarification=_choice(("none", "total", "payer", "conflict", "unclear")),
 )
-QUESTION = _object(kind={"type": "string", "enum": [kind.value for kind in QuestionKind]}, reply={"type": ["string", "null"]})
+# Không có trường chữ tự do nào để viết câu trả lời. people và titles chỉ được dùng khi có trong câu người dùng nói.
+QUESTION = _object(
+    kind=_choice(QuestionKind), topic=_choice(Topic), people=_array(_TEXT), titles=_array(_TEXT), period=_choice(Period),
+    order=_choice(Order), limit={"type": ["integer", "null"]}, missing=_array(_choice(Missing)),
+)
 
 
 class GroqProvider:
@@ -102,7 +110,7 @@ class GroqProvider:
         return self._complete("payment.v1", PAYMENT, text)
 
     def parse_split(self, text: str) -> dict[str, Any]:
-        return self._complete("split.v4", SPLIT, text)
+        return self._complete("split.v5", SPLIT, text)
 
     def parse_question(self, text: str, history: Sequence[ChatTurn] = ()) -> dict[str, Any]:
-        return self._complete("chat.v4", QUESTION, text, history)
+        return self._complete("chat.v6", QUESTION, text, history)
