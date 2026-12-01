@@ -11,7 +11,7 @@ from ..repositories.bills import Bill
 from ..schemas.api import PrepareExternalIn, PrepareIn, PrepareManualIn, PreparedPayment, QrInfo, Receipt
 from ..textutil import find_amounts, fold, money, nfc
 from . import directory, vietqr
-from .bills import link_account, payment_for, require_bill, require_share
+from .bills import is_unlinked_namesake, link_payer, payment_for, require_bill, require_share
 from .reconcile import apply_payment
 
 _NEGATION = re.compile(
@@ -81,7 +81,9 @@ def prepare(db: Database, agent: Agent, account: Account, body: PrepareIn) -> Pr
             memo=qr.memo, ref=qr.ref, source=body.source,
             bill_id=bill.id if bill else None, person_id=person_id if bill else None,
         )
-    return PreparedPayment(**qr.model_dump(), payment_id=payment_id, provider=provider)
+    mine = bool(bill) and (share.account_id == account.id or is_unlinked_namesake(account, share))
+    return PreparedPayment(**qr.model_dump(), payment_id=payment_id, provider=provider,
+                           share_of=share.name if bill else None, helping=True if bill and not mine else None)
 
 
 def inspect_qr(db: Database, session_id: str, payload: str, account_id: str = "") -> QrInfo:
@@ -199,7 +201,7 @@ def confirm(db: Database, account: Account, payment_id: str) -> Receipt:
             if current.balance < intent["amount"]:
                 raise AppError(409, "INSUFFICIENT_BALANCE", f"Số dư không đủ. Ví còn {money(current.balance)}.")
             if share:
-                link_account(conn, account, share)  # người khác trả giúp thì không gắn vào người đó
+                link_payer(conn, current, share)
             accounts.add_balance(conn, account.id, -intent["amount"])
             if receiver:
                 accounts.add_balance(conn, receiver, intent["amount"])

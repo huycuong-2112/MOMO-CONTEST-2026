@@ -251,11 +251,11 @@ def test_each_person_can_have_their_own_amount(make_client, mine):
     owner, result = draft(make_client, bill_plan(("tôi", mine), ("cường 1", 200_000), ("nguyên 2", 50_000)))
     assert (result["provider"], result["total"], result["owner"]) == ("groq", 300_000, "Mai")
     assert [(item["name"], item["amount"], item["paid"]) for item in result["people"]] == [
-        ("Mai", 50_000, True), ("Cường 1", 200_000, False), ("Nguyên 2", 50_000, False)]
+        ("Mai", 50_000, True), ("cường 1", 200_000, False), ("nguyên 2", 50_000, False)]  # giữ đúng tên đã nói, không dò database
     assert owner.get("/me/bills").json() == []  # mới là bản nháp
     result.pop("provider")
     assert owner.create_bill(result).status_code == 201
-    assert len(owner.control.get("/users").json()) == 4  # không tạo thêm "cường 1" viết thường
+    assert len(owner.control.get("/users").json()) == 4  # tạo bill không thêm người dùng
 
 
 @pytest.mark.parametrize("parts", [

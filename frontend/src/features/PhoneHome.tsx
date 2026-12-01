@@ -95,27 +95,37 @@ export function Notices({ back, notices, open }: { back: () => void; notices: No
   </>
 }
 
-export function Inbox({ back, open, agent, conversations = [], openChat, compose }: { back: () => void; open: () => void; agent?: () => void; conversations?: Conversation[]; openChat?: (contact: Contact) => void; compose?: () => void }) {
+/** Cho biết link bill nào sẽ được điền sẵn khi chọn người nhận. */
+export function SharingNote({ title, choose }: { title?: string; choose?: () => void }) {
+  return title === undefined ? null : <div className="card soft stack" role="note"><b>Gửi link bill {title}</b>
+    <p>Chọn người nhận. Link được điền sẵn, bạn bấm gửi thì tin mới được gửi.</p>
+    {choose && <button type="button" className="primary" onClick={choose}>Chọn người nhận</button>}</div>
+}
+
+export function Inbox({ back, open, agent, conversations, openChat, compose, sharing }: { back: () => void; open: () => void; agent: () => void; conversations: Conversation[]; openChat: (contact: Contact) => void; compose: () => void; sharing?: string }) {
   return <>
-    <AppHeader title="Tin nhắn" back={back} action={compose && <button className="icon-button" aria-label="Tin nhắn mới" title="Tin nhắn mới" onClick={compose}><Icon name="add"/></button>}/>
-    <div className="stack">{conversations.map(item => <button key={item.id} className={'conversation' + (item.unread ? ' highlighted' : '')} onClick={() => openChat?.(item)}>
+    <AppHeader title="Tin nhắn" back={back} action={<button className="icon-button" aria-label="Tin nhắn mới" title="Tin nhắn mới" onClick={compose}><Icon name="add"/></button>}/>
+    <div className="stack"><SharingNote title={sharing} choose={compose}/>{conversations.map(item => <button key={item.id} className={'conversation' + (item.unread ? ' highlighted' : '')} onClick={() => openChat(item)}>
         <span aria-hidden="true">{item.name[0]}</span><span><b>{item.name}</b><small className="preview">{item.mine && 'Bạn: '}{item.text}</small></span>
         <span className="conversation-side"><time>{new Date(item.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</time>
           {item.unread > 0 && <span className="badge" aria-label={item.unread + ' tin mới'}>{item.unread}</span>}</span></button>)}
-      <button className="conversation" aria-label="Linh" onClick={open}><span aria-hidden="true">L</span><span><b>Linh</b><small>Bạn gửi mình 85.000 ₫…</small></span><time>9:38</time></button></div>
-    {agent && <button className="agent-float" aria-label="Mở Pay Agent" onClick={agent}><Icon name="wallet"/></button>}
+      {/* Linh là đoạn chat mẫu, không có ai nhận tin, nên không hiện khi gửi link bill. */}
+      {sharing === undefined && <button className="conversation" aria-label="Linh" onClick={open}><span aria-hidden="true">L</span><span><b>Linh</b><small>Bạn gửi mình 85.000 ₫…</small></span><time>9:38</time></button>}</div>
+    <button className="agent-float" aria-label="Mở Pay Agent" onClick={agent}><Icon name="wallet"/></button>
   </>
 }
 
-export function AgentSheet({ close, children }: { close: () => void; children: React.ReactNode }) {
+/** Có `clear` thì hiện nút xóa đoạn chat cạnh nút đóng. */
+export function AgentSheet({ close, clear, busy, children }: { close: () => void; clear?: () => void; busy?: boolean; children: React.ReactNode }) {
   return <section className="agent-sheet" aria-label="Khay Pay Agent">
     <div className="handle"/><div className="split"><h4><Icon name="wallet-ink"/> Pay Agent</h4>
+      {clear && <button type="button" className="clear-chat" disabled={busy} onClick={clear}>Xóa đoạn chat</button>}
       <button className="icon-button" aria-label="Đóng Pay Agent" onClick={close}><Icon name="close"/></button></div>
     {children}
   </section>
 }
 
-export function ContextAgent({ account, name, bills, turns, setTurns, chatError, question, initialRequest, close, openBillTab, importQr }: { account: string; name: string; bills: BillActions; turns: AgentTurn[]; setTurns: (update: (items: AgentTurn[]) => AgentTurn[]) => void; chatError: string; question?: WalletQuestion; initialRequest?: string; close: () => void; openBillTab: (tab: WalletTab) => void; importQr: () => void }) {
+export function ContextAgent({ account, name, bills, turns, setTurns, chatError, question, initialRequest, hints, asked: markAsked, close, openBillTab, importQr }: { account: string; name: string; bills: BillActions; turns: AgentTurn[]; setTurns: (update: (items: AgentTurn[]) => AgentTurn[]) => void; chatError: string; question?: WalletQuestion; initialRequest?: string; hints: boolean; asked: () => void; close: () => void; openBillTab: (tab: WalletTab) => void; importQr: () => void }) {
   const [input, setInput] = useState('')
   const [pending, setPending] = useState(question ?? '')
   const request = useDemoRequest()
@@ -123,7 +133,7 @@ export function ContextAgent({ account, name, bills, turns, setTurns, chatError,
   function send(value: string) {
     const text = value.trim()
     if (!text) return
-    request.clear(); setPending(text); setInput('')
+    request.clear(); setPending(text); setInput(''); markAsked()
     void request.run(signal => demoApi.converse(text, turns, name, signal, account), turn => {
       setTurns(items => [...items, turn]); setPending('')
     }, () => { setPending(''); setInput(text) })
@@ -136,15 +146,11 @@ export function ContextAgent({ account, name, bills, turns, setTurns, chatError,
     asked.current = first
     send(first)
   }, [question, initialRequest])
-  return <AgentSheet close={close}>
+  return <AgentSheet close={close} busy={request.busy} clear={turns.length ? () => setTurns(() => []) : undefined}>
     {!turns.length && !pending && <div className="card soft"><b>Chào bạn, mình có thể giúp gì?</b><p>Dùng ô chat hoặc mic để trò chuyện, hỏi về ví hoặc tạo bill.</p></div>}
     <AgentTurns turns={turns} pending={pending} change={setTurns} bills={bills} openBillTab={openBillTab}/>
     {request.busy && <p role="status">Đang trả lời…</p>}
-    {!turns.length && !pending && <div className="stack context-actions"><button onClick={() => send('Thử QR trên màn hình này')}><Icon name="scan"/>Thử QR trên màn hình này</button><button onClick={() => send('Lấy link bill vừa tạo')}><Icon name="wallet-ink"/>Lấy link bill vừa tạo</button><button className="dark-icon" onClick={importQr}><Icon name="scan"/>Đưa ảnh QR vào</button></div>}
-    {turns.length > 0 && <div className="agent-suggestions">
-      <button className="sample" disabled={request.busy} onClick={importQr}>Đưa ảnh QR vào</button>
-      <button className="sample" disabled={request.busy} onClick={() => send('Lấy link bill vừa tạo')}>Lấy link bill vừa tạo</button>
-      <button className="sample" disabled={request.busy} onClick={() => setTurns(() => [])}>Xóa đoạn chat</button></div>}
+    {hints && !pending && <div className="stack context-actions"><button onClick={() => send('Thử QR trên màn hình này')}><Icon name="scan"/>Thử QR trên màn hình này</button><button onClick={() => send('Lấy link bill vừa tạo')}><Icon name="wallet-ink"/>Lấy link bill vừa tạo</button><button className="dark-icon" onClick={importQr}><Icon name="scan"/>Đưa ảnh QR vào</button></div>}
     <MicNote mic={mic}/>
     {(request.error || chatError) && <p role="alert" className="error">{request.error || chatError}</p>}
     <form className="compose" onSubmit={event => { event.preventDefault(); send(input) }}>

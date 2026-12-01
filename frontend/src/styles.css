@@ -208,6 +208,7 @@ button.homebar:focus-visible { outline-offset: -2px; }
 .thread-compose input { border: 0; padding: 0; font-size: 10px; }
 .thread-compose .icon-button { min-height: 20px; width: 23px; border: 0; padding: 1px; background: transparent; }
 .edit-field { align-items: center; }
+.agent-sheet .clear-chat { min-height: 28px; margin-left: auto; padding: 4px 8px; border: 0; background: transparent; color: var(--muted); font-size: 10px; font-weight: 500; white-space: nowrap; }
 .agent-suggestions { display: flex; flex-wrap: wrap; gap: 5px; } .agent-suggestions button { min-height: 26px; }
 .bill-title { font-size: 21px; line-height: 1.15; letter-spacing: -.025em; }
 .bill-summary { display: grid; gap: 7px; padding: 10px 12px; }
@@ -226,8 +227,9 @@ button.homebar:focus-visible { outline-offset: -2px; }
 .top-actions { display: flex; align-items: center; gap: 8px; }
 .top-actions button { min-height: 33px; font-size: 13px; border-radius: 12px; white-space: nowrap; }
 .page-error { margin-bottom: 12px; }
-.notice-area { position: sticky; top: 0; z-index: 3; }
-.notice { display: flex; align-items: center; gap: 4px; margin: 4px 10px 8px; padding: 4px 6px 4px 4px; background: #fff; border: 1px solid var(--accent); border-radius: 14px; box-shadow: 0 6px 16px #241d221f; }
+/* Cao 0 nên thông báo nổi trên nội dung, không đẩy nội dung xuống, và vẫn ở trên cùng khi cuộn. */
+.notice-area { position: sticky; top: 0; height: 0; z-index: 3; }
+.notice { position: absolute; top: 0; right: 0; left: 0; display: flex; align-items: center; gap: 4px; margin: 4px 10px 8px; padding: 4px 6px 4px 4px; background: #fff; border: 1px solid var(--accent); border-radius: 14px; box-shadow: 0 6px 16px #241d221f; }
 .notice-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 6px; border: 0; text-align: left; font-weight: 400; }
 .notice-open > span { display: grid; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
 .notice small { font-size: 10px; }

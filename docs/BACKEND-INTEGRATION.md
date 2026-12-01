@@ -14,10 +14,10 @@ Tài liệu này ghi yêu cầu và hợp đồng API giữa frontend và backen
 | Người dùng | Mỗi tài khoản có hồ sơ và số dư riêng. Chỉ token của phiên xem và sửa được danh sách. Tên, số điện thoại và tài khoản ngân hàng không được trùng trong phiên. Nhật ký không ghi thông tin cá nhân. Người dùng đã nhập hoặc sửa được chép sang phiên mới khi **Bắt đầu lại**. Phiên có những người này không bị dọn sau 7 ngày. |
 | Máy người dùng | Lúc đầu không bật máy nào. Danh sách lấy từ mọi người dùng trong phiên, và có thể bật nhiều máy cùng lúc. Tên giống nhau, không phân biệt hoa thường, dùng chung một tài khoản trong phiên. Tắt rồi bật lại vẫn giữ màn đang xem. Kịch bản QR và tạo bill dùng máy đang chọn, hoặc người đầu tiên nếu chưa bật máy nào. Kịch bản ghi nợ mở máy Lan, hoặc người còn nợ trong link bill. |
 | Chủ bill | Phần mang tên chủ bill hoặc tên tài khoản tạo bill thuộc về người tạo bill. Các phần còn lại thuộc về người trả. Tên của một người dùng khác không được làm chủ bill, để tiền không vào nhầm tài khoản. Bill cần ít nhất một người trả. Khi soạn bill, form và `POST /agent/split` mặc định thêm chủ bill vào danh sách chia nếu còn thiếu, trừ khi họ chọn không chia hoặc Agent lập bill thu tiền một người. Với bill nhiều người, Agent chỉ tự thêm khi các khoản chung được chia đều, nếu không thì trả `INTENT_UNCLEAR`. `POST /bills` lưu đúng danh sách được gửi lên. |
-| Gắn người trả | `POST /bills` chỉ ghi tên, trừ phần của người tạo bill. Khi ghi nợ hoặc xác nhận trả thành công, nếu phần đó chưa gắn và tên trùng với tên tài khoản (không phân biệt hoa thường), backend gắn phần đó với tài khoản và ghi `share_linked` vào nhật ký. Phần đã gắn có `linked: true`. Xem bill, chuẩn bị thanh toán hoặc trả giúp người khác thì không gắn. Tạo hoặc đổi tên người dùng cũng không tự gắn bill cũ. Bill đã lưu trước khi đổi quy tắc giữ nguyên người đã gắn. |
+| Gắn người trả | `POST /bills` chỉ ghi tên, trừ phần của người tạo bill. Tên trong bill không được so với database. Khi ghi nợ một phần chưa gắn và chưa trả, backend gắn phần đó với tài khoản, đổi tên trong bill thành tên tài khoản và ghi `share_linked` kèm `previous_name` vào nhật ký. `personId` và mã QR không đổi. Người ghi nợ trước được nhận, mỗi tài khoản nhận một phần trong một bill. Khi xác nhận trả thành công mà chưa ghi nợ, backend chỉ gắn nếu đúng tên (không phân biệt hoa thường). Phần đã gắn có `linked: true`. Xem bill, chuẩn bị thanh toán hoặc trả giúp người khác thì không gắn. Tạo hoặc đổi tên người dùng cũng không tự gắn bill cũ. Bill đã lưu trước khi đổi quy tắc giữ nguyên người đã gắn. |
 | Thông báo | Người trả chỉ nhận thông báo khi được nhắc. Loại `bill` chỉ còn ở dữ liệu cũ. Frontend hiện thông báo trong app riêng, tách khỏi tin nhắn. Mở một thông báo sẽ đánh dấu đã đọc cả các thông báo cũ hơn của cùng phần tiền. Phần đã trả đủ không còn tính là thông báo mới. Mọi thông báo đều là mô phỏng. |
 | Phạm vi dữ liệu | Dữ liệu tách riêng theo phiên. Link bill chỉ mở được trong cùng hồ sơ trình duyệt. Việc chia sẻ ra ngoài phiên chưa được hỗ trợ. |
-| Quyền ghi nợ | Mỗi phần được gắn với tài khoản có cùng tên. Tài khoản mới cũng nhận phần còn phải trả trùng tên trong bill mẫu. Lưu phần của người khác trả `SHARE_NOT_ALLOWED`. **Cần trả** chỉ hiện phần của chính tài khoản đó, nên hai khoản mẫu chỉ có trên máy Lan. Trả hộ người khác qua QR được phép. |
+| Quyền ghi nợ | Ai trừ chủ bill cũng ghi nợ được phần chưa gắn và chưa trả. Phần đã gắn với người khác, hoặc chủ bill ghi nợ phần chưa trả, trả `SHARE_NOT_ALLOWED`. Đã có một phần khác trong bill trả `SHARE_ALREADY_CLAIMED`. Chọn tên khác trong khi bill có phần chưa gắn ghi đúng tên mình trả `SHARE_NAME_EXISTS`. **Cần trả** chỉ hiện phần của chính tài khoản đó, nên hai khoản mẫu chỉ có trên máy Lan. Trả hộ người khác qua QR được phép. |
 | Xác nhận chuyển | Không dùng PIN. Bước chuẩn bị chỉ kiểm tra. Tiền mô phỏng chỉ bị trừ khi người dùng bấm **Xác nhận chuyển**. |
 | QR và giọng nói | Trình duyệt đọc QR và chuyển giọng nói thành chữ. Với QR của bill, backend đối chiếu người nhận, số tiền còn lại và nội dung. QR khác của app phải khớp hẳn một dòng trong bảng `demo_payees`, nếu không sẽ bị từ chối. |
 | QR ngoài | Trình duyệt đọc ảnh và chỉ gửi nội dung QR. Backend kiểm tra CRC, cấu trúc, ngân hàng và loại dịch vụ theo VietQR. CRC phát hiện mã bị lỗi nhưng không chứng minh người nhận đáng tin. Số tiền và nội dung có sẵn bị khóa. Giao dịch này không dùng để đối soát bill. Số thẻ chỉ lưu 4 số cuối. Backend tìm người nhận trong phiên theo cả ngân hàng và số tài khoản. Nếu có đúng một người khớp, backend dùng tên trong database và cộng tiền demo cho người đó. Trước khi chuyển, backend kiểm tra lại thông tin người nhận. `recipientVerified` luôn là `false`, vì khớp database không phải là xác minh với ngân hàng. |
@@ -60,7 +60,7 @@ Mọi đường dẫn bắt đầu bằng `/api/v1`. Trừ `POST /demo/sessions`
 | `GET /me/conversations/{userId}/messages` | 200 tin mới nhất với một người, xếp từ cũ đến mới. Tin có mã QR có thêm `qr` và `qrLabel` |
 | `POST /me/conversations/{userId}/messages` | Gửi `text` (tối đa 1.000 ký tự), `qr` hoặc cả hai. `qr` là nội dung mã, không phải ảnh. Backend kiểm tra lại và trả `QR_UNSUPPORTED` nếu không phải VietQR số tài khoản hoặc QR do app tạo. Bắt buộc có header `Idempotency-Key`. `201` khi tạo mới, `200` khi gửi lại |
 | `POST /me/conversations/{userId}/read` | Đánh dấu đã đọc các tin nhận được tới `lastId`, trả `204` |
-| `POST /payments/prepare` | Gửi `qr`, `request` và `source` (`messages`, `utilities`, `bill` hoặc `upload`), nhận thẻ xác nhận có `paymentId` |
+| `POST /payments/prepare` | Gửi `qr`, `request` và `source` (`messages`, `utilities`, `bill` hoặc `upload`), nhận thẻ xác nhận có `paymentId`. Khi trả bill, thẻ có thêm `shareOf` (tên của phần đang trả) và `helping: true` nếu đó là trả giúp |
 | `POST /payments/qr/inspect` | Gửi `payload` đọc từ ảnh. Trả `kind` là `transfer` hoặc `unsupported`, kèm thông tin ngân hàng hoặc lý do chưa hỗ trợ. Có thể có `matchedName`, `isSelf` và `nameDiffers`. Không lưu dữ liệu |
 | `POST /payments/external/prepare` | Gửi lại `payload`, có thể kèm `amount` và `memo`. Khi gửi kèm `request` (câu nói với Agent), backend kiểm tra ý định và số tiền trong câu. Nếu QR thiếu số tiền, backend lấy từ câu này và bỏ qua `amount`. Backend đọc lại QR rồi trả thẻ có `paymentId`, `bankName`, `accountNumber` và `recipientVerified: false`. `recipientMatched` luôn là `true`, vì người nhận ngoài database bị từ chối |
 | `POST /payments/request/check` | Trả `204` nếu `request` là lệnh chuyển tiền, nếu không trả `INTENT_UNCLEAR`. Dùng trước khi hỏi chọn mã QR. Không lưu dữ liệu |
@@ -88,6 +88,8 @@ Lỗi có dạng `{"code", "message"}` và có thể có thêm `field`. Ngoài c
 | `403` | `BILL_NOT_ALLOWED` | Không phải người tạo bill |
 | `403` | `SESSION_TOKEN_REQUIRED` | Cần token của phiên, token của một máy không dùng được |
 | `404` | `NOTIFICATION_NOT_FOUND` | Không có thông báo này trong tài khoản hiện tại |
+| `409` | `SHARE_ALREADY_CLAIMED` | Tài khoản đã nhận một phần khác trong bill này |
+| `409` | `SHARE_NAME_EXISTS` | Bill có phần chưa gắn ghi đúng tên tài khoản, hãy chọn phần đó |
 | `409` | `SHARE_NOT_LINKED` | Bill mới ghi tên người này, chưa biết tài khoản nào để nhắc |
 | `404` | `USER_NOT_FOUND` | Không có người dùng này trong phiên |
 | `409` | `USER_DUPLICATE` | Trùng tên, số điện thoại hoặc tài khoản ngân hàng |
@@ -241,7 +243,7 @@ Backend đã làm theo các endpoint, JSON và mã lỗi dưới đây. Frontend
 | HTTP | `code` | Hành vi |
 | --- | --- | --- |
 | `401` | `SESSION_REQUIRED` | Yêu cầu mở lại phiên demo. |
-| `403` | `SHARE_NOT_ALLOWED` | Báo phần này không thuộc tài khoản đang thử. |
+| `403` | `SHARE_NOT_ALLOWED` | Báo phần này đã thuộc về ai, hoặc chủ bill không thể ghi nợ cho mình. |
 | `404` | `BILL_NOT_FOUND` hoặc `SHARE_NOT_FOUND` | Báo bill hoặc phần tiền không còn truy cập được. |
 | `409` | `SHARE_CLOSED` | Báo phần này đã thanh toán hoặc không còn mở. |
 | `400` | `INVALID_SORT` | Giữ danh sách đang thấy và báo cách sắp xếp không hợp lệ. |
@@ -269,5 +271,5 @@ Nếu yêu cầu lỗi, hàm trả lỗi để UI hiển thị lý do tại màn
 
 - Hai máy dùng chung màn hình chính điện thoại, trang ví và khay hỏi Agent. Cần thu lấy bill do máy hiện tại tạo. Cần trả lấy danh sách lưu riêng theo tài khoản demo. Số dư, thống kê và danh sách hóa đơn lấy từ backend.
 - Bốn tiện ích ví trên trang chủ được minh họa như trong Figma.
-- Luồng chia sẻ tạo và sao chép link rồi mô phỏng bấm Dán và Gửi trong Tin nhắn của Linh. Luồng nhắc trả có màn xác nhận trước khi gọi API. Backend lưu số lần nhắc, còn việc gửi tin và nhắc trả là mô phỏng.
+- Sau khi sao chép link bill, **Mở Tin nhắn** mở app Tin nhắn thật. Chọn người nhận thì link được điền sẵn, và tin chỉ được gửi qua API tin nhắn khi người dùng bấm gửi. Luồng nhắc trả có màn xác nhận trước khi gọi API. Backend lưu số lần nhắc và thông báo trong phiên demo, không gửi ra ngoài app.
 - Các trạng thái Figma dùng chung thành phần, ví dụ khay Agent đổi phản hồi tùy màn hiện tại và danh sách Cần trả đổi cách sắp xếp. Mỗi biến thể thiết kế có thể dùng chung một màn React.

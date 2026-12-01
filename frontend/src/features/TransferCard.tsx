@@ -8,6 +8,11 @@ export function RecipientNote({ transfer }: { transfer: PreparedPayment }) {
   return transfer.recipientMatched ? <small>✓ Khớp với database demo, chưa xác minh với ngân hàng.</small> : null
 }
 
+/** Trả bill thì ghi rõ đang trả phần của ai, để không trả nhầm phần của người khác. */
+export function ShareLine({ transfer: { shareOf, helping } }: { transfer: PreparedPayment }) {
+  return shareOf ? <p>Trả phần của <b>{shareOf} {helping ? '(trả giúp)' : '(bạn)'}</b></p> : null
+}
+
 /** Ghi rõ khi câu lệnh được AI hiểu. Giao dịch vẫn do app kiểm tra. */
 export function ProviderNote({ transfer: { provider } }: { transfer: PreparedPayment }) {
   if (!provider || provider === 'rules' || provider === 'code') return null
@@ -24,7 +29,7 @@ export function TransferCard({ account, transfer, again, reset, edit }: { accoun
   }
   return <>
     <div className="card soft receipt"><h4 className={paid ? 'success' : ''}>{paid ? '✓ Đã chuyển tiền' : 'Xác nhận chuyển khoản'}</h4>
-      <p>Người nhận <b>{transfer.to}</b></p>
+      <p>Người nhận <b>{transfer.to}</b></p><ShareLine transfer={transfer}/>
       {transfer.bankName && <><p>Ngân hàng <b>{transfer.bankName}</b></p><p>Số tài khoản/thẻ <b>{transfer.accountNumber}</b></p></>}
       <p>Số tiền <b>{money(transfer.amount)}</b></p><p>Nội dung <b>{transfer.memo}</b></p>
       <RecipientNote transfer={transfer}/>

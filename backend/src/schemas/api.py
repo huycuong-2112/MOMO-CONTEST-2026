@@ -337,6 +337,9 @@ class BankDetails(PaymentData):
 class PreparedPayment(BankDetails):
     payment_id: str
     provider: str
+    # Chỉ có khi trả bill: tên của phần đang trả, và có phải trả giúp người khác không.
+    share_of: str | None = None
+    helping: Literal[True] | None = None
 
 
 class Receipt(BankDetails):

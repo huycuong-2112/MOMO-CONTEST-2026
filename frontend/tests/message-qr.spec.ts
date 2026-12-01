@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { drag, png, toggleUser, vietQr } from './helpers'
+import { chooseQr, drag, png, scannedQrs, toggleUser, vietQr } from './helpers'
 
 // Mọi QR ở đây là dữ liệu giả.
 const phone = (page: Page, name: string) => page.getByRole('region', { name: 'Máy ' + name, exact: true })
@@ -192,8 +192,11 @@ test('the chat bubble reads the visible QR, can cancel, and pays after confirmat
   await expect(seen(mai)).toHaveCount(0) // chưa yêu cầu thì chưa quét
   await expect(mai.getByRole('textbox', { name: 'Nhắn cho Lan' })).toBeHidden()
   await say(mai, 'Chuyển 30k')
+  await chooseQr(mai)
   await expect(mai.locator('.agent-reply').last()).toContainText('QR ghi 20.000 ₫')
   await say(mai, 'Chuyển tiền theo mã QR này')
+  await expect(mai.locator('.agent-reply').last()).toContainText('Mình thấy 1 mã QR trên màn hình')
+  await chooseQr(mai)
   const card = mai.locator('.receipt')
   await expect(card).toContainText('Người nhận Lan')
   await expect(card).toContainText('MB Bank')
@@ -203,7 +206,7 @@ test('the chat bubble reads the visible QR, can cancel, and pays after confirmat
   await card.getByRole('button', { name: 'Hủy' }).click()
   await expect(card).toHaveCount(0)
   await expect(mai.getByText('Đã hủy thẻ này. Chưa có tiền nào được chuyển.')).toBeVisible()
-  await say(mai, 'Chuyển tiền')
+  await scannedQrs(mai).click() // mã vẫn còn trong khay, bấm lại được
   await card.getByRole('button', { name: 'Xác nhận chuyển' }).click()
   await expect(card).toContainText('✓ Đã chuyển tiền')
   await mai.getByRole('button', { name: 'Đóng Pay Agent' }).click()
@@ -217,6 +220,7 @@ test('the chat bubble reads the visible QR, can cancel, and pays after confirmat
   // Người gửi cũng thấy bong bóng, nhưng không tự chuyển cho mình được.
   await bubble(lan).click()
   await say(lan, 'Chuyển tiền')
+  await chooseQr(lan)
   await expect(lan.locator('.agent-reply').last()).toContainText('Đây là tài khoản của bạn')
 })
 
@@ -228,12 +232,15 @@ test('the agent asks for a missing amount and accepts a refusal', async ({ page 
   await bubble(mai).click()
   const question = mai.getByText('QR này chưa có số tiền. Bạn muốn chuyển bao nhiêu?')
   await say(mai, 'Chuyển tiền')
+  await chooseQr(mai)
   await expect(question).toBeVisible()
   await expect(mai.locator('.receipt')).toHaveCount(0)
   await say(mai, 'thôi không chuyển 50k nữa')
   await expect(mai.locator('.agent-reply').last()).toContainText('không tạo bill hay giao dịch nào')
   await expect(mai.locator('.receipt')).toHaveCount(0)
   await say(mai, 'Chuyển tiền')
+  await expect(mai.locator('.agent-reply').last()).toContainText('Mình thấy 1 mã QR trên màn hình')
+  await chooseQr(mai)
   await expect(question).toHaveCount(2)
   await say(mai, '50000')
   await expect(mai.locator('.receipt')).toContainText('50.000 ₫')
@@ -250,7 +257,7 @@ test('with two visible QRs the agent waits for a choice', async ({ page }, info)
   const choices = seen(mai)
   await say(mai, 'Chuyển tiền')
   await expect(choices.getByRole('button')).toHaveCount(2)
-  await expect(mai.getByText('Mình thấy 2 mã QR. Bạn muốn dùng mã nào?')).toBeVisible()
+  await expect(mai.getByText('Mình thấy 2 mã QR trên màn hình. Bấm vào mã bạn muốn dùng.')).toBeVisible()
   await expect(mai.locator('.receipt')).toHaveCount(0)
   await mai.screenshot({ path: info.outputPath('choice.png'), animations: 'disabled' })
   await choices.getByRole('button', { name: /DEMO000003/ }).click()
@@ -314,8 +321,11 @@ for (const way of ['câu nhập tay', 'nút có sẵn']) {
     expect(aiCalls.map(url => new URL(url).pathname)).toEqual(way === 'câu nhập tay' ? ['/api/v1/agent/messages'] : [])
     await page.mouse.move(0, 0)
     await page.screenshot({ path: info.outputPath('scanned.png'), animations: 'disabled' })
-    if (way === 'câu nhập tay') await say(lan, 'Chuyển tiền')
-    else await seen(lan).getByRole('button').click()
+    if (way === 'câu nhập tay') {
+      await say(lan, 'Chuyển tiền') // đã quét rồi vẫn phải bấm chọn mã
+      await expect(lan.locator('.agent-reply').last()).toContainText('Mình thấy 1 mã QR trên màn hình')
+    }
+    await chooseQr(lan)
     await lan.getByRole('button', { name: 'Xác nhận chuyển' }).click()
     await expect(lan.locator('.receipt')).toContainText('✓ Đã chuyển tiền')
   })
@@ -403,7 +413,17 @@ test('transfers use the scanned code and an amount reply stays with it', async (
   await say(lan, scanText)
   await expect(seen(lan).getByRole('button')).toHaveCount(1)
   await sendQr(mai, hungQr)
-  await say(lan, 'Chuyển tiền') // vẫn là mã đang hiện trong khay, không phải mã mới của Hùng
+  // Lệnh mới quét lại những gì đang hiện, không dùng mã của lần quét trước. Mã mới của Hùng không tự được chọn.
+  await expect(lan.locator('.message-qr-image img')).toHaveCount(2)
+  await lan.locator('.phone-screen').evaluate(element => { element.scrollTop = element.scrollHeight })
+  await say(lan, 'Chuyển tiền')
+  await expect(scannedQrs(lan)).toHaveText([/DEMO000003/])
+  await expect(lan.locator('.receipt')).toHaveCount(0)
+  await lan.locator('.phone-screen').evaluate(element => { element.scrollTop = 0 })
+  await say(lan, 'Chuyển tiền')
+  await expect(scannedQrs(lan)).toHaveText([/DEMO000001/, /DEMO000003/]) // ở đầu màn hình thấy đủ cả hai mã
+  await expect(lan.locator('.receipt')).toHaveCount(0)
+  await scannedQrs(lan).first().click()
   await expect(lan.getByText('QR này chưa có số tiền. Bạn muốn chuyển bao nhiêu?')).toBeVisible()
   await say(lan, '50k')
   await expect(lan.locator('.receipt')).toContainText('Người nhận Mai')

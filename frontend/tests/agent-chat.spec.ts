@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { toggleUser } from './helpers'
+import { chooseQr, toggleUser } from './helpers'
 
 type Body = { text: string; history: { role: string; text: string }[] }
 const mai = (page: Page) => page.getByRole('region', { name: 'Máy Mai', exact: true })
@@ -66,6 +66,8 @@ test('the tray on a QR screen can chat and still prepares a transfer', async ({ 
   await say(page, 'Bạn thấy QR nào?')
   await expect(mai(page).locator(".screen-qrs button")).toHaveText(["Điện nước An Bình · 428.000 ₫"])
   await say(page, 'Chuyển 90k')
+  await expect(mai(page).locator('.agent-reply').last()).toContainText('Mình thấy 1 mã QR trên màn hình')
+  await chooseQr(mai(page))
   // Sai số tiền thì Agent giải thích trong chat, không hiện lỗi đỏ và không tạo thẻ.
   await expect(mai(page).locator('.agent-reply').last()).toContainText('QR ghi 428.000 ₫, nhưng mình hiểu bạn muốn chuyển 90.000 ₫')
   await expect(mai(page).getByRole('alert')).toHaveCount(0)
@@ -75,6 +77,8 @@ test('the tray on a QR screen can chat and still prepares a transfer', async ({ 
   await page.screenshot({ path: info.outputPath('wrong-amount.png'), animations: 'disabled' })
   expect(bodies).toHaveLength(4)
   await say(page, 'Chuyển tiền')
+  await expect(mai(page).locator('.agent-reply').last()).toContainText('Mình thấy 1 mã QR trên màn hình')
+  await chooseQr(mai(page))
   await expect(mai(page).locator('.receipt')).toContainText('Xác nhận chuyển khoản')
   expect(bodies).toHaveLength(5)
 })
@@ -162,5 +166,6 @@ test('the transfer card says when Groq understood the request', async ({ page })
   await mai(page).getByRole('button', { name: 'Tiền điện nước' }).click()
   await mai(page).getByRole('button', { name: 'Mở Pay Agent' }).click()
   await say(page, 'Chuyển tiền')
+  await chooseQr(mai(page))
   await expect(mai(page).locator('.receipt')).toContainText('Hiểu yêu cầu bằng Groq. Giao dịch do app kiểm tra.')
 })

@@ -66,7 +66,7 @@ Cập nhật ngày 01/12/2026, cho code trong cùng commit với báo cáo này.
 
 | Mã | Mức | Trạng thái | Đã có | Còn thiếu | Bằng chứng |
 | --- | --- | --- | --- | --- | --- |
-| DEBT-01 | P0 | ✅ | Ghi nợ lặp lại hoặc tải lại trang vẫn chỉ có một thẻ, mở đúng phần. Không ghi nợ được phần của người khác. Phần mới ghi tên chỉ người đúng tên mới ghi nợ được. | — | `acceptance.spec.ts`, `demo.spec.ts`, `test_bills_and_debts.py` |
+| DEBT-01 | P0 | ✅ | Ghi nợ lặp lại hoặc tải lại trang vẫn chỉ có một thẻ, mở đúng phần. Không ghi nợ được phần đã có người nhận. Phần chưa có người nhận thuộc về người ghi nợ trước, và tên trong bill đổi theo. Mỗi người nhận một phần trong một bill. | — | `acceptance.spec.ts`, `demo.spec.ts`, `feedback.spec.ts`, `test_bills_and_debts.py`, `test_payers.py` |
 | DEBT-02 | P0 | ✅ | Trả từ thẻ **Cần trả** thì Owner thấy đã trả, Payer hết nợ và câu trả lời của Agent cập nhật. Gửi lại không tính hai lần. | — | `acceptance.spec.ts`, `test_payments.py` |
 | DEBT-03 | P1 | ✅ | Ba cách sắp xếp hoạt động đúng. Nhắc đúng người, số lần nhắc tăng. Không nhắc được khoản đã trả hoặc phần mới ghi tên. | — | `demo.spec.ts`, `test_payers.py`, `test_payments.py` |
 | UX-01 | P0 | 🟡 | Có cột tiến trình, trạng thái đang xử lý và thông báo lỗi. | Các bước do **giao diện cập nhật**, chưa theo từng bước thật của backend. Chưa có đủ chuỗi trạng thái theo AC trong chat. | `demo.spec.ts` (một phần) |
@@ -96,19 +96,25 @@ Kịch bản 1 và 2 được chạy trong `frontend/tests/acceptance.spec.ts`. 
 | `6b90620` | Tạo bill trong chat, mic Groq, lưu đoạn chat, Trình duyệt trong máy, từ chối người lạ, test theo kịch bản của AC và bản đầu của báo cáo này |
 | `3f0b2c6` | Bill thu tiền một người, theo phản hồi của Cường |
 | `a12a8c1` | Bill chỉ ghi tên, hóa đơn mở trên web, giữ nguyên chat, tách Thông báo, khung chat chỉ có nút gửi |
-| Commit chứa bản báo cáo này | Chặn chủ bill tự trả, giữ bong bóng sau khi trả, nút Thử QR gửi luôn. Agent chỉ trả lời bằng dữ liệu của người dùng máy, có thời gian, và không hiện chữ do Groq tự viết |
+| `07e1655` | Chặn chủ bill tự trả, giữ bong bóng sau khi trả, nút Thử QR gửi luôn. Agent chỉ trả lời bằng dữ liệu của người dùng máy, có thời gian, và không hiện chữ do Groq tự viết |
+| Commit chứa bản báo cáo này | Gửi link bill bằng app Tin nhắn thật, thông báo nổi trên màn hình, gợi ý chat chỉ hiện lần đầu, ghi nợ thì tên trong bill đổi theo người nhận, luôn chọn QR trước khi hiện thẻ |
 
 **Các phần mới nhất:**
 
+- **Luôn chọn QR:** mọi yêu cầu chuyển tiền trong khay Agent đều quét những gì đang hiện rồi chờ bấm chọn mã, kể cả khi chỉ có một mã. Trước đây, ở màn có sẵn QR, app dùng luôn mã của màn đó dù mã đã bị cuộn khuất. Khi trả bill, thẻ và biên lai ghi rõ trả phần của ai, ví dụ "Lan (trả giúp)". Nếu mất mạng lúc chọn mã thì chỉ cần bấm lại, app vẫn nhớ câu lệnh.
+- **Nhận phần khi ghi nợ:** bill là danh sách tên tự do. Ai bấm **Ghi nợ** ở phần chưa có người nhận và chưa trả thì nhận phần đó, và tên trong bill đổi theo. Ví dụ, Hương Mai ghi nợ phần "Mai" thì máy chủ bill tự đổi thành "Hương Mai" và nhắc trả được. Hai người cùng bấm thì chỉ một người được nhận. Mỗi người chỉ nhận một phần trong một bill. Nếu bill có phần ghi đúng tên mình thì phải chọn phần đó. Trả tiền khác tên mà chưa ghi nợ vẫn là trả giúp. **Chưa có cách hủy khi nhận nhầm phần.**
+- **Gợi ý trong khay Agent:** chỉ hiện ở lần đầu mở khay trên mỗi máy, và ẩn khi gửi tin đầu tiên hoặc đóng khay. Tải lại trang hay xóa đoạn chat không làm gợi ý hiện lại, **Bắt đầu lại** thì có. Trạng thái này được lưu trong trình duyệt. Nút **Xóa đoạn chat** nằm ở đầu khay.
+- **Gửi link bill bằng Tin nhắn thật:** nút **Mở Tin nhắn** sau khi sao chép link trước đây mở một đoạn chat giả chỉ có Linh, và báo "Đã gửi" dù không gửi tin nào. Giờ nút này mở app Tin nhắn thật. Chọn người nhận thì link được điền sẵn, người dùng tự bấm gửi. Có thể gửi lần lượt cho nhiều người, tin đang soạn được giữ lại, và quay lại thì về đúng bill. Chat mẫu với Linh không hiện khi gửi link, vì không có người nhận thật.
+- **Thông báo nhắc trả:** nổi trên cùng màn hình và không đẩy nội dung xuống. Trong lúc hiện, thông báo có thể che nút phía dưới cho tới khi được bấm hoặc đóng.
 - **Groq không còn viết câu trả lời:** bản trước từng hướng dẫn mở mục "Thống kê" dù app không có. Giờ Groq chỉ phân loại câu hỏi, còn mọi câu trả lời do app viết. Các câu cũ do Groq viết vẫn còn trong đoạn chat đã lưu và có ghi chú. Bấm **Xóa đoạn chat** để xóa.
 - **Mỗi máy chỉ xem dữ liệu của người dùng máy đó:** xem được hồ sơ, số dư, giao dịch, bill mình tạo, phần của mình trong bill người khác, tin nhắn và thông báo. Hỏi dữ liệu riêng của người khác thì bị từ chối. Test cho một AI giả cố chọn sai mọi loại dữ liệu, kèm câu tự nhận là người khác hoặc admin, và không lấy được dữ liệu riêng nào. Quy tắc này áp dụng cho **Agent**. Quyền mở bill bằng link vẫn thuộc DATA-03, và bảng **Người dùng** vẫn thuộc DATA-05.
 - **Trả lời đúng phần được hỏi:** có ngày tạo bill, ngày ghi nợ, số ngày và số lần nhắc. Lọc được theo người, bill và kỳ. App không lưu hạn trả, và Agent nói rõ khi được hỏi.
 - **Chủ bill không tự trả được (phản hồi của nhóm):** backend chặn cả khi tạo thẻ lẫn khi xác nhận, và không cho ghi nợ phần chưa trả trong bill của mình. Màn hình của chủ bill không có nút **Ghi nợ** và **Trả qua Pay Agent**. Những phần đã bị tự trả trước bản này vẫn giữ trạng thái đã trả.
 - **Bong bóng Agent sau khi trả:** vẫn hiện ở màn phần tiền. Khay đang mở vẫn trò chuyện tiếp được và không tạo giao dịch lần hai.
-- **Thử QR trên màn hình này:** gửi luôn như tự nhắn. Vẫn phải bấm **Xác nhận chuyển**.
+- **Thử QR trên màn hình này:** gửi luôn như tự nhắn. Vẫn phải chọn mã rồi bấm **Xác nhận chuyển**.
 - **Hỏi về ví linh hoạt hơn:** nêu từng người nợ, từng khoản cần trả, số dư và giao dịch gần đây. Hỏi được về một người cụ thể, và hiểu các cách nói như "ai đang nợ tui". Groq có ngữ cảnh cho câu hỏi nối tiếp nhưng không nhận số liệu.
 - **Agent tự giải thích:** nếu số tiền trong câu khác QR, Agent nêu cả hai số trong chat và không tạo giao dịch. Các lý do từ chối khi tạo thẻ, như người nhận không hợp lệ hay phần đã trả, cũng được trả lời trong chat.
-- **Bill chỉ ghi tên:** tạo bill không tự tìm hay tạo người dùng và không gửi thông báo. Phần tiền chỉ được gắn khi tài khoản **đúng tên** ghi nợ hoặc trả thành công. Chỉ nhắc được người đã ghi nợ.
+- **Bill chỉ ghi tên:** tạo bill không tự tìm hay tạo người dùng và không gửi thông báo. Tên trong bill không được so với database. Quy tắc gắn người trả nằm ở mục **Nhận phần khi ghi nợ**.
 - **Hóa đơn trên web:** mọi link bill bấm trong máy đều mở bằng **Trình duyệt** của máy. Chọn tên, xem QR, ghi nợ và trả tiền đều ở trang này. Không còn link nào trong máy làm tải lại cả trang demo.
 - **Giữ nguyên chat:** mở hóa đơn, thông báo hoặc **Xem bill** từ chat rồi quay lại vẫn về đúng đoạn chat, vẫn còn tin đang soạn, QR đính kèm và chỗ đang đọc. Nếu khay Agent đang mở thì khay cũng mở lại. Tải lại cả trang sẽ mất phần chưa gửi.
 - **Tách Thông báo khỏi Tin nhắn:** hai app riêng, mỗi app có số chưa đọc riêng. Nút bật máy hiện tổng.
@@ -132,8 +138,8 @@ Kịch bản 1 và 2 được chạy trong `frontend/tests/acceptance.spec.ts`. 
 
 | Nhóm | Kết quả ngày 01/12/2026 |
 | --- | --- |
-| Backend (`pytest`) | **451/451 đạt** |
-| Trình duyệt (Playwright, Chromium) | **166/166 đạt** |
+| Backend (`pytest`) | **456/456 đạt** |
+| Trình duyệt (Playwright, Chromium) | **182/182 đạt** (một test được sửa sau lần chạy toàn bộ, rồi chạy lại cả file đó) |
 | Kiểm tra kiểu TypeScript | Đạt |
 | Nâng cấp database đến bản `009` | Chạy thử trên **bản sao** database đang dùng. Dữ liệu cũ giữ nguyên |
 
@@ -163,7 +169,6 @@ Xem [README](../README.md) để cài đặt và chạy. Muốn dùng Groq, xem 
 ## 8. Nhóm cần chốt
 
 - **Link bill (cần chốt trước):** bill chỉ ghi tên thì hệ thống chưa biết ai là người trả cho tới khi họ ghi nợ hoặc trả tiền, nên họ phải xem được link trước đó. Quy tắc này **mâu thuẫn với DATA-03** nếu DATA-03 chỉ cho người đã có trong bill xem. Nhóm cần chọn: ai có link cũng xem được, hay kiểm tra theo tên tài khoản? Nếu ai có link cũng xem được thì hiện thông tin gì?
-- **Đúng tên:** hiện phải trùng cả tên, không phân biệt hoa thường. Bill ghi "Nguyên" thì tài khoản "Nguyên 2" không ghi nợ được. Có cho người dùng tự xác nhận khi tên chỉ gần giống không?
 - **Nợ và thống kê:** tổng cần trả tính mọi phần chưa trả hay chỉ khoản đã ghi nợ? Hiện app dùng giờ Việt Nam, gồm hôm nay, tuần này, tháng này và tháng trước. Nhóm có đồng ý không?
 - **Admin:** ai có quyền và được làm gì? Giám khảo có được dùng bảng **Người dùng** không?
 - **Ảnh màn hình:** cách ghép các hình đang hiện có đủ cho QR-01 không, hay phải chụp toàn bộ vùng màn hình?

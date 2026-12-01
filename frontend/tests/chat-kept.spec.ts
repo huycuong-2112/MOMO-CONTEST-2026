@@ -44,7 +44,7 @@ test('a bill link opens on the web and going back keeps the whole chat', async (
 
   await expect(lan.getByRole('heading', { name: 'Trình duyệt' })).toBeVisible()
   await expect(lan.getByRole('textbox', { name: 'Địa chỉ trang web' })).toHaveValue(link)
-  await expect(web(lan)).toContainText('Chọn tên của bạn')
+  await expect(web(lan)).toContainText('Chọn phần của bạn')
   await expect(web(lan)).not.toContainText('Bạn là')
   await page.mouse.move(0, 0)
   await page.screenshot({ path: info.outputPath('web-bill.png'), animations: 'disabled' })
@@ -52,7 +52,7 @@ test('a bill link opens on the web and going back keeps the whole chat', async (
   await expect(web(lan).locator('[data-payment-qr]')).toBeVisible()
   await page.screenshot({ path: info.outputPath('web-share.png'), animations: 'disabled' })
   await lan.getByRole('button', { name: 'Quay lại' }).click()
-  await expect(web(lan)).toContainText('Chọn tên của bạn')
+  await expect(web(lan)).toContainText('Chọn phần của bạn')
   await lan.getByRole('button', { name: 'Quay lại' }).click()
 
   await expect(box(lan, 'Mai')).toHaveValue('Đang gõ dở')

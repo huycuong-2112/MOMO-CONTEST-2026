@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { addUser, openDraft, toggleUser } from './helpers'
+import { addUser, chooseQr, openDraft, toggleUser } from './helpers'
 
 const phone = (page: Page, name: string) => page.getByRole('region', { name: 'Máy ' + name, exact: true })
 const web = (device: Locator) => device.getByRole('region', { name: 'Trang web' })
@@ -36,7 +36,7 @@ test('a copied bill link is pasted, opened and paid on another phone', async ({ 
   await page.screenshot({ path: info.outputPath('browser-start.png'), animations: 'disabled' })
   await lan.getByRole('button', { name: 'Dán link và mở' }).click()
   await expect(lan.getByRole('textbox', { name: 'Địa chỉ trang web' })).toHaveValue(link)
-  await expect(web(lan)).toContainText('Chọn tên của bạn')
+  await expect(web(lan)).toContainText('Chọn phần của bạn')
   await expect(web(lan)).not.toContainText('Phần của bạn') // chưa đoán người xem là ai
   const mine = web(lan).locator('li').filter({ hasText: 'Lan' })
   const other = web(lan).locator('li').filter({ hasText: 'Minh' })
@@ -50,6 +50,7 @@ test('a copied bill link is pasted, opened and paid on another phone', async ({ 
   await page.screenshot({ path: info.outputPath('browser-share.png'), animations: 'disabled' })
   await lan.getByRole('button', { name: 'Trả qua Pay Agent' }).click()
   await lan.getByRole('button', { name: 'Thử QR trên màn hình này' }).click()
+  await chooseQr(lan)
   await lan.getByRole('button', { name: 'Xác nhận chuyển' }).click()
   await expect(lan.locator('.receipt')).toContainText('✓ Đã chuyển tiền')
   await lan.getByRole('button', { name: 'Đóng Pay Agent' }).click()
@@ -67,9 +68,8 @@ test('the page depends on who opens it', async ({ page }) => {
   await expect(web(hung)).not.toContainText('Bạn là')
   await expect(web(hung).getByRole('button', { name: 'Quản lý bill' })).toHaveCount(0)
   await web(hung).getByRole('button', { name: /^Lan 120/ }).click()
-  await expect(web(hung)).toContainText('Phần này ghi tên Lan, khác tên tài khoản Hùng')
-  await web(hung).getByRole('button', { name: 'Ghi nợ', exact: true }).click()
-  await expect(hung.getByRole('alert')).toContainText('Phần này không thuộc tài khoản đang thử')
+  await expect(web(hung)).toContainText('Tên trong bill sẽ đổi từ Lan thành Hùng')
+  await expect(web(hung).getByRole('button', { name: 'Ghi nợ', exact: true })).toBeVisible()
   const mai = await openBrowser(page, 'Mai')
   await visit(mai, link)
   await expect(web(mai)).toContainText('Bạn là Owner của bill này')

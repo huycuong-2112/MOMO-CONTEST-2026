@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { AppHeader, Icon } from '../components/ui'
-import { AgentSheet, Inbox } from './PhoneHome'
+import { AgentSheet } from './PhoneHome'
 import { demoApi, money, newDraft, newRequestKey, ownerShares, ownName, remaining, roleText, withOwner, withPeople, type Bill, type BillDraft, type Person } from '../lib/demo'
 import { useDemoRequest } from './useDemoRequest'
 import { useLiveData } from './useLiveData'
 import { MicNote, useMic } from './useMic'
 import type { UpdateGuide } from '../routes/App'
 
-type ManagerView = 'draft' | 'review' | 'bill' | 'edit' | 'copied' | 'inbox' | 'thread' | 'remind' | 'sent'
+type ManagerView = 'draft' | 'review' | 'bill' | 'edit' | 'copied' | 'remind' | 'sent'
 type EditField = 'total' | 'title' | 'note' | 'owner' | 'occurredAt'
 const editLabels: Record<EditField,string> = { total: 'Tổng bill', title: 'Tên bill', note: 'Khoản chi · Ghi chú', owner: 'Chủ bill', occurredAt: 'Thời gian chi' }
 const voiceSample = 'Ăn tối 360.000 đồng, chia đều Mai, Lan và Minh.'
@@ -17,7 +17,7 @@ function paymentStatus(person: Person, owner: string) {
   if (person.status === 'overpaid') return '✓ Đã trả · Dư ' + money((person.paidAmount ?? person.amount) - person.amount)
   return '✓ Đã trả' + (person.name === owner ? ' · Phần của bạn' : '')
 }
-export function BillManager({ account, name, others, bill, prepared, empty, back, openLink, update }: { account: string; name: string; others: string[]; bill?: Bill; prepared?: BillDraft; empty: boolean; back: () => void; openLink: (link: string) => void; update: UpdateGuide }) {
+export function BillManager({ account, name, others, bill, prepared, empty, back, openLink, openMessages, update }: { account: string; name: string; others: string[]; bill?: Bill; prepared?: BillDraft; empty: boolean; back: () => void; openLink: (link: string) => void; openMessages: (bill: Bill, link: string) => void; update: UpdateGuide }) {
   const [view, setView] = useState<ManagerView>(bill ? 'bill' : prepared ? 'review' : 'draft')
   const [draft, setDraft] = useState<Bill>(() => bill ?? prepared?.bill ?? { ...newDraft(name, others), ...(empty ? { title: '', note: '' } : {}) })
   const [field, setField] = useState<EditField>()
@@ -25,8 +25,6 @@ export function BillManager({ account, name, others, bill, prepared, empty, back
   const [recipient, setRecipient] = useState('')
   const [adjusting, setAdjusting] = useState<string>()
   const adjustedPerson = draft.people.find(person => person.id === adjusting)
-  const [pasted, setPasted] = useState('')
-  const [shared, setShared] = useState(false)
   const [link, setLink] = useState('')
   const [linkOpen, setLinkOpen] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -49,8 +47,6 @@ export function BillManager({ account, name, others, bill, prepared, empty, back
     else if (view === 'draft' || view === 'bill') back()
     else if (view === 'review') setView('draft')
     else if (view === 'edit') { if (field) setField(undefined); else setView('review') }
-    else if (view === 'inbox') setView('copied')
-    else if (view === 'thread') setView('inbox')
     else setView('bill')
   }
   function displayField(key: EditField) {
@@ -110,26 +106,13 @@ export function BillManager({ account, name, others, bill, prepared, empty, back
       setMessage('Đã nhắc trả · Mô phỏng'); update('group', 6, 'Đã gửi thông báo mô phỏng. Chọn ' + (reminding?.name ?? 'người trả') + ' để xem trên máy của họ.')
     }, () => update('group', 5, 'Thử nhắc lại.', true))
   }
-  const screenTitle: Record<ManagerView,string> = { draft: 'Tạo bill', review: 'Kiểm tra cách chia', bill: 'Chi tiết bill', edit: 'Sửa bản nháp', copied: 'Chia sẻ link', inbox: 'Tin nhắn', thread: 'Tin nhắn', remind: 'Nhắc trả', sent: 'Đã gửi lời nhắc' }
+  const screenTitle: Record<ManagerView,string> = { draft: 'Tạo bill', review: 'Kiểm tra cách chia', bill: 'Chi tiết bill', edit: 'Sửa bản nháp', copied: 'Chia sẻ link', remind: 'Nhắc trả', sent: 'Đã gửi lời nhắc' }
   return <>
-      {view !== 'inbox' && <AppHeader title={screenTitle[view]} subtitle={view === 'thread' ? 'Linh' : undefined} back={goBack}/>}
-      {view === 'inbox' && <Inbox back={goBack} open={() => setView('thread')}/>}
+      <AppHeader title={screenTitle[view]} back={goBack}/>
       {view === 'copied' && <div className="stack">
         <div className="card soft stack"><h4 className="success">✓ Đã sao chép link</h4><b>{draft.title}</b><input aria-label="Link hóa đơn" readOnly value={link}/></div>
-        <button className="primary" onClick={() => setView('inbox')}>Mở Tin nhắn</button>
+        <button className="primary" onClick={() => openMessages(draft, link)}>Mở Tin nhắn</button>
         <button onClick={() => openLink(link)}>Mở link hóa đơn</button>
-      </div>}
-      {view === 'thread' && <div className="stack message-screen">
-        <p className="timestamp">Hôm nay, 9:38</p><p className="bubble">Bạn gửi mình 85.000 ₫ tiền cà phê nha.</p>
-        {shared ? <><div className="card soft"><b>{draft.title}</b><p>{money(draft.total)} · {draft.people.length} người</p><button onClick={() => openLink(link)}>Mở link hóa đơn</button></div><p className="success">✓ Đã gửi link cho Linh</p>
-          <button onClick={() => setView('bill')}>Về chi tiết bill</button></> :
-          <><button onClick={() => setPasted(link)}>Dán</button><form className="compose" onSubmit={event => {
-            event.preventDefault()
-            if (pasted.trim() !== link) { request.setError('Dán link của bill này để gửi cho Linh.'); return }
-            request.setError(''); setShared(true)
-          }}>
-            <input aria-label="Tin nhắn" placeholder="Tin nhắn" value={pasted} onChange={event => setPasted(event.target.value)}/>
-            <button className="icon-button" disabled={!pasted.trim()} aria-label="Gửi link"><Icon name="send"/></button></form></>}
       </div>}
       {view === 'edit' && <div className="stack">{field ? <>
         <label>{editLabels[field]}<input type={field === 'total' ? 'number' : 'text'} value={editedValue} onChange={event => setEditedValue(event.target.value)}/></label>
@@ -203,7 +186,7 @@ export function BillManager({ account, name, others, bill, prepared, empty, back
               : !person.paid && person.linked && <button className="remind" aria-label={'Nhắc trả ' + person.name} disabled={request.busy} onClick={() => { setRecipient(person.id); setView('remind') }}>Nhắc trả</button>}
           </div>
         </div>)}
-        {view === 'bill' && draft.people.some(person => !person.paid && !person.linked) && <small>Người mới ghi tên chưa gắn với tài khoản nào. Hãy gửi link cho họ. Khi họ bấm Ghi nợ, bạn sẽ nhắc trả được.</small>}
+        {view === 'bill' && draft.people.some(person => !person.paid && !person.linked) && <small>Người mới ghi tên chưa gắn với tài khoản nào. Hãy gửi link cho họ. Khi họ bấm Ghi nợ, tên sẽ đổi theo tài khoản của họ và bạn sẽ nhắc trả được.</small>}
         {view === 'review' ? <>
           {allocated !== draft.total && <p role="status" className="error">Tổng phần chia cần khớp với tổng bill.</p>}
           <button className="primary" disabled={request.busy || allocated !== draft.total || draft.total < 1} onClick={createBill}>{request.busy ? 'Đang lưu…' : 'Xác nhận tạo bill'}</button>

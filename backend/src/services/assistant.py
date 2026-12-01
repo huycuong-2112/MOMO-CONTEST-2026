@@ -52,13 +52,9 @@ def draft_split(db: Database, agent: Agent, account: Account, body: AgentSplitIn
         raise _unclear(_CLARIFY[plan.clarification])
     by_rules = provider == agent.rules.name
 
-    with db.read() as conn:
-        # Viết khác hoa thường thì dùng đúng tên trong database, để không tạo thêm người mới.
-        saved = {nfc(name).casefold(): accounts.by_name(conn, account.session_id, name) for name in plan.members}
-
     def named(name: str) -> str:
-        user = saved.get(nfc(name).casefold())
-        return account.name if is_self(name) else user.name if user else name
+        """Giữ nguyên tên người trả, không tìm trong database. Chỉ đổi tên của chính người dùng máy."""
+        return account.name if is_self(name) or same_name(name, account.name) else name
 
     members = [named(name) for name in plan.members]
     if len({nfc(name).casefold() for name in members}) != len(members):

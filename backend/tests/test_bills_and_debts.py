@@ -31,7 +31,7 @@ def test_saving_a_debt_twice_keeps_the_same_card(payer):
 
 
 @pytest.mark.parametrize(("path", "status", "code"), [
-    ("ca-phe/minh", 403, "SHARE_NOT_ALLOWED"),
+    ("ca-phe/minh", 409, "SHARE_ALREADY_CLAIMED"),
     ("khong-co/lan", 404, "BILL_NOT_FOUND"),
     ("ca-phe/khong-co", 404, "SHARE_NOT_FOUND"),
 ])

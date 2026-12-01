@@ -101,10 +101,11 @@ def insert(conn: Connection, session_id: str, bill: Bill) -> None:
     )
 
 
-def link_share(conn: Connection, session_id: str, share: Share, account_id: str) -> None:
+def link_share(conn: Connection, session_id: str, share: Share, account_id: str, name: str) -> None:
+    """Gắn phần chưa ai nhận với tài khoản, và đổi tên trong bill thành tên tài khoản."""
     conn.execute(
-        "UPDATE shares SET account_id = ? WHERE session_id = ? AND bill_id = ? AND person_id = ? AND account_id IS NULL",
-        (account_id, session_id, share.bill_id, share.person_id),
+        "UPDATE shares SET account_id = ?, name = ? WHERE session_id = ? AND bill_id = ? AND person_id = ? AND account_id IS NULL",
+        (account_id, name, session_id, share.bill_id, share.person_id),
     )
 
 

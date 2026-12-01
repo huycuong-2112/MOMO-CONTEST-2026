@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { addUser, openDraft, saveShare, toggleUser, userToggles, visitBill } from './helpers'
+import { addUser, chooseQr, openDraft, saveShare, toggleUser, userToggles, visitBill } from './helpers'
 
 // Phần lớn test dùng nút trong bảng hướng dẫn, nên mở sẵn bảng. Test riêng bên dưới kiểm tra mặc định ẩn.
 test.beforeEach(async ({ context }, info) => {
@@ -92,13 +92,14 @@ test('a failed save succeeds on retry', async ({ page }) => {
   await expect(payer(page).getByRole('button', { name: /^Cà phê 85/ })).toHaveCount(1)
   await expect(page.locator('.desktop-timeline li').nth(3)).toContainText('✓ Mô phỏng')
 })
-test('cannot save a share of another account', async ({ page }) => {
+test('cannot save a second share of the same bill', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: /Quản lý hóa đơn nợ/ }).click()
   await page.getByRole('button', { name: 'Thử ghi nợ' }).click()
   await payer(page).getByRole('button', { name: /^Minh 85/ }).click()
-  await payer(page).getByRole('button', { name: 'Ghi nợ', exact: true }).click()
-  await expect(payer(page).getByRole('alert')).toContainText('Phần này không thuộc tài khoản đang thử')
+  await expect(payer(page).getByText('Bạn đã nhận phần Lan trong bill này.')).toBeVisible()
+  await expect(payer(page).getByRole('button', { name: 'Trả qua Pay Agent' })).toBeVisible()
+  await expect(payer(page).getByRole('button', { name: 'Ghi nợ', exact: true })).toHaveCount(0)
 })
 test('an expired session is reported and can be restarted', async ({ page }) => {
   await page.addInitScript(() => {
@@ -153,6 +154,7 @@ test('owner bill updates after payment and other browser profiles stay separate'
   await payer(receiver).getByRole('button', { name: /^Lan 120/ }).click()
   await payer(receiver).getByRole('button', { name: 'Trả qua Pay Agent' }).click()
   await payer(receiver).getByRole('button', { name: 'Thử QR trên màn hình này' }).click()
+  await chooseQr(payer(receiver))
   await payer(receiver).getByRole('button', { name: 'Xác nhận chuyển' }).click()
   await expect(payer(receiver).locator('.receipt')).toContainText('✓ Đã chuyển tiền')
 
@@ -203,6 +205,7 @@ test('a bill records names only, and reminders start after a payer saves their s
   await quynh.getByRole('button', { name: /^Quỳnh 120/ }).click()
   await quynh.getByRole('button', { name: 'Trả qua Pay Agent' }).click()
   await quynh.getByRole('button', { name: 'Thử QR trên màn hình này' }).click()
+  await chooseQr(quynh)
   await quynh.getByRole('button', { name: 'Xác nhận chuyển' }).click()
   await expect(quynh.locator('.receipt')).toContainText('✓ Đã chuyển tiền')
   await expect(quynh.getByText('Bạn là Payer của bill này')).toBeVisible()
@@ -384,6 +387,7 @@ test('roles belong to each bill, so one person can be both Owner and Payer', asy
   await owner(page).getByRole('button', { name: 'Về màn hình chính' }).click()
   await payer(page).getByRole('button', { name: 'Trả qua Pay Agent' }).click()
   await payer(page).getByRole('button', { name: 'Thử QR trên màn hình này' }).click()
+  await chooseQr(payer(page))
   await payer(page).getByRole('button', { name: 'Xác nhận chuyển' }).click()
   await expect(owner(page).locator('.launcher-profile')).toContainText('1.430.000 ₫')
 })
@@ -423,6 +427,7 @@ for (const [source, recipient, amount] of [
     await page.goto('/')
     await tryQr(page, source)
     await payer(page).getByRole('button', { name: 'Thử QR trên màn hình này' }).click()
+    await chooseQr(payer(page))
     const receipt = payer(page).locator('.receipt')
     await expect(receipt).toContainText(recipient)
     await expect(receipt).toContainText(amount)
@@ -438,6 +443,7 @@ test('pays the selected share with its QR and removes it from debts', async ({ p
   await payer(page).getByRole('button', { name: /^Cà phê 85/ }).click()
   await payer(page).getByRole('button', { name: 'Trả qua Pay Agent' }).click()
   await payer(page).getByRole('button', { name: 'Thử QR trên màn hình này' }).click()
+  await chooseQr(payer(page))
   await payer(page).getByRole('button', { name: 'Xác nhận chuyển' }).click()
   await expect(payer(page).locator('.receipt')).toContainText('✓ Đã chuyển tiền')
   await payer(page).getByRole('button', { name: 'Đóng Pay Agent' }).click()
@@ -468,21 +474,22 @@ test('owner creates bill, copies a usable link and reminds a member', async ({ p
   await owner(page).getByRole('button', { name: 'Sao chép', exact: true }).click()
   await expect(owner(page).getByRole('heading', { name: '✓ Đã sao chép link' })).toBeVisible()
   await owner(page).getByRole('button', { name: 'Mở Tin nhắn' }).click()
-  await owner(page).getByRole('button', { name: 'Linh', exact: true }).click()
-  await owner(page).getByRole('button', { name: 'Dán', exact: true }).click()
-  await owner(page).getByRole('button', { name: 'Gửi link' }).click()
-  await expect(owner(page).getByText('✓ Đã gửi link cho Linh')).toBeVisible()
+  await owner(page).getByRole('button', { name: 'Chọn người nhận' }).click()
+  await owner(page).getByRole('button', { name: 'Lan', exact: true }).click()
+  await owner(page).getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
+  await expect(owner(page).locator('.chat-bubble')).toContainText(url)
   const receiver = await context.newPage()
   await receiver.goto(url)
   await expect(payer(receiver).getByRole('heading', { name: 'Ăn tối' })).toBeVisible()
   await receiver.close()
   // Link mở bằng Trình duyệt trong máy. Quay lại vẫn còn cuộc trò chuyện.
-  await owner(page).getByRole('button', { name: 'Mở link hóa đơn' }).click()
+  await owner(page).getByRole('button', { name: 'Mở hóa đơn' }).click()
   await expect(owner(page).getByRole('region', { name: 'Trang web' })).toContainText('Ăn tối')
   await owner(page).getByRole('button', { name: 'Quay lại' }).click()
-  await expect(owner(page).getByText('✓ Đã gửi link cho Linh')).toBeVisible()
+  await expect(owner(page).locator('.chat-bubble')).toContainText(url)
   expect(page.url()).toBe('http://127.0.0.1:4173/')
-  await owner(page).getByRole('button', { name: 'Về chi tiết bill' }).click()
+  for (let step = 0; step < 2; step++) await owner(page).getByRole('button', { name: 'Quay lại' }).click()
+  await expect(owner(page).getByRole('heading', { name: 'Chi tiết bill' })).toBeVisible()
   await saveShare(page, 'Lan', url)
   await owner(page).getByRole('button', { name: 'Nhắc trả Lan' }).click()
   await expect(owner(page).getByRole('heading', { name: 'Nhắc trả' })).toBeVisible()
@@ -501,7 +508,9 @@ test('launcher and wallet match the reference pair and keep both phones independ
   await expect(payer(page).getByText('Thứ tư, 2 tháng 12')).toBeVisible()
   await page.screenshot({ path: info.outputPath('reference-pair.png'), animations: 'disabled' })
   await payer(page).getByRole('button', { name: 'Mở Pay Agent' }).click()
-  await payer(page).getByRole('button', { name: 'Thử QR trên màn hình này' }).click()
+  // Khay đã được mở một lần nên không còn nút gợi ý. Câu nhập tay vẫn dùng được.
+  await payer(page).getByRole('textbox', { name: 'Nhắn Pay Agent' }).fill('Thử QR trên màn hình này')
+  await payer(page).getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
   await expect(payer(page).getByRole('status')).toContainText('Mình chưa thấy mã QR')
   await payer(page).getByRole('button', { name: 'Đóng Pay Agent' }).click()
   await payer(page).getByRole('button', { name: 'Tin nhắn', exact: true }).click()

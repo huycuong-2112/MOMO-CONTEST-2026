@@ -73,3 +73,10 @@ export async function addUser(page: Page, user: { name: string; balance?: number
     return (await fetch('/api/v1/users', { method: 'POST', headers, body: JSON.stringify(body) })).status
   }, { balance: 0, ...user })).toBe(201)
 }
+/** Các mã QR vừa quét trong khay. Lệnh chuyển tiền luôn chờ bấm chọn một mã. */
+export const scannedQrs = (device: Locator) => device.getByRole('group', { name: 'Mã QR vừa quét' }).getByRole('button')
+export async function chooseQr(device: Locator) {
+  await expect(device.getByRole('button', { name: 'Xác nhận chuyển' })).toHaveCount(0)
+  await expect(scannedQrs(device)).toHaveCount(1)
+  await scannedQrs(device).click()
+}

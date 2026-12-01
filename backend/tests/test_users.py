@@ -145,9 +145,9 @@ def test_sample_shares_follow_renames_and_deletes(owner):
     assert by_name(owner, "Minh")["payable"] == 85_000
     renamed = edit(owner, user, name="Minh B").json()
     assert renamed["payable"] == 0
-    assert phone.put("/me/debts/ca-phe/minh").json()["code"] == "SHARE_NOT_ALLOWED"
-    edit(owner, user, name="Minh")  # đổi lại tên cũ rồi ghi nợ lại thì vẫn chỉ có một thẻ nợ
+    # Đổi tên rồi ghi nợ lại thì tên trong bill đổi theo, và vẫn chỉ có một thẻ nợ.
     assert phone.put("/me/debts/ca-phe/minh").status_code == 200
+    assert "Minh B" in [person["name"] for person in phone.get("/bills/ca-phe").json()["people"]]
     assert len(phone.get("/me/debts").json()) == 1
     edit(owner, user, name="Minh B")
     assert owner.control.post("/users", {"name": "Minh", "balance": 0}).json()["payable"] == 0

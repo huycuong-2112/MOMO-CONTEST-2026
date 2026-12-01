@@ -4,7 +4,7 @@ from ..repositories import accounts, debts
 from ..repositories.accounts import Account
 from ..repositories.debts import Debt
 from ..schemas.api import DebtOut
-from .bills import can_claim, link_account, require_bill, require_share
+from .bills import claim_share, require_bill, require_share
 
 # Bằng nhau thì khoản lưu mới hơn đứng trước, sau đó xếp theo mã khoản để thứ tự luôn ổn định.
 SORTS = {
@@ -30,19 +30,19 @@ def list_open(db: Database, account: Account, sort: str) -> list[DebtOut]:
 def save(db: Database, account: Account, bill_id: str, person_id: str) -> tuple[DebtOut, bool]:
     """Trả (thẻ nợ, có lưu mới hay không)."""
     with db.write() as conn:
-        accounts.refresh(conn, account)
+        current = accounts.refresh(conn, account)  # dùng tên mới nhất để ghi vào bill
         bill = require_bill(conn, account, bill_id)
         share = require_share(bill, person_id)
         if bill.created_by == account.id and not share.closed:
             raise AppError(403, "SHARE_NOT_ALLOWED", "Bạn là người nhận tiền của bill này nên không thể ghi nợ cho mình.")
-        if share.closed and can_claim(account, share):
-            raise share_closed()  # người khác đã trả giúp
-        share = link_account(conn, account, share)
+        if share.closed and not share.account_id:
+            raise share_closed()  # đã có người trả giúp
+        share = claim_share(conn, current, bill, share)
         existing = debts.get_open(conn, account.id, bill_id, person_id)
         if existing:
             return debt_out(existing), False
         if share.account_id != account.id:
-            raise AppError(403, "SHARE_NOT_ALLOWED", "Phần này không thuộc tài khoản đang thử.")
+            raise AppError(403, "SHARE_NOT_ALLOWED", f"Phần này đã thuộc về {share.name}.")
         if share.closed:
             raise share_closed()
         debts.insert(conn, account.id, account.session_id, bill_id, person_id, now_ms())

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { addUser, drag, toggleUser, userToggles } from './helpers'
+import { addUser, chooseQr, drag, toggleUser, userToggles } from './helpers'
 
 // Chạy theo "Kịch bản chạy thử trước khi bàn giao" trong ACCEPTANCE-CRITERIA.md.
 // Hai máy là máy giả lập trong cùng hồ sơ trình duyệt. Câu lệnh được nhập tay, không dùng mic hay Groq thật.
@@ -65,6 +65,7 @@ test('handover scenarios 1 and 2 end with the expected balances', async ({ page,
   await expect(binh.getByText('Gửi mình 85k nhé')).toHaveCount(1)
   await binh.getByRole('button', { name: 'Mở Pay Agent' }).click()
   await say(binh, 'Chuyển tiền')
+  await chooseQr(binh)
   await expect(binh.getByText('Bạn muốn chuyển bao nhiêu?')).toBeVisible()
   await say(binh, '85k')
   await expect(binh.getByRole('button', { name: 'Xác nhận chuyển' })).toBeVisible()
@@ -122,6 +123,7 @@ test('handover scenarios 1 and 2 end with the expected balances', async ({ page,
   await binh.locator('.debt-card').click()
   await binh.getByRole('button', { name: 'Trả qua Pay Agent' }).click()
   await say(binh, 'Chuyển tiền')
+  await chooseQr(binh)
   await binh.getByRole('button', { name: 'Xác nhận chuyển' }).click()
   await expect(binh.getByText('✓ Đã thanh toán')).toBeVisible()
   await expect(await home(binh)).toContainText('235.000 ₫')

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openDraft, toggleUser } from './helpers'
+import { chooseQr, openDraft, toggleUser } from './helpers'
 
 // Backend test luôn chạy bộ luật. Ở đây chỉ giả phần báo tên provider, rồi xem trình duyệt gửi gì. Không gọi AI thật.
 async function setup(page: Page, name = 'groq') {
@@ -79,6 +79,7 @@ test('splitting and on-screen QR requests carry the consent', async ({ page }) =
   await phone.getByRole('button', { name: 'Tiền điện nước' }).click()
   await phone.getByRole('button', { name: 'Mở Pay Agent' }).click()
   await phone.getByRole('button', { name: 'Thử QR trên màn hình này' }).click()
+  await chooseQr(phone)
   await expect(phone.locator('.receipt')).toBeVisible()
   expect(sent).toEqual(['groq', 'groq', 'groq'])
 })

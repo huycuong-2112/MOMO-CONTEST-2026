@@ -15,15 +15,16 @@ ANSWERS: dict[Topic, str] = {
                   "Nếu bạn bật AI bên ngoài, AI chỉ giúp hiểu câu hỏi. AI không xem được số liệu và không viết câu trả lời.",
     Topic.TRANSFER: "Mở ví Pay Agent rồi bấm Chuyển tiền, sau đó chọn Nhập tay hoặc Quét QR. "
                     "Kiểm tra thông tin rồi bấm xác nhận thì tiền mô phỏng mới được chuyển.",
-    Topic.SCAN_QR: "Mở màn hình có mã QR, mở Pay Agent rồi nhắn \"Quét mã QR trên màn hình\". Nếu có ảnh QR, hãy bấm Đưa ảnh QR vào.",
+    Topic.SCAN_QR: "Mở màn hình có mã QR, mở Pay Agent rồi nhắn \"Quét mã QR trên màn hình\" và bấm chọn mã. Nếu có ảnh QR, hãy mở ví Pay Agent rồi bấm Quét QR ở cuối màn hình.",
     Topic.RECEIVE: "Mở ví Pay Agent rồi bấm Nhận tiền để xem mã QR của bạn. "
                    "Nếu chưa có tài khoản ngân hàng, hãy bấm Người dùng ở đầu trang để thêm.",
     Topic.TOP_UP: "Mở ví Pay Agent rồi bấm Nạp tiền. Đây là tiền mô phỏng.",
     Topic.HISTORY: "Mở ví Pay Agent rồi bấm Lịch sử, chọn Từ lúc mở web hoặc Tất cả. Bạn cũng có thể hỏi mình \"Giao dịch gần đây\".",
     Topic.CREATE_BILL: "Nhắn cho mình tổng tiền, người trả và cách chia, ví dụ \"Ăn tối 360.000 đồng, chia đều Mai, Lan và Minh\". "
                        "Kiểm tra bản nháp rồi bấm Xác nhận tạo bill. Bạn cũng có thể bấm Tạo bill trong ví Pay Agent.",
-    Topic.PAY_BILL: "Mở link bill trong Trình duyệt của máy rồi chọn tên của bạn. Sau đó bấm Ghi nợ để trả sau, hoặc Trả qua Pay Agent để trả ngay. "
-                    "Khoản đã ghi nợ nằm trong Cần trả.",
+    Topic.PAY_BILL: "Mở link bill trong Trình duyệt của máy rồi chọn phần của bạn, kể cả khi bill ghi tên khác. "
+                    "Bấm Ghi nợ để nhận phần đó, tên trong bill sẽ đổi thành tên của bạn và khoản nợ nằm trong Cần trả. "
+                    "Muốn trả ngay thì bấm Trả qua Pay Agent. Nếu bill ghi tên khác mà bạn chưa ghi nợ, đó là trả giúp.",
     Topic.REMIND: "Mở bill trong Cần thu rồi bấm Nhắc trả cạnh tên người cần nhắc. Nút này chỉ hiện khi phần chưa trả đã gắn với tài khoản, "
                   "thường là sau khi người đó bấm Ghi nợ.",
     Topic.MESSAGES: "Mở Tin nhắn, bấm dấu + rồi chọn người nhận. Bạn có thể kéo thả hoặc dán ảnh QR vào đoạn chat.",

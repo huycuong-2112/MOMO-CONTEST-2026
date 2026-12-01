@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { toggleUser } from './helpers'
+import { chooseQr, toggleUser } from './helpers'
 
 const phone = (page: Page, name: string) => page.getByRole('region', { name: 'Máy ' + name, exact: true })
 async function openAgent(page: Page, name = 'Mai', app?: string) {
@@ -27,13 +27,14 @@ test('chat, bill draft and receipt survive a reload and follow the person across
   await expect(mai.locator('.agent-turns .bubble')).toHaveText(['Thống kê', /^Tạo bill/]) // cùng một đoạn chat
   await mai.getByRole('textbox', { name: 'Nhắn Pay Agent' }).fill('Chuyển tiền')
   await mai.getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
+  await chooseQr(mai)
   const saved = page.waitForResponse(response => response.request().method() === 'PUT' && response.url().endsWith('/agent/chat'))
   await mai.getByRole('button', { name: 'Xác nhận chuyển' }).click()
   await saved
 
   await page.reload()
   await openAgent(page)
-  await expect(mai.locator('.agent-turns .bubble')).toHaveText(['Thống kê', /^Tạo bill/, 'Chuyển tiền'])
+  await expect(mai.locator('.agent-turns .bubble')).toHaveText(['Thống kê', /^Tạo bill/, 'Chuyển tiền', 'Dùng mã Điện nước An Bình · 428.000 ₫'])
   await expect(mai.locator('.receipt:not(.bill-draft)')).toContainText('✓ Đã chuyển tiền')
   await expect(mai.locator('.receipt:not(.bill-draft)')).toContainText('Mã giao dịch: txn-')
   await page.screenshot({ path: info.outputPath('history-agent.png'), animations: 'disabled' })

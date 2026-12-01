@@ -9,21 +9,6 @@ export async function qrImage(payment: Payment) {
 export function qrText(text: string) {
   return QRCode.toDataURL(text, { margin: 4, width: 480 })
 }
-export async function readQr(image: HTMLImageElement): Promise<Payment> {
-  if (!image.complete || !image.naturalWidth) await image.decode()
-  const canvas = document.createElement('canvas')
-  canvas.width = image.naturalWidth
-  canvas.height = image.naturalHeight
-  const context = canvas.getContext('2d')
-  if (!context) throw new Error('Không thể đọc ảnh QR trong trình duyệt này.')
-  context.drawImage(image, 0, 0)
-  const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
-  const result = jsQR(pixels.data, pixels.width, pixels.height, { inversionAttempts: 'dontInvert' })
-  if (!result) throw new Error('Không tìm thấy QR trên màn hình.')
-  const payment = parseDemoQr(result.data)
-  if (!payment) throw new Error('QR này không thuộc dữ liệu demo.')
-  return payment
-}
 /** Đọc QR do app tạo. QR khác trả undefined. */
 export function parseDemoQr(text: string): Payment | undefined {
   let value: Partial<Payment> | null

@@ -26,7 +26,7 @@ export function BillDraftCard({ draft, change, actions }: { draft: BillDraft; ch
     <ul>{bill.people.map(person => <li key={person.id}><span>{person.name}{person.paid && ' (bạn)'}</span><b>{money(person.amount)}</b></li>)}</ul>
     {!bill.people.some(person => person.paid) && <small>{bill.owner} (bạn) không chia, chỉ nhận tiền.</small>}
     {status === 'draft' && <>
-      <small>Bill chỉ ghi tên. Người trả mở link rồi ghi nợ hoặc trả tiền bằng tài khoản đúng tên đó thì mới được gắn vào bill.</small>
+      <small>Bill chỉ ghi tên, không so với database. Ai mở link rồi ghi nợ phần nào thì tên phần đó đổi thành tên của họ.</small>
       <button type="button" className="primary" disabled={request.busy} onClick={create}>{request.busy ? 'Đang tạo…' : 'Xác nhận tạo bill'}</button>
       <button type="button" disabled={request.busy} onClick={() => actions.edit(draft)}>Sửa chi tiết</button>
       <button type="button" disabled={request.busy} onClick={() => change({ ...draft, status: 'cancelled' })}>Hủy</button></>}

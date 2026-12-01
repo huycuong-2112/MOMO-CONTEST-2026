@@ -44,7 +44,7 @@ function MessageQr({ payload, label, pay }: { payload: string; label: string; pa
 }
 
 type Attachment = { payload: string; label: string; real: boolean }
-export function Chat({ account, contact, openBill, pay, covered, openAgent }: { account: string; contact: Contact; openBill: (id: string) => void; pay: (payload: string) => void; covered: boolean; openAgent: () => void }) {
+export function Chat({ account, contact, prefill, prefilled, openBill, pay, covered, openAgent }: { account: string; contact: Contact; prefill?: string; prefilled: () => void; openBill: (id: string) => void; pay: (payload: string) => void; covered: boolean; openAgent: () => void }) {
   const [messages, setMessages] = useState<ChatMessage[]>()
   const [error, setError] = useState('')
   const [text, setText] = useState('')
@@ -83,6 +83,12 @@ export function Chat({ account, contact, openBill, pay, covered, openAgent }: { 
     return () => cancelAnimationFrame(frame)
   }, [last])
   function change(value: string) { setText(value); setKey(newRequestKey()) }
+  // Điền link được chia sẻ đúng một lần và giữ tin đang soạn. Người dùng tự bấm gửi.
+  useEffect(() => {
+    if (!prefill) return
+    if (!text.includes(prefill)) change(text.trim() ? text.trimEnd() + ' ' + prefill : prefill)
+    prefilled()
+  }, [prefill])
   function send(event: React.FormEvent) {
     event.preventDefault()
     if ((!text.trim() && !attached) || reading.busy || choices.length) return

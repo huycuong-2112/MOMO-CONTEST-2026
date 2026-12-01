@@ -63,7 +63,8 @@ export function BillPage({ account, name, id, loaded, failed, choose, manage }: 
     <p>{page.owner} nhận tiền · {page.people.length} người chia</p>
     {page.myRole && <p><span className="role">{roleText[page.myRole]}</span></p>}
     {page.myRole === 'owner' && <button type="button" className="primary" onClick={() => manage(page)}>Quản lý bill</button>}
-    <h4>Chọn tên của bạn</h4>
+    <h4>Chọn phần của bạn</h4>
+    {!page.myRole && <small>Nếu bill ghi tên khác, hãy chọn phần của bạn rồi bấm Ghi nợ. Tên sẽ đổi thành {name}.</small>}
     <ul>{page.people.map(person => <li key={person.id}>
       <button type="button" className={'entry' + (mine(person) ? ' my-share' : '')} onClick={() => choose(page, person)}>
         <b>{person.name}</b><span>{money(person.amount)}</span>

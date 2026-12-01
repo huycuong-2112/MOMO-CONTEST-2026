@@ -3,6 +3,7 @@ import { providerLabel } from '../lib/consent'
 import { money, type AgentAnswer, type AgentTurn, type Receipt } from '../lib/demo'
 import { BillDraftCard, type BillActions } from './BillDraftCard'
 import type { WalletTab } from './PhoneHome'
+import { ShareLine } from './TransferCard'
 
 /** Các câu đã hỏi và trả lời. `pending` là câu đang chờ. */
 export function AgentTurns({ turns, pending, change, bills, openBillTab }: { turns: AgentTurn[]; pending?: string; change: (turns: (items: AgentTurn[]) => AgentTurn[]) => void; bills: BillActions; openBillTab: (tab: WalletTab) => void }) {
@@ -23,7 +24,7 @@ export function AgentTurns({ turns, pending, change, bills, openBillTab }: { tur
 
 function ReceiptCard({ receipt }: { receipt: Receipt }) {
   return <div className="card soft receipt"><h4 className="success">✓ Đã chuyển tiền</h4>
-    <p>Người nhận <b>{receipt.to}</b></p>
+    <p>Người nhận <b>{receipt.to}</b></p><ShareLine transfer={receipt}/>
     {receipt.bankName && <><p>Ngân hàng <b>{receipt.bankName}</b></p><p>Số tài khoản <b>{receipt.accountNumber}</b></p></>}
     <p>Số tiền <b>{money(receipt.amount)}</b></p><p>Nội dung <b>{receipt.memo}</b></p>
     <small>Mã giao dịch: {receipt.transactionId}</small><small>Mô phỏng</small></div>

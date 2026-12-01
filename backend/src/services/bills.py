@@ -51,17 +51,39 @@ def require_share(bill: Bill, person_id: str) -> Share:
     return share
 
 
-def can_claim(account: Account, share: Share) -> bool:
+def _link(conn: Connection, account: Account, share: Share) -> Share:
+    bills.link_share(conn, account.session_id, share, account.id, account.name)
+    accounts.audit(conn, account, "share_linked", bill_id=share.bill_id, person_id=share.person_id, previous_name=share.name)
+    return replace(share, account_id=account.id, name=account.name)
+
+
+def claim_share(conn: Connection, account: Account, bill: Bill, share: Share) -> Share:
+    """Tên trong bill chỉ là chữ, không so với database. Ai ghi nợ trước thì nhận phần đó, và tên đổi thành tên của họ.
+
+    Mỗi tài khoản chỉ nhận một phần trong một bill.
+    """
+    if share.account_id:
+        return share
+    others = [item for item in bill.shares if item.person_id != share.person_id]
+    mine = next((item for item in others if item.account_id == account.id), None)
+    if mine:
+        raise AppError(409, "SHARE_ALREADY_CLAIMED", f"Bạn đã nhận phần {mine.name} trong bill này nên không nhận thêm phần {share.name}. "
+                       "Bạn vẫn có thể trả giúp.")
+    named = next((item for item in others if not item.account_id and same_name(item.name, account.name)), None)
+    if named and not same_name(share.name, account.name):
+        raise AppError(409, "SHARE_NAME_EXISTS", f"Phần ghi tên {named.name} đã được trả." if named.closed
+                       else f"Bill có phần ghi đúng tên {named.name}. Hãy quay lại và chọn phần đó.")
+    return _link(conn, account, share)
+
+
+def is_unlinked_namesake(account: Account, share: Share) -> bool:
     return not share.account_id and same_name(share.name, account.name)
 
 
-def link_account(conn: Connection, account: Account, share: Share) -> Share:
-    """Bill chỉ ghi tên. Chỉ khi người có đúng tên đó ghi nợ hoặc trả tiền thì phần này mới gắn với tài khoản của họ."""
-    if not can_claim(account, share):
-        return share
-    bills.link_share(conn, account.session_id, share, account.id)
-    accounts.audit(conn, account, "share_linked", bill_id=share.bill_id, person_id=share.person_id)
-    return replace(share, account_id=account.id)
+def link_payer(conn: Connection, account: Account, share: Share) -> None:
+    """Trả tiền thì chỉ gắn khi đúng tên. Khác tên là trả giúp, nên giữ nguyên tên trong bill."""
+    if is_unlinked_namesake(account, share):
+        _link(conn, account, share)
 
 
 def _require_creator(bill: Bill, account: Account) -> None:

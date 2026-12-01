@@ -12,8 +12,8 @@ export type Person = { id: string; name: string; amount: number; paid: boolean; 
 export type Bill = { id: string; title: string; owner: string; note: string; total: number; people: Person[]; occurredAt?: string; myRole?: BillRole }
 export type Debt = { id: string; billId: string; personId: string; title: string; recipient: string; amount: number; savedAt: number; reminders: number }
 export type Payment = { to: string; amount: number; memo: string; ref: string }
-// Thông tin ngân hàng chỉ có khi chuyển theo QR ngoài hoặc nhập tay.
-export type PreparedPayment = Payment & { paymentId: string; provider?: string; bankName?: string; accountNumber?: string; recipientVerified?: false; recipientMatched?: true }
+// Thông tin ngân hàng chỉ có khi chuyển theo QR ngoài hoặc nhập tay. shareOf và helping chỉ có khi trả bill.
+export type PreparedPayment = Payment & { paymentId: string; shareOf?: string; helping?: true; provider?: string; bankName?: string; accountNumber?: string; recipientVerified?: false; recipientMatched?: true }
 export type QrInfo = { kind: 'transfer' | 'unsupported'; label: string; message?: string; bankName?: string; accountNumber?: string; accountType?: 'account' | 'card'; amount?: number; memo?: string; recipient?: string; matchedName?: string; isSelf?: true; nameDiffers?: true }
 export type Receipt = PreparedPayment & { transactionId: string; simulated: true }
 export type WalletSummary = { balance: number; incoming: number; outgoing: number }

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { addUser, openDraft, saveShare, toggleUser, userToggles, visitBill } from './helpers'
+import { addUser, chooseQr, openDraft, saveShare, toggleUser, userToggles, visitBill } from './helpers'
 
 const phone = (page: Page, name: string) => page.getByRole('region', { name: 'Máy ' + name, exact: true })
 const card = (device: Locator) => device.locator('.bill-draft')
@@ -96,11 +96,12 @@ test('one person can owe the whole bill, paid through the bill QR', async ({ pag
   const lan = await visitBill(page, 'Lan', link)
   await expect(lan.locator('.notice')).toHaveCount(0)
   await lan.getByRole('button', { name: /^Lan 100/ }).click()
-  await expect(lan.getByText('Phần này mới ghi tên Lan.')).toBeVisible()
+  await expect(lan.getByText('Khi bạn ghi nợ hoặc trả tiền, phần này sẽ gắn với tài khoản của bạn.')).toBeVisible()
   await expect(lan.locator('.phone-screen')).toContainText('100.000 ₫')
   await lan.screenshot({ path: info.outputPath('one-payer-lan.png'), animations: 'disabled' })
   await lan.getByRole('button', { name: 'Trả qua Pay Agent' }).click()
   await say(lan, 'Chuyển tiền')
+  await chooseQr(lan)
   await lan.getByRole('button', { name: 'Xác nhận chuyển' }).click()
   await expect(lan.getByText('✓ Đã thanh toán')).toBeVisible()
   await expect(lan.getByText('Bạn là Payer của bill này')).toBeVisible() // trả xong mới gắn

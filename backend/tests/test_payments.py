@@ -235,3 +235,24 @@ def test_owner_cannot_pay_or_save_their_own_bill(owner, payer, settings):
 def test_wrong_amount_explains_both_amounts(payer):
     message = payer.prepare({**LINH_QR}, "Trả 200k").json()["message"]
     assert "QR ghi 85.000 ₫" in message and "chuyển 200.000 ₫" in message and "chưa tạo giao dịch" in message
+
+
+def test_bill_card_says_whose_share_is_being_paid(owner):
+    """Hùng mở phần của Lan: thẻ phải cho biết đây là trả giúp."""
+    people = [{"id": name, "name": label, "amount": 120_000, "paid": label == "Mai"}
+              for name, label in (("mai", "Mai"), ("lan", "Lan"), ("hung", "Hùng"))]
+    created = owner.create_bill(dinner(people=people)).json()
+    bill_id, qrs = created["bill"]["id"], created["payments"]
+    hung, huong = owner.add_user("Hùng"), owner.add_user("Hương")
+
+    def card(phone, person):
+        prepared = phone.prepare(qrs[person]).json()
+        return prepared["shareOf"], prepared.get("helping")
+
+    assert card(hung, "lan") == ("Lan", True)
+    assert card(hung, "hung") == ("Hùng", None)  # đúng tên, chưa ghi nợ
+    assert card(huong, "lan") == ("Lan", True)
+    assert huong.put(f"/me/debts/{bill_id}/lan").status_code == 201
+    assert card(huong, "lan") == ("Hương", None)  # đã nhận phần này
+    assert card(hung, "lan") == ("Hương", True)
+    assert "shareOf" not in hung.prepare(LINH_QR).json()
