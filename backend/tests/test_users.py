@@ -92,7 +92,9 @@ def test_old_form_cannot_overwrite_balance_after_a_payment(owner, payer):
 
 def test_detail_shows_related_bills_and_transactions(owner, payer):
     result = owner.create_bill(dinner()).json()
-    assert (by_name(owner, "Mai")["receivable"], by_name(owner, "Lan")["payable"]) == (240_000, 265_000 + 120_000)
+    assert (by_name(owner, "Mai")["receivable"], by_name(owner, "Lan")["payable"]) == (240_000, 265_000)
+    payer.put(f"/me/debts/{result['bill']['id']}/lan")
+    assert by_name(owner, "Lan")["payable"] == 265_000 + 120_000
     payer.confirm(payer.prepare(result["payments"]["lan"]).json()["paymentId"])
     lan = owner.control.get(f"/users/{by_name(owner, 'Lan')['id']}").json()
     mai = owner.control.get(f"/users/{by_name(owner, 'Mai')['id']}").json()
@@ -101,10 +103,15 @@ def test_detail_shows_related_bills_and_transactions(owner, payer):
     assert (mai["receivable"], mai["transactions"][0]["direction"]) == (120_000, "in")
 
 
-def test_people_in_bills_appear_and_are_protected(owner):
-    owner.create_bill(dinner())
+def test_people_are_protected_only_after_they_are_linked(owner):
+    bill = owner.create_bill(dinner()).json()["bill"]
+    assert by_name(owner, "Minh") is None  # chỉ ghi tên, không tạo người dùng
+    phone = owner.add_user("Minh")
     minh = by_name(owner, "Minh")
-    assert (minh["canRename"], minh["canDelete"], minh["balance"]) == (False, False, 1_250_000)
+    assert (minh["canRename"], minh["canDelete"], minh["payable"]) == (True, True, 0)
+    assert phone.put(f"/me/debts/{bill['id']}/minh").status_code == 201
+    minh = by_name(owner, "Minh")
+    assert (minh["canRename"], minh["canDelete"], minh["payable"]) == (False, False, 120_000)
     assert edit(owner, minh, name="Khác").json()["code"] == "USER_IN_USE"
     assert edit(owner, minh, phone="0900000099").json()["phone"] == "0900000099"
     assert owner.control.call("DELETE", f"/users/{minh['id']}").json()["code"] == "USER_IN_USE"
@@ -133,11 +140,17 @@ def test_sample_shares_follow_renames_and_deletes(owner):
     user = owner.control.post("/users", {"name": "Minh", "balance": 0}).json()
     token = owner.control.post(f"/demo/accounts/{user['id']}/tokens").json()["token"]
     phone = Phone(owner.client, token)
-    assert by_name(owner, "Minh")["payable"] == 85_000
+    assert by_name(owner, "Minh")["payable"] == 0
     assert phone.put("/me/debts/ca-phe/minh").status_code == 201
+    assert by_name(owner, "Minh")["payable"] == 85_000
     renamed = edit(owner, user, name="Minh B").json()
     assert renamed["payable"] == 0
-    assert owner.control.post("/users", {"name": "Minh", "balance": 0}).json()["payable"] == 85_000
+    assert phone.put("/me/debts/ca-phe/minh").json()["code"] == "SHARE_NOT_ALLOWED"
+    edit(owner, user, name="Minh")  # đổi lại tên cũ rồi ghi nợ lại thì vẫn chỉ có một thẻ nợ
+    assert phone.put("/me/debts/ca-phe/minh").status_code == 200
+    assert len(phone.get("/me/debts").json()) == 1
+    edit(owner, user, name="Minh B")
+    assert owner.control.post("/users", {"name": "Minh", "balance": 0}).json()["payable"] == 0
     assert owner.control.call("DELETE", f"/users/{user['id']}").status_code == 204
     assert phone.get("/me/wallet").status_code == 401
     assert owner.get("/bills/ca-phe").status_code == 200
@@ -149,7 +162,7 @@ def test_mai_can_be_renamed_and_creates_bills_with_new_name(owner):
     assert owner.get("/demo/me").json() == {"name": "Nguyên"}
     people = [{"id": "a", "name": "Nguyên", "amount": 1000, "paid": True}, {"id": "b", "name": "Mai", "amount": 1000}]
     assert owner.create_bill(dinner(owner="Nguyên", total=2000, people=people)).status_code == 201
-    assert [item["name"] for item in owner.control.get("/demo/accounts").json() if item["inBills"]] == ["Nguyên", "Mai"]
+    assert [item["name"] for item in owner.control.get("/demo/accounts").json() if item["inBills"]] == ["Nguyên"]
 
 
 # ---- Dữ liệu mẫu
@@ -177,7 +190,7 @@ def test_restart_keeps_users_but_not_activity(client, owner, payer):
     new_owner, new_payer = start(client, owner.session)
     assert [item["name"] for item in new_owner.control.get("/users").json()] == ["Nguyên", "Lan", "Minh"]
     assert by_name(new_owner, "Nguyên")["balance"] == 900_000
-    assert (by_name(new_owner, "Minh")["bankAccount"], by_name(new_owner, "Minh")["payable"]) == ("123456", 85_000)
+    assert (by_name(new_owner, "Minh")["bankAccount"], by_name(new_owner, "Minh")["payable"]) == ("123456", 0)
     assert (by_name(new_owner, "Lan")["phone"], new_payer.wallet()["balance"]) == ("0988888888", 1_250_000)
     assert new_owner.get("/me/bills").json() == []
     assert all(item["transactionCount"] == 0 for item in new_owner.control.get("/users").json())

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { addUser, toggleUser, userToggles } from './helpers'
+import { addUser, drag, toggleUser, userToggles } from './helpers'
 
 // Chạy theo "Kịch bản chạy thử trước khi bàn giao" trong ACCEPTANCE-CRITERIA.md.
 // Hai máy là máy giả lập trong cùng hồ sơ trình duyệt. Câu lệnh được nhập tay, không dùng mic hay Groq thật.
@@ -47,9 +47,15 @@ test('handover scenarios 1 and 2 end with the expected balances', async ({ page,
   await setup(page)
 
   // Kịch bản 1: An gửi QR 85.000 ₫, Bình chuẩn bị rồi duyệt.
+  // Khung chat chỉ có nút gửi, nên An lấy ảnh QR ở màn Nhận tiền rồi thả vào chat.
+  await toggleUser(page, 'An')
+  await phone(page, 'An').getByRole('button', { name: 'Pay Agent', exact: true }).click()
+  await phone(page, 'An').getByRole('button', { name: 'Nhận tiền' }).click()
+  const source = await phone(page, 'An').getByAltText('QR nhận tiền của An').getAttribute('src')
   const an = await openChat(page, 'An', 'Bình')
   const binh = await openChat(page, 'Bình', 'An')
-  await an.getByRole('button', { name: 'Gửi QR nhận tiền của tôi' }).click()
+  await drag(an.locator('.chat-area:visible'), ['drop'], Buffer.from(source!.split(',')[1], 'base64'))
+  await expect(an.getByRole('group', { name: 'Mã QR sắp gửi' })).toBeVisible()
   await messageBox(an, 'Bình').fill('Gửi mình 85k nhé')
   await an.getByRole('button', { name: 'Gửi tin nhắn' }).click()
   await expect(binh.locator('.message-qr-image img')).toBeVisible()

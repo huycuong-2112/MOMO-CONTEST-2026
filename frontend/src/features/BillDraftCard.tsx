@@ -1,15 +1,14 @@
 import { useState } from 'react'
-import { demoApi, money, sameName, type BillDraft } from '../lib/demo'
+import { demoApi, money, type BillDraft } from '../lib/demo'
 import { useDemoRequest } from './useDemoRequest'
 
-export type BillActions = { account: string; others: string[]; edit: (draft: BillDraft) => void; open: (billId: string) => void }
+export type BillActions = { account: string; edit: (draft: BillDraft) => void; open: (billId: string) => void }
 
 /** Bản nháp bill trong chat. Bấm xác nhận thì bill mới được lưu. */
 export function BillDraftCard({ draft, change, actions }: { draft: BillDraft; change: (draft: BillDraft) => void; actions: BillActions }) {
   const [copied, setCopied] = useState(false)
   const request = useDemoRequest()
   const { bill, key, status, link } = draft
-  const added = bill.people.filter(person => !person.paid && !actions.others.some(name => sameName(name, person.name)))
   function create() {
     // Mã nằm trong bản nháp, nên gửi lại sau khi đóng khay hay mất mạng vẫn chỉ tạo một bill.
     void request.run(async signal => {
@@ -27,7 +26,7 @@ export function BillDraftCard({ draft, change, actions }: { draft: BillDraft; ch
     <ul>{bill.people.map(person => <li key={person.id}><span>{person.name}{person.paid && ' (bạn)'}</span><b>{money(person.amount)}</b></li>)}</ul>
     {!bill.people.some(person => person.paid) && <small>{bill.owner} (bạn) không chia, chỉ nhận tiền.</small>}
     {status === 'draft' && <>
-      {added.length > 0 && <small className="error">Chưa có trong database, sẽ được thêm khi tạo bill: {added.map(person => person.name).join(', ')}. Hãy kiểm tra lại tên.</small>}
+      <small>Bill chỉ ghi tên. Người trả mở link rồi ghi nợ hoặc trả tiền bằng tài khoản đúng tên đó thì mới được gắn vào bill.</small>
       <button type="button" className="primary" disabled={request.busy} onClick={create}>{request.busy ? 'Đang tạo…' : 'Xác nhận tạo bill'}</button>
       <button type="button" disabled={request.busy} onClick={() => actions.edit(draft)}>Sửa chi tiết</button>
       <button type="button" disabled={request.busy} onClick={() => change({ ...draft, status: 'cancelled' })}>Hủy</button></>}

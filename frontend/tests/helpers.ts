@@ -23,10 +23,37 @@ export async function expectClearIcon(drop: Locator) {
   await expect(icon).toHaveCSS('width', '28px')
 }
 
+/** Giả thao tác kéo một file từ ngoài trình duyệt vào. */
+export async function drag(target: Locator, types: string[], image: Buffer, type = 'image/png') {
+  const data = await target.page().evaluateHandle(([base64, mime]) => {
+    const transfer = new DataTransfer()
+    transfer.items.add(new File([Uint8Array.from(atob(base64), char => char.charCodeAt(0))], 'qr', { type: mime }))
+    return transfer
+  }, [image.toString('base64'), type])
+  for (const name of types) await target.dispatchEvent(name, { dataTransfer: data })
+}
 export const userToggles = (page: Page) => page.getByRole('group', { name: 'Bật máy người dùng' })
 /** Bật hoặc tắt máy của một người. Tên có thể kèm số thông báo mới. */
 export const toggleUser = (page: Page, name: string) =>
   userToggles(page).getByRole('button', { name: new RegExp('^' + name + '($|,)') }).click()
+/** Mở một link bill bằng app Trình duyệt trong máy. */
+export async function visitBill(page: Page, name: string, link: string) {
+  const phone = page.getByRole('region', { name: 'Máy ' + name, exact: true })
+  if (!await phone.isVisible()) await toggleUser(page, name)
+  await phone.getByRole('button', { name: 'Về màn hình chính' }).click()
+  await phone.getByRole('button', { name: 'Trình duyệt' }).click()
+  await phone.getByRole('textbox', { name: 'Địa chỉ trang web' }).fill(link)
+  await phone.getByRole('button', { name: 'Mở', exact: true }).click()
+  return phone
+}
+/** Mở link rồi ghi nợ phần mang tên mình, để phần đó được gắn với tài khoản. */
+export async function saveShare(page: Page, name: string, link: string) {
+  const phone = await visitBill(page, name, link)
+  await phone.getByRole('button', { name: new RegExp('^' + name + ' \\d') }).click()
+  await phone.getByRole('button', { name: 'Ghi nợ', exact: true }).click()
+  await expect(phone.locator('.debt-card').first()).toBeVisible()
+  return phone
+}
 /** Bật máy một người và mở bản nháp bill mẫu. */
 export async function openDraft(page: Page, name = 'Mai') {
   await toggleUser(page, name)

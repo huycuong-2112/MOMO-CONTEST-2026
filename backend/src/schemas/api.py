@@ -190,6 +190,7 @@ class PersonOut(Schema):
     # Chỉ có khi trả thiếu hoặc trả dư.
     status: Literal["partial", "overpaid"] | None = None
     paid_amount: int | None = None
+    linked: Literal[True] | None = None  # đã biết phần này thuộc tài khoản nào
 
 
 class BillOut(Schema):

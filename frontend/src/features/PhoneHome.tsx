@@ -29,7 +29,7 @@ export function ProfileDetails({ profile }: { profile?: Profile }) {
     <dl>{rows.filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>
 }
 
-export function Launcher({ profile, unread, wallet, inbox, utilities, browser, agent }: { profile?: Profile; unread: number; wallet: () => void; inbox: () => void; utilities: () => void; browser: () => void; agent: () => void }) {
+export function Launcher({ profile, unread, unreadNotices, wallet, inbox, notices, utilities, browser, agent }: { profile?: Profile; unread: number; unreadNotices: number; wallet: () => void; inbox: () => void; notices: () => void; utilities: () => void; browser: () => void; agent: () => void }) {
   return <div className="launcher-content">
     <div className="launcher-clock"><strong>9:41</strong><span>Thứ tư, 2 tháng 12</span></div>
     <div className="launcher-apps">
@@ -37,6 +37,7 @@ export function Launcher({ profile, unread, wallet, inbox, utilities, browser, a
       <button onClick={inbox} aria-label={'Tin nhắn' + (unread ? ', ' + unread + ' tin mới' : '')}><span className="app-square"><Icon name="messages"/>{unread > 0 && <span className="badge">{unread}</span>}</span>Tin nhắn</button>
       <button onClick={utilities}><span className="app-square"><Icon name="power"/></span>Tiền điện nước</button>
       <button onClick={browser}><span className="app-square"><Icon name="browser"/></span>Trình duyệt</button>
+      <button onClick={notices} aria-label={'Thông báo' + (unreadNotices ? ', ' + unreadNotices + ' thông báo mới' : '')}><span className="app-square"><Icon name="bell"/>{unreadNotices > 0 && <span className="badge">{unreadNotices}</span>}</span>Thông báo</button>
     </div>
     {profile && <button className="launcher-profile" aria-label={'Thông tin của ' + profile.name} onClick={wallet}><span><b>{profile.name}</b>
       <small>{profile.bankAccount ? profile.bankName + ' · ' + profile.bankAccount : 'Chưa có tài khoản ngân hàng'}</small></span><strong>{money(profile.balance)}</strong></button>}
@@ -83,13 +84,21 @@ export function NoticeBanner({ notice, open, close }: { notice?: Notice; open: (
   </div>}</div>
 }
 
-export function Inbox({ back, open, agent, notices = [], openNotice, conversations = [], openChat, compose }: { back: () => void; open: () => void; agent?: () => void; notices?: Notice[]; openNotice?: (notice: Notice) => void; conversations?: Conversation[]; openChat?: (contact: Contact) => void; compose?: () => void }) {
+/** Thông báo của app Pay Agent, tách riêng khỏi tin nhắn giữa mọi người. */
+export function Notices({ back, notices, open }: { back: () => void; notices: Notice[]; open: (notice: Notice) => void }) {
+  return <>
+    <AppHeader title="Thông báo" subtitle="Từ app Pay Agent" back={back}/>
+    <div className="stack">{notices.length ? notices.map(notice => <button key={notice.id} className={'conversation app-notice' + (notice.read || notice.paid ? '' : ' highlighted')} onClick={() => open(notice)}>
+      <span><Icon name="bell"/></span><span><b>{noticeTitle(notice)}</b><small>{notice.title} · {notice.paid ? '✓ Đã thanh toán' : money(notice.amount)} · Mô phỏng</small></span>
+      <time>{new Date(notice.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</time></button>)
+      : <div className="card soft"><b>Chưa có thông báo</b><p>Khi có người nhắc trả tiền, thông báo sẽ hiện ở đây.</p></div>}</div>
+  </>
+}
+
+export function Inbox({ back, open, agent, conversations = [], openChat, compose }: { back: () => void; open: () => void; agent?: () => void; conversations?: Conversation[]; openChat?: (contact: Contact) => void; compose?: () => void }) {
   return <>
     <AppHeader title="Tin nhắn" back={back} action={compose && <button className="icon-button" aria-label="Tin nhắn mới" title="Tin nhắn mới" onClick={compose}><Icon name="add"/></button>}/>
-    <div className="stack">{notices.map(notice => <button key={notice.id} className={'conversation' + (notice.read || notice.paid ? '' : ' highlighted')} onClick={() => openNotice?.(notice)}>
-      <span aria-hidden="true">{notice.sender[0]}</span><span><b>{noticeTitle(notice)}</b><small>{notice.title} · {notice.paid ? '✓ Đã thanh toán' : money(notice.amount)} · Mô phỏng</small></span>
-      <time>{new Date(notice.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</time></button>)}
-      {conversations.map(item => <button key={item.id} className={'conversation' + (item.unread ? ' highlighted' : '')} onClick={() => openChat?.(item)}>
+    <div className="stack">{conversations.map(item => <button key={item.id} className={'conversation' + (item.unread ? ' highlighted' : '')} onClick={() => openChat?.(item)}>
         <span aria-hidden="true">{item.name[0]}</span><span><b>{item.name}</b><small className="preview">{item.mine && 'Bạn: '}{item.text}</small></span>
         <span className="conversation-side"><time>{new Date(item.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</time>
           {item.unread > 0 && <span className="badge" aria-label={item.unread + ' tin mới'}>{item.unread}</span>}</span></button>)}

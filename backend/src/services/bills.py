@@ -1,5 +1,6 @@
 import hashlib
 import re
+from dataclasses import replace
 from sqlite3 import Connection
 from urllib.parse import quote
 from uuid import uuid4
@@ -11,7 +12,6 @@ from ..repositories.accounts import Account
 from ..repositories.bills import Bill, Share
 from ..schemas.api import BillCreated, BillIn, BillOut, PaymentData, PersonOut
 from ..textutil import MAX_MONEY, same_name
-from .phones import ensure_account
 
 _PERSON_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")  # không có dấu ":" vì mã thanh toán là billId:personId
 
@@ -31,6 +31,7 @@ def bill_out(bill: Bill, account: Account) -> BillOut:
         people.append(PersonOut(
             id=share.person_id, name=share.name, amount=share.amount, paid=share.closed, reminders=share.reminders,
             status=share.status if unusual else None, paid_amount=share.paid_amount if unusual else None,
+            linked=True if share.account_id else None,
         ))
     return BillOut(id=bill.id, title=bill.title, owner=bill.owner, note=bill.note, total=bill.total, people=people,
                    occurred_at=bill.occurred_at, my_role=bill.role_of(account.id))
@@ -48,6 +49,19 @@ def require_share(bill: Bill, person_id: str) -> Share:
     if not share:
         raise share_not_found()
     return share
+
+
+def can_claim(account: Account, share: Share) -> bool:
+    return not share.account_id and same_name(share.name, account.name)
+
+
+def link_account(conn: Connection, account: Account, share: Share) -> Share:
+    """Bill chỉ ghi tên. Chỉ khi người có đúng tên đó ghi nợ hoặc trả tiền thì phần này mới gắn với tài khoản của họ."""
+    if not can_claim(account, share):
+        return share
+    bills.link_share(conn, account.session_id, share, account.id)
+    accounts.audit(conn, account, "share_linked", bill_id=share.bill_id, person_id=share.person_id)
+    return replace(share, account_id=account.id)
 
 
 def _require_creator(bill: Bill, account: Account) -> None:
@@ -123,18 +137,15 @@ def create(db: Database, account: Account, draft: BillIn, key: str) -> tuple[Bil
             bill_id = str(uuid4())
             shares = []
             for person in draft.people:
+                # Chỉ chắc chắn được người tạo bill. Tên khác chưa phải là tài khoản nào, dù trùng tên người dùng.
                 creator = _is_creator(draft, account, person.name)
-                member = account if creator else ensure_account(conn, account.session_id, person.name)
                 shares.append(Share(
                     bill_id, person.id, person.name, person.amount, person.amount if person.paid else 0,
-                    "paid" if person.paid else "open", 0, member.id,
+                    "paid" if person.paid else "open", 0, account.id if creator else None,
                 ))
             bill = Bill(bill_id, draft.title, draft.owner, draft.note, draft.total, draft.occurred_at or None,
                         account.id, shares)
             bills.insert(conn, account.session_id, bill)
-            for share in shares:
-                if share.account_id != account.id and not share.closed:
-                    notifications.add(conn, account.session_id, share, "bill")
             bills.save_key(conn, account.id, key, request_hash, bill_id)
             accounts.audit(conn, account, "bill_created", bill_id=bill_id, total=bill.total)
     payments = {share.person_id: payment_for(bill, share) for share in bill.shares if not share.closed}
@@ -149,8 +160,11 @@ def remind(db: Database, account: Account, bill_id: str, person_id: str) -> Bill
         share = require_share(bill, person_id)
         if share.closed:
             raise share_closed()
+        if not share.account_id:
+            raise AppError(409, "SHARE_NOT_LINKED", f"Bill mới ghi tên {share.name}, chưa biết là ai nên chưa nhắc được. "
+                           f"Gửi link cho {share.name}. Khi họ bấm Ghi nợ, bạn sẽ nhắc được.")
         bills.add_reminder(conn, account.session_id, share, account.id)
-        if share.account_id and share.account_id != account.id:
+        if share.account_id != account.id:
             notifications.add(conn, account.session_id, share, "reminder")
         accounts.audit(conn, account, "reminder_sent", bill_id=bill_id, person_id=person_id, channel="simulated")
         return bill_out(require_bill(conn, account, bill_id), account)

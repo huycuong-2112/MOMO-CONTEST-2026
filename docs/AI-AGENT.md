@@ -39,7 +39,7 @@ Mặc định dùng `openai/gpt-oss-120b`. Có thể đặt `AGENT_MODEL=openai/
 - Nếu người khác có số tiền riêng mà câu không nói phần của chủ bill, app hỏi lại chứ không đoán.
 - **Bill thu tiền một người:** chủ bill mặc định có phần chia. Nếu chỉ nêu một người trả, chủ bill không có phần. Khi câu có từ như "chia", "với" hoặc "còn lại" và không nói rõ ai chia, app hỏi lại.
 - `without_me` là cách AI hiểu rằng người nói không chia. Khi có từ hai người trả, backend chỉ dùng kết quả này nếu câu có nhắc tới chủ bill. Nếu câu nói rõ "không có tôi" và chỉ có một khoản, code bỏ phần của chủ bill kể cả khi AI hiểu sai. Với nhiều khoản, câu đó có thể chỉ nói về một khoản nên cần cả AI và câu gốc khớp nhau.
-- Thiếu thông tin thì app hỏi và ghép câu bổ sung ngay sau đó với yêu cầu trước. Câu nói rõ "tạo bill" được coi là yêu cầu mới. Tên khác hoa thường dùng đúng tên trong database. Tên chưa có sẽ được cảnh báo trước khi thêm.
+- Thiếu thông tin thì app hỏi và ghép câu bổ sung ngay sau đó với yêu cầu trước. Câu nói rõ "tạo bill" được coi là yêu cầu mới. Tên khác hoa thường được viết lại theo database, nhưng chưa gắn với tài khoản nào.
 - Bộ luật chỉ tạo được bill chia đều hoặc bill thu tiền một người, không hiểu số tiền riêng và chưa hỗ trợ đầy đủ câu bổ sung.
 
 ### Trò chuyện

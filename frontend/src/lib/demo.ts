@@ -7,7 +7,8 @@ export type Source = 'messages' | 'utilities'
 export type PaymentSource = Source | 'bill' | 'upload'
 export type Sort = 'recent' | 'oldest' | 'amount' | 'reminders'
 // status và paidAmount chỉ có khi phần tiền được trả thiếu hoặc trả dư.
-export type Person = { id: string; name: string; amount: number; paid: boolean; reminders: number; status?: 'partial' | 'overpaid'; paidAmount?: number }
+// linked: người này đã ghi nợ hoặc trả tiền nên đã gắn với tài khoản. Không có nghĩa là bill mới chỉ ghi tên.
+export type Person = { id: string; name: string; amount: number; paid: boolean; reminders: number; status?: 'partial' | 'overpaid'; paidAmount?: number; linked?: true }
 export type Bill = { id: string; title: string; owner: string; note: string; total: number; people: Person[]; occurredAt?: string; myRole?: BillRole }
 export type Debt = { id: string; billId: string; personId: string; title: string; recipient: string; amount: number; savedAt: number; reminders: number }
 export type Payment = { to: string; amount: number; memo: string; ref: string }

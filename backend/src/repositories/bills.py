@@ -83,12 +83,10 @@ def insert(conn: Connection, session_id: str, bill: Bill) -> None:
     )
 
 
-def claim_shares(conn: Connection, session_id: str, account_id: str, name: str) -> None:
-    """Gắn các phần còn phải trả mang đúng tên này, ví dụ phần của Minh trong bill mẫu Cà phê."""
+def link_share(conn: Connection, session_id: str, share: Share, account_id: str) -> None:
     conn.execute(
-        "UPDATE shares SET account_id = ? WHERE session_id = ? AND account_id IS NULL"
-        " AND status IN ('open', 'partial') AND name_key(name) = name_key(?)",
-        (account_id, session_id, name),
+        "UPDATE shares SET account_id = ? WHERE session_id = ? AND bill_id = ? AND person_id = ? AND account_id IS NULL",
+        (account_id, session_id, share.bill_id, share.person_id),
     )
 
 

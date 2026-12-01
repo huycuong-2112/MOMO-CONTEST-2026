@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { expectClearIcon, openDraft, png, toggleUser, upload, userToggles, vietQr } from './helpers'
+import { addUser as declareUser, saveShare, expectClearIcon, openDraft, png, toggleUser, upload, userToggles, vietQr } from './helpers'
 
 async function openUsers(page: Page) {
   await page.getByRole('button', { name: 'Người dùng', exact: true }).click()
@@ -160,6 +160,9 @@ test('renaming the owner is used for new bills and people in bills are listed', 
   await owner.getByRole('button', { name: 'Xem cách chia' }).click()
   await owner.getByRole('button', { name: 'Xác nhận tạo bill' }).click()
   await expect(owner.getByText('Nguyên (bạn)', { exact: true })).toBeVisible()
+  await declareUser(page, { name: 'Cường', balance: 500000 })
+  await owner.getByRole('button', { name: 'Hỏi AI lấy link' }).click()
+  await saveShare(page, 'Cường', await owner.getByRole('textbox', { name: 'Link hóa đơn' }).inputValue())
   await openOwnerless(page)
   await dialog.getByRole('button', { name: /^Cường/ }).click()
   await expect(dialog.getByLabel('Tên *')).toBeDisabled()
@@ -475,7 +478,7 @@ test('several users can be turned on and each phone shows its own saved informat
   for (const name of ['Cường', 'Lan', 'Mai']) await toggleUser(page, name)
   await expect(page.getByText('Chọn người dùng ở trên để bật máy của họ.')).toBeVisible()
 })
-test('a database user listed first in a bill becomes a payer, not its owner', async ({ page }) => {
+test('a database user listed first in a bill is only a recorded name, not its owner', async ({ page }) => {
   await page.goto('/')
   const dialog = await openUsers(page)
   await addUser(page, 'Nguyên', '1000000')
@@ -486,9 +489,12 @@ test('a database user listed first in a bill becomes a payer, not its owner', as
   await owner.getByRole('button', { name: 'Xem cách chia' }).click()
   await expect(owner.getByText('Mai (bạn)', { exact: true })).toBeVisible()
   await owner.getByRole('button', { name: 'Xác nhận tạo bill' }).click()
-  await expect(userToggles(page).getByRole('button', { name: 'Nguyên, 1 thông báo mới' })).toBeVisible()
+  await expect(owner.locator('.bill-person').nth(1)).toContainText('Mới ghi tên')
+  await expect(userToggles(page).getByRole('button')).toHaveText(['Mai', 'Lan', 'Nguyên'])
   await toggleUser(page, 'Nguyên')
-  await expect(page.getByRole('region', { name: 'Máy Nguyên', exact: true }).locator('.notice')).toContainText('Mai gửi bạn hóa đơn')
+  const nguyen = page.getByRole('region', { name: 'Máy Nguyên', exact: true })
+  await expect(nguyen.locator('.launcher-profile')).toBeVisible()
+  await expect(nguyen.locator('.notice')).toHaveCount(0)
 })
 for (const width of [1440, 1000, 390, 320]) {
   test('ten users and two phones fit ' + width + 'px', async ({ page }, info) => {

@@ -4,7 +4,7 @@ from ..repositories import accounts, debts
 from ..repositories.accounts import Account
 from ..repositories.debts import Debt
 from ..schemas.api import DebtOut
-from .bills import require_bill, require_share
+from .bills import can_claim, link_account, require_bill, require_share
 
 # Bằng nhau thì khoản lưu mới hơn đứng trước, sau đó xếp theo mã khoản để thứ tự luôn ổn định.
 SORTS = {
@@ -32,6 +32,9 @@ def save(db: Database, account: Account, bill_id: str, person_id: str) -> tuple[
     with db.write() as conn:
         accounts.refresh(conn, account)
         share = require_share(require_bill(conn, account, bill_id), person_id)
+        if share.closed and can_claim(account, share):
+            raise share_closed()  # người khác đã trả giúp
+        share = link_account(conn, account, share)
         existing = debts.get_open(conn, account.id, bill_id, person_id)
         if existing:
             return debt_out(existing), False

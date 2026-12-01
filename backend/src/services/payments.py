@@ -10,7 +10,7 @@ from ..repositories.accounts import Account
 from ..schemas.api import PrepareExternalIn, PrepareIn, PrepareManualIn, PreparedPayment, QrInfo, Receipt
 from ..textutil import find_amounts, fold, money, nfc
 from . import directory, vietqr
-from .bills import payment_for, require_bill, require_share
+from .bills import link_account, payment_for, require_bill, require_share
 from .reconcile import apply_payment
 
 _NEGATION = re.compile(
@@ -184,6 +184,8 @@ def confirm(db: Database, account: Account, payment_id: str) -> Receipt:
                 raise _unknown_recipient()  # ví dụ thẻ được tạo trước khi có quy tắc này
             if current.balance < intent["amount"]:
                 raise AppError(409, "INSUFFICIENT_BALANCE", f"Số dư không đủ. Ví còn {money(current.balance)}.")
+            if share:
+                link_account(conn, account, share)  # người khác trả giúp thì không gắn vào người đó
             accounts.add_balance(conn, account.id, -intent["amount"])
             if receiver:
                 accounts.add_balance(conn, receiver, intent["amount"])

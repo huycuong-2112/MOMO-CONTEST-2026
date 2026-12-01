@@ -48,13 +48,13 @@ Mở http://localhost:5173. Lúc đầu không có máy nào bật. Danh sách *
 
 Không ai cố định là Owner hay Payer. **Vai chỉ tính theo từng bill:** người tạo bill là Owner, những người còn lại có phần trong bill là Payer. Một người có thể là Owner của bill này và Payer của bill khác. Khi mở bill, app ghi rõ vai của bạn trong bill đó.
 
-Mọi máy đều tạo được bill. Chủ bill mặc định là người đang dùng máy và **mặc định có phần chia**. Nếu **Người chia** chưa có chủ bill, app tự thêm họ vào đầu danh sách. Ví dụ, trên máy Mai nhập `Lan, Cường` thì bill chia cho Mai, Lan và Cường. Ghi "tôi", "mình" hoặc "tớ" cũng được hiểu là người dùng máy. Giọng nói cũng làm như vậy. Để thu tiền một người hoặc không chia phần cho chủ bill, tích **Tôi không chia, chỉ thu tiền**, hoặc nói với Agent như `Tạo bill ăn trưa 100k. Nguyên là người phải trả, không có tôi`. Nếu câu nói chia không đều và không nêu phần của chủ bill, app sẽ hỏi lại. Form luôn hiện chủ bill và người trả để kiểm tra trước. Tên mới trong bill được thêm vào danh sách **Người dùng**. Thông báo hiện trên đúng máy của người nhận và trong **Tin nhắn**.
+Mọi máy đều tạo được bill. Chủ bill mặc định là người đang dùng máy và **mặc định có phần chia**. Nếu **Người chia** chưa có chủ bill, app tự thêm họ vào đầu danh sách. Ví dụ, trên máy Mai nhập `Lan, Cường` thì bill chia cho Mai, Lan và Cường. Ghi "tôi", "mình" hoặc "tớ" cũng được hiểu là người dùng máy. Giọng nói cũng làm như vậy. Để thu tiền một người hoặc không chia phần cho chủ bill, tích **Tôi không chia, chỉ thu tiền**, hoặc nói với Agent như `Tạo bill ăn trưa 100k. Nguyên là người phải trả, không có tôi`. Nếu câu nói chia không đều và không nêu phần của chủ bill, app sẽ hỏi lại. Form luôn hiện chủ bill và người trả để kiểm tra trước. **Bill chỉ ghi tên**, chưa gắn với tài khoản và chưa gửi thông báo, kể cả khi tên đó có trong database. Người trả mở link rồi ghi nợ hoặc trả tiền bằng tài khoản **đúng tên ghi trên bill** (không phân biệt hoa thường) thì phần đó mới được gắn. Trả giúp người khác vẫn được, nhưng người trả giúp không bị gắn. Chỉ nhắc được người đã ghi nợ, và lời nhắc hiện trong app **Thông báo**. Bill cũ giữ nguyên người đã gắn.
 
 Bảng hướng dẫn và **Tiến trình kỹ thuật** mặc định ẩn. Bấm **Cách dùng** ở đầu trang để bật hoặc tắt, trình duyệt sẽ nhớ lựa chọn này. Nút **Bắt đầu lại** cũng nằm ở đầu trang.
 
 ### Quản lý người dùng
 
-Bấm **Người dùng** ở đầu trang để thêm, sửa hoặc xóa người dùng demo. Mỗi người có tên, số dư, số điện thoại, email, ngân hàng, số tài khoản và ghi chú. Bấm **+ Thêm thông tin** để tự đặt thêm ô, ví dụ Lớp hoặc Địa chỉ (tối đa 10 ô). Chọn một người để xem khoản phải thu, khoản chưa trả, số bill và 10 giao dịch gần nhất. Bấm **Mở máy** để dùng máy của người đó. Tên mới trong bill cũng tự được thêm vào danh sách với số dư 1.250.000 ₫.
+Bấm **Người dùng** ở đầu trang để thêm, sửa hoặc xóa người dùng demo. Mỗi người có tên, số dư, số điện thoại, email, ngân hàng, số tài khoản và ghi chú. Bấm **+ Thêm thông tin** để tự đặt thêm ô, ví dụ Lớp hoặc Địa chỉ (tối đa 10 ô). Chọn một người để xem khoản phải thu, khoản chưa trả, số bill và 10 giao dịch gần nhất. Bấm **Mở máy** để dùng máy của người đó. Bill không tự tạo thêm người dùng.
 
 - **Lấy thông tin từ QR:** kéo thả ảnh vào bất cứ đâu trong bảng, dán ảnh hoặc bấm ô QR để chọn. App điền ngân hàng, STK và điền tên nếu QR có tên mà ô Tên đang trống. Dữ liệu chỉ được lưu khi bạn bấm lưu. Nếu tài khoản đã thuộc về người khác, app có nút mở người đó. App không lấy số tiền, nội dung hay số thẻ.
 - **Điền dữ liệu mẫu** tạo đủ 7 người mẫu, điền ô trống của người trùng tên và của những người chưa từng được sửa. Nút này không đổi số dư của người đã có. Toàn bộ thông tin mẫu là giả, STK bắt đầu bằng `DEMO`.
@@ -75,7 +75,7 @@ Mở **Pay Agent** trên một máy để dùng bốn nút này. Mọi giao dị
 
 ### Tạo bill bằng Pay Agent
 
-Mở Pay Agent rồi nhắn yêu cầu, ví dụ: *"Tạo bill 300k cho tôi, Cường 1 và Nguyên 2, Cường 1 200k, Nguyên 2 50k, còn lại của tôi"*. App hiện **bản nháp** để kiểm tra, có nút **Sửa chi tiết** và **Hủy**. Bấm **Xác nhận tạo bill** thì bill mới được lưu và người trả nhận thông báo. Không nói tên thì bill tên là "Bill nhóm". Thiếu thông tin thì Agent hỏi thêm. Số tiền riêng từng người và câu bổ sung cần Groq. Bộ luật chỉ hiểu câu chia đều.
+Mở Pay Agent rồi nhắn yêu cầu, ví dụ: *"Tạo bill 300k cho tôi, Cường 1 và Nguyên 2, Cường 1 200k, Nguyên 2 50k, còn lại của tôi"*. App hiện **bản nháp** để kiểm tra, có nút **Sửa chi tiết** và **Hủy**. Bấm **Xác nhận tạo bill** thì bill mới được lưu. Hãy gửi link cho người trả. Không nói tên thì bill tên là "Bill nhóm". Thiếu thông tin thì Agent hỏi thêm. Số tiền riêng từng người và câu bổ sung cần Groq. Bộ luật chỉ hiểu câu chia đều.
 
 ### Đoạn chat với Pay Agent
 
@@ -87,7 +87,7 @@ Khi backend bật Groq, bấm mic để ghi âm tối đa 30 giây, rồi bấm 
 
 ### Trình duyệt trong máy demo
 
-Sao chép link bill ở một máy. Trên máy khác, mở **Trình duyệt** rồi bấm **Dán link và mở**, hoặc dán vào ô địa chỉ. Trang nhỏ hiện bill, vai của bạn và phần cần trả. Payer mở được phần của mình để trả hoặc ghi nợ, còn Owner mở được trang quản lý. Trình duyệt này chỉ mở link bill của app trong cùng phiên, không tải website bên ngoài.
+Sao chép link bill ở một máy. Trên máy khác, mở **Trình duyệt** rồi bấm **Dán link và mở**, hoặc dán vào ô địa chỉ. Nút **Mở hóa đơn** trong tin nhắn cũng mở link ở đây. Chọn tên của bạn để xem QR, ghi nợ hoặc trả tiền ngay trên trang. Owner mở được trang quản lý. Bấm **Quay lại** thì về đúng đoạn chat vừa mở link, vẫn còn tin đang soạn, QR đính kèm và chỗ đang đọc. Tải lại cả trang thì tin đang soạn sẽ mất, còn tin đã gửi vẫn được lưu. Trình duyệt này chỉ mở link bill của app trong cùng phiên, không tải website bên ngoài.
 
 ### Chỉ chuyển cho người đã khai báo
 
@@ -95,10 +95,10 @@ App chỉ chuyển tiền tới: người dùng có **đúng ngân hàng và STK
 
 ### Nhắn tin giữa người dùng
 
-Trên một máy, mở **Tin nhắn**, bấm **+** rồi chọn một người trong database. Cuộc trò chuyện hiện trong danh sách sau khi có tin đầu tiên. Máy người nhận tự cập nhật và hiện số tin chưa đọc ở nút tên, biểu tượng **Tin nhắn** và danh sách. Mở cuộc trò chuyện sẽ đánh dấu tin đã đọc.
+Trên một máy, mở **Tin nhắn**, bấm **+** rồi chọn một người trong database. Cuộc trò chuyện hiện trong danh sách sau khi có tin đầu tiên. Máy người nhận tự cập nhật và hiện số tin chưa đọc ở nút tên, biểu tượng **Tin nhắn** và danh sách. Lời nhắc của app nằm riêng trong **Thông báo**, có số chưa đọc riêng. Mở cuộc trò chuyện sẽ đánh dấu tin đã đọc.
 
 - Dán link bill của app vào tin nhắn thì người nhận có nút **Mở hóa đơn**. Link khác chỉ hiện thành chữ.
-- **Gửi mã QR:** kéo thả ảnh vào màn trò chuyện, dán ảnh hoặc bấm biểu tượng quét. Có thể kéo thẳng QR đang hiện trên máy khác trong cùng trang, hoặc bấm biểu tượng nhận tiền để gửi QR của mình. App cho xem trước, bấm gửi thì QR mới được gửi. Người nhận bấm vào mã để xem lớn, hoặc bấm **Chuyển tiền** để kiểm tra rồi xác nhận.
+- **Gửi mã QR:** khung chat chỉ có nút gửi. Hãy kéo thả ảnh vào màn trò chuyện hoặc dán ảnh. Có thể kéo thẳng QR đang hiện trên máy khác trong cùng trang. Để gửi QR của mình, mở **Nhận tiền**, bấm **Tải ảnh QR** rồi thả ảnh vào chat. App cho xem trước, bấm gửi thì QR mới được gửi. Người nhận bấm vào mã để xem lớn, hoặc bấm **Chuyển tiền** để kiểm tra rồi xác nhận.
 - **Bong bóng Pay Agent** luôn có trong cuộc trò chuyện. Nhắn hoặc nói yêu cầu, ví dụ **"Quét mã QR trên màn hình"** hay "xem giúp mình cái mã bên kia vừa gửi". Groq hiểu yêu cầu nếu bạn đã đồng ý, nếu không thì bộ luật nhận ra một số mẫu câu. Cũng có thể bấm nút quét. Sau đó app lấy các ảnh **đang hiện trên máy đó lúc bạn gửi**, đọc mã rồi hiện kết quả trong khay. Khay được bỏ ra khỏi ảnh quét nên không che mã. Mã bị cuộn khuất, hoặc chỉ hiện một phần đến mức không đọc được, thì không tính. Câu quét không tạo thẻ chuyển tiền: bấm vào mã hoặc nhắn "Chuyển tiền" thì app mới kiểm tra và hiện thẻ, có nút **Hủy**. Nếu chưa quét mà nhắn "Chuyển tiền" trong cuộc trò chuyện, app sẽ quét trước. Nếu có nhiều mã, bạn cần chọn. Nếu mã chưa có số tiền, Agent sẽ hỏi. Muốn cập nhật danh sách mã, hãy quét lại.
 - Ảnh chỉ được đọc trong trình duyệt. Database chỉ lưu nội dung mã QR, và máy nhận vẽ lại mã từ nội dung đó. Chỉ gửi được VietQR số tài khoản và QR do app tạo. App từ chối QR Wi-Fi, liên kết và số thẻ. Nếu STK không bắt đầu bằng `DEMO`, app cảnh báo vì mã có thể dùng để chuyển tiền thật.
 - Tin nhắn được lưu trong database và còn nguyên khi tải lại trang. **Bắt đầu lại** xóa mọi tin nhắn. Xóa một người dùng cũng xóa tin nhắn của họ với người khác.
@@ -107,7 +107,7 @@ Trên một máy, mở **Tin nhắn**, bấm **+** rồi chọn một người t
 
 ### Đưa QR bên ngoài vào
 
-Bấm biểu tượng quét trong cuộc trò chuyện với Linh ở **Tin nhắn**, **Quét QR** trong ví hoặc **Đưa ảnh QR vào** trong khay Pay Agent. Sau đó chọn, kéo thả hoặc dán ảnh PNG, JPG hay WebP, tối đa 10 MB. App đọc được VietQR chuyển tới tài khoản hoặc thẻ và QR do chính app tạo. Nếu ảnh có nhiều mã, hãy chọn mã cần dùng (app đọc tối đa 5 mã).
+Bấm **Quét QR** trong ví hoặc **Đưa ảnh QR vào** trong khay Pay Agent. Sau đó chọn, kéo thả hoặc dán ảnh PNG, JPG hay WebP, tối đa 10 MB. App đọc được VietQR chuyển tới tài khoản hoặc thẻ và QR do chính app tạo. Nếu ảnh có nhiều mã, hãy chọn mã cần dùng (app đọc tối đa 5 mã).
 
 - Ảnh chỉ được đọc trong trình duyệt. Backend nhận nội dung QR để kiểm tra, và không gửi nội dung này cho AI.
 - Khi bấm **Tiếp tục**, DB trên máy chạy backend lưu tên người nhận, ngân hàng, số tài khoản, số tiền và nội dung. Với thẻ, DB chỉ lưu 4 số cuối.

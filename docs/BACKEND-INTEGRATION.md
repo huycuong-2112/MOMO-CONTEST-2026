@@ -9,12 +9,13 @@ Tài liệu này ghi yêu cầu và hợp đồng API giữa frontend và backen
 | Chủ đề | Cách làm |
 | --- | --- |
 | Công nghệ | FastAPI, Python 3.12 và SQLite. Backend chạy ở cổng 8010. |
-| Phiên demo | Backend cấp một **token của phiên**, dùng để quản lý người dùng và mở máy. Token này không thuộc tài khoản nào. Mỗi máy có token riêng, được cấp khi mở máy đó. Frontend gửi `Authorization: Bearer <token>`, backend xác định tài khoản từ token. Phiên mới có sẵn Mai và Lan, hai người có quyền như nhau. Tên mới trong bill có tài khoản với số dư demo 1.250.000 ₫. Trình duyệt giữ token của phiên mở được mọi máy, nên đây là danh tính demo, không phải đăng nhập thật. Khi nâng cấp, token Owner cũ thành token của phiên, nên dữ liệu đang có vẫn dùng được. |
-| Vai Owner/Payer | Tài khoản không có vai cố định, vai chỉ tính theo từng bill. Người tạo bill là Owner, người khác có phần trong bill là Payer. Bill trả `myRole` là `owner` hoặc `payer` theo tài khoản đang xem. Người không tham gia thì không có trường này. |
+| Phiên demo | Backend cấp một **token của phiên**, dùng để quản lý người dùng và mở máy. Token này không thuộc tài khoản nào. Mỗi máy có token riêng, được cấp khi mở máy đó. Frontend gửi `Authorization: Bearer <token>`, backend xác định tài khoản từ token. Phiên mới có sẵn Mai và Lan, hai người có quyền như nhau. Bill không tự tạo tài khoản. Trình duyệt giữ token của phiên mở được mọi máy, nên đây là danh tính demo, không phải đăng nhập thật. Khi nâng cấp, token Owner cũ thành token của phiên, nên dữ liệu đang có vẫn dùng được. |
+| Vai Owner/Payer | Tài khoản không có vai cố định, vai chỉ tính theo từng bill. Người tạo bill là Owner, người đã được gắn với một phần trong bill là Payer. Bill trả `myRole` là `owner` hoặc `payer` theo tài khoản đang xem. Người không tham gia thì không có trường này. |
 | Người dùng | Mỗi tài khoản có hồ sơ và số dư riêng. Chỉ token của phiên xem và sửa được danh sách. Tên, số điện thoại và tài khoản ngân hàng không được trùng trong phiên. Nhật ký không ghi thông tin cá nhân. Người dùng đã nhập hoặc sửa được chép sang phiên mới khi **Bắt đầu lại**. Phiên có những người này không bị dọn sau 7 ngày. |
 | Máy người dùng | Lúc đầu không bật máy nào. Danh sách lấy từ mọi người dùng trong phiên, và có thể bật nhiều máy cùng lúc. Tên giống nhau, không phân biệt hoa thường, dùng chung một tài khoản trong phiên. Tắt rồi bật lại vẫn giữ màn đang xem. Kịch bản QR và tạo bill dùng máy đang chọn, hoặc người đầu tiên nếu chưa bật máy nào. Kịch bản ghi nợ mở máy Lan, hoặc người còn nợ trong link bill. |
 | Chủ bill | Phần mang tên chủ bill hoặc tên tài khoản tạo bill thuộc về người tạo bill. Các phần còn lại thuộc về người trả. Tên của một người dùng khác không được làm chủ bill, để tiền không vào nhầm tài khoản. Bill cần ít nhất một người trả. Khi soạn bill, form và `POST /agent/split` mặc định thêm chủ bill vào danh sách chia nếu còn thiếu, trừ khi họ chọn không chia hoặc Agent lập bill thu tiền một người. Với bill nhiều người, Agent chỉ tự thêm khi các khoản chung được chia đều, nếu không thì trả `INTENT_UNCLEAR`. `POST /bills` lưu đúng danh sách được gửi lên. |
-| Thông báo | Người trả nhận thông báo khi có bill mới và khi được nhắc. Mở một thông báo sẽ đánh dấu đã đọc cả các thông báo cũ hơn của cùng phần tiền. Phần đã trả đủ không còn tính là thông báo mới. Mọi thông báo đều là mô phỏng. |
+| Gắn người trả | `POST /bills` chỉ ghi tên, trừ phần của người tạo bill. Khi ghi nợ hoặc xác nhận trả thành công, nếu phần đó chưa gắn và tên trùng với tên tài khoản (không phân biệt hoa thường), backend gắn phần đó với tài khoản và ghi `share_linked` vào nhật ký. Phần đã gắn có `linked: true`. Xem bill, chuẩn bị thanh toán hoặc trả giúp người khác thì không gắn. Tạo hoặc đổi tên người dùng cũng không tự gắn bill cũ. Bill đã lưu trước khi đổi quy tắc giữ nguyên người đã gắn. |
+| Thông báo | Người trả chỉ nhận thông báo khi được nhắc. Loại `bill` chỉ còn ở dữ liệu cũ. Frontend hiện thông báo trong app riêng, tách khỏi tin nhắn. Mở một thông báo sẽ đánh dấu đã đọc cả các thông báo cũ hơn của cùng phần tiền. Phần đã trả đủ không còn tính là thông báo mới. Mọi thông báo đều là mô phỏng. |
 | Phạm vi dữ liệu | Dữ liệu tách riêng theo phiên. Link bill chỉ mở được trong cùng hồ sơ trình duyệt. Việc chia sẻ ra ngoài phiên chưa được hỗ trợ. |
 | Quyền ghi nợ | Mỗi phần được gắn với tài khoản có cùng tên. Tài khoản mới cũng nhận phần còn phải trả trùng tên trong bill mẫu. Lưu phần của người khác trả `SHARE_NOT_ALLOWED`. **Cần trả** chỉ hiện phần của chính tài khoản đó, nên hai khoản mẫu chỉ có trên máy Lan. Trả hộ người khác qua QR được phép. |
 | Xác nhận chuyển | Không dùng PIN. Bước chuẩn bị chỉ kiểm tra. Tiền mô phỏng chỉ bị trừ khi người dùng bấm **Xác nhận chuyển**. |
@@ -42,7 +43,7 @@ Mọi đường dẫn bắt đầu bằng `/api/v1`. Trừ `POST /demo/sessions`
 | `POST /bills/split` | Chia đều tổng tiền |
 | `POST /bills` | Tạo bill, bắt buộc có header `Idempotency-Key`. Trả `bill`, `link` và `payments` của các phần chưa trả. `201` khi tạo mới, `200` khi gửi lại |
 | `GET /bills/{billId}/link` | Lấy lại link, chỉ dành cho người tạo bill |
-| `POST /bills/{billId}/shares/{personId}/reminders` | Nhắc trả mô phỏng, chỉ dành cho người tạo bill |
+| `POST /bills/{billId}/shares/{personId}/reminders` | Nhắc trả mô phỏng, chỉ dành cho người tạo bill. Phần chưa gắn với ai trả `SHARE_NOT_LINKED` |
 | `GET /me/bills` | Danh sách Cần thu |
 | `PUT /me/debts/{billId}/{personId}` · `GET /me/debts?sort=recent` | Ghi nợ và xem Cần trả |
 | `GET /me/wallet` | Số dư, tổng cần thu và cần trả |
@@ -87,6 +88,7 @@ Lỗi có dạng `{"code", "message"}` và có thể có thêm `field`. Ngoài c
 | `403` | `BILL_NOT_ALLOWED` | Không phải người tạo bill |
 | `403` | `SESSION_TOKEN_REQUIRED` | Cần token của phiên, token của một máy không dùng được |
 | `404` | `NOTIFICATION_NOT_FOUND` | Không có thông báo này trong tài khoản hiện tại |
+| `409` | `SHARE_NOT_LINKED` | Bill mới ghi tên người này, chưa biết tài khoản nào để nhắc |
 | `404` | `USER_NOT_FOUND` | Không có người dùng này trong phiên |
 | `409` | `USER_DUPLICATE` | Trùng tên, số điện thoại hoặc tài khoản ngân hàng |
 | `409` | `USER_IN_USE` | Không được đổi tên hoặc xóa người dùng này |

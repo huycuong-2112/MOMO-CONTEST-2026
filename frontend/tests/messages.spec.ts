@@ -116,7 +116,8 @@ test('only bill links from this app can be opened and text is never run as HTML'
   await startChat(page, 'Lan', 'Mai')
   await log(page, 'Lan').getByRole('button', { name: 'Mở hóa đơn' }).click()
   const lan = phone(page, 'Lan')
-  await expect(lan.getByText('Bạn là Payer của bill này')).toBeVisible()
+  await expect(lan.getByRole('region', { name: 'Trang web' })).toContainText('Chọn tên của bạn')
+  expect(page.url()).toBe('http://127.0.0.1:4173/') // không tải lại trang
   await lan.getByRole('button', { name: 'Quay lại' }).click()
   await expect(lan.getByRole('heading', { name: 'Mai', exact: true })).toBeVisible()
 })

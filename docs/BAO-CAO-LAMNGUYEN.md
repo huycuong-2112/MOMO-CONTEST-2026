@@ -27,7 +27,7 @@ Cập nhật ngày 01/12/2026, cho code trong cùng commit với báo cáo này.
 | Mã | Mức | Trạng thái | Đã có | Còn thiếu | Bằng chứng |
 | --- | --- | --- | --- | --- | --- |
 | DEMO-01 | P0 | 🟡 | Tạo người dùng có mã, số dư và dữ liệu riêng. Dữ liệu còn sau khi tải lại trang. | Chưa có luồng **Tự thử**. Tải lại trang thì các máy đang mở bị tắt, phải bật lại. | `users.spec.ts`, `test_users.py` |
-| DEMO-02 | P0 | ✅ | Gửi chữ và QR nhận tiền, hai máy tự cập nhật, mỗi tin hiện một lần, xem lớn được QR. Số dư, lịch sử và hội thoại theo từng tài khoản. | — | `acceptance.spec.ts`, `message-qr.spec.ts`, `messages.spec.ts`, `test_messages.py` |
+| DEMO-02 | P0 | ✅ | Gửi chữ và QR nhận tiền, hai máy tự cập nhật, mỗi tin hiện một lần, xem lớn được QR. QR nhận tiền được tải ở **Nhận tiền** rồi thả vào chat. Số dư, lịch sử và hội thoại theo từng tài khoản. | — | `acceptance.spec.ts`, `message-qr.spec.ts`, `messages.spec.ts`, `test_messages.py` |
 | DEMO-03 | P0 | ✅ | Hai phiên tách riêng. Bắt đầu lại khi đang gửi thì tin cũ không lọt vào phiên mới, và phiên kia vẫn chạy. | — | `acceptance.spec.ts`, `test_sessions.py` |
 
 ### Chuyển tiền bằng QR
@@ -50,7 +50,7 @@ Cập nhật ngày 01/12/2026, cho code trong cùng commit với báo cáo này.
 | BILL-01 | P0 | 🟡 | Tạo được bill trong app và trong pop-up, dùng cùng API chia tiền. Có số tiền riêng từng người, phần còn lại và bill thu tiền một người. Pop-up giữ nguyên màn đang mở. | Bản nháp trong chat chưa ghi **cách chia**. Chưa thử giọng thật. | `agent-bill.spec.ts`, `voice.spec.ts`, `test_groq.py` |
 | BILL-02 | P0 | 🟡 | Khi dùng Groq, Agent hỏi thông tin còn thiếu và giữ lại yêu cầu trước. | Database **không cho trùng tên**, nên chưa có bước chọn đúng người. Bộ luật dự phòng không nối được câu bổ sung. | `acceptance.spec.ts`, `agent-bill.spec.ts` (Groq giả) |
 | BILL-03 | P0 | 🟡 | 100.001 ₫ chia thành 50.001 ₫ và 50.000 ₫. Backend từ chối số âm hoặc lệch tổng. Xác nhận lặp chỉ tạo một bill. Hủy thì không lưu. | Khi nhập số âm, giao diện chỉ **khóa nút lưu**, chưa ghi rõ lý do. | `test_bills_and_debts.py`, `agent-bill.spec.ts`, `demo.spec.ts`; chạy thử: cả hai trường hợp trả `422` |
-| BILL-04 | P0 | ✅ | Sao chép link, gửi trong chat, mở sau khi tải lại trang hoặc bằng app **Trình duyệt** trong máy. Payer thấy phần của mình và QR đúng. | — Chỉ mở được trong cùng phiên. Việc chặn người ngoài bill thuộc DATA-03. | `acceptance.spec.ts`, `browser.spec.ts` |
+| BILL-04 | P0 | ✅ | Sao chép link, gửi trong chat rồi mở bằng app **Trình duyệt** trong máy, kể cả sau khi tải lại trang. Payer chọn tên, rồi thấy phần của mình và QR đúng. | — Chỉ mở được trong cùng phiên. Việc chặn người ngoài bill thuộc DATA-03. | `acceptance.spec.ts`, `browser.spec.ts`, `chat-kept.spec.ts` |
 
 ### Tra cứu dữ liệu và phân quyền
 
@@ -66,9 +66,9 @@ Cập nhật ngày 01/12/2026, cho code trong cùng commit với báo cáo này.
 
 | Mã | Mức | Trạng thái | Đã có | Còn thiếu | Bằng chứng |
 | --- | --- | --- | --- | --- | --- |
-| DEBT-01 | P0 | ✅ | Ghi nợ lặp lại hoặc tải lại trang vẫn chỉ có một thẻ, mở đúng phần. Không ghi nợ được phần của người khác. | — | `acceptance.spec.ts`, `demo.spec.ts`, `test_bills_and_debts.py` |
+| DEBT-01 | P0 | ✅ | Ghi nợ lặp lại hoặc tải lại trang vẫn chỉ có một thẻ, mở đúng phần. Không ghi nợ được phần của người khác. Phần mới ghi tên chỉ người đúng tên mới ghi nợ được. | — | `acceptance.spec.ts`, `demo.spec.ts`, `test_bills_and_debts.py` |
 | DEBT-02 | P0 | ✅ | Trả từ thẻ **Cần trả** thì Owner thấy đã trả, Payer hết nợ và câu trả lời của Agent cập nhật. Gửi lại không tính hai lần. | — | `acceptance.spec.ts`, `test_payments.py` |
-| DEBT-03 | P1 | ✅ | Ba cách sắp xếp hoạt động đúng. Nhắc đúng người, số lần nhắc tăng. Không nhắc được khoản đã trả. | — | `demo.spec.ts`, `test_payers.py`, `test_payments.py` |
+| DEBT-03 | P1 | ✅ | Ba cách sắp xếp hoạt động đúng. Nhắc đúng người, số lần nhắc tăng. Không nhắc được khoản đã trả hoặc phần mới ghi tên. | — | `demo.spec.ts`, `test_payers.py`, `test_payments.py` |
 | UX-01 | P0 | 🟡 | Có cột tiến trình, trạng thái đang xử lý và thông báo lỗi. | Các bước do **giao diện cập nhật**, chưa theo từng bước thật của backend. Chưa có đủ chuỗi trạng thái theo AC trong chat. | `demo.spec.ts` (một phần) |
 | UX-02 | P0 | 🟡 | Dữ liệu và kết quả chat tách theo tài khoản. Backend có mã giao dịch và nhật ký. | **Cột tiến trình dùng chung** nên hai máy có thể ghi đè nhau. Chưa có mã tra cứu chung cho thao tác và lỗi. | `demo.spec.ts`, `test_sessions.py` (một phần) |
 
@@ -94,11 +94,18 @@ Kịch bản 1 và 2 được chạy trong `frontend/tests/acceptance.spec.ts`. 
 | `b989a33` | Quét QR đang hiện trên máy khi có yêu cầu |
 | `2d2fde7` | Groq hiểu yêu cầu trước, rồi app mới quét hoặc kiểm tra giao dịch |
 | `6b90620` | Tạo bill trong chat, mic Groq, lưu đoạn chat, Trình duyệt trong máy, từ chối người lạ, test theo kịch bản của AC và bản đầu của báo cáo này |
-| Commit chứa bản báo cáo này | Bill thu tiền một người, theo phản hồi của Cường |
+| `3f0b2c6` | Bill thu tiền một người, theo phản hồi của Cường |
+| Commit chứa bản báo cáo này | Bill chỉ ghi tên, hóa đơn mở trên web, giữ nguyên chat, tách Thông báo, khung chat chỉ có nút gửi |
 
 **Các phần mới nhất:**
 
-- **Bill thu tiền một người (phản hồi của Cường):** nói "Nguyên là người phải trả, không có tôi" hoặc tích **Tôi không chia, chỉ thu tiền** trong form. Người trả nhận thông báo và QR của bill, trả xong thì phần đó tự thành đã trả. Với bill nhiều người, chủ bill vẫn có phần chia theo mặc định.
+- **Bill chỉ ghi tên:** tạo bill không tự tìm hay tạo người dùng và không gửi thông báo. Phần tiền chỉ được gắn khi tài khoản **đúng tên** ghi nợ hoặc trả thành công. Chỉ nhắc được người đã ghi nợ.
+- **Hóa đơn trên web:** mọi link bill bấm trong máy đều mở bằng **Trình duyệt** của máy. Chọn tên, xem QR, ghi nợ và trả tiền đều ở trang này. Không còn link nào trong máy làm tải lại cả trang demo.
+- **Giữ nguyên chat:** mở hóa đơn, thông báo hoặc **Xem bill** từ chat rồi quay lại vẫn về đúng đoạn chat, vẫn còn tin đang soạn, QR đính kèm và chỗ đang đọc. Nếu khay Agent đang mở thì khay cũng mở lại. Tải lại cả trang sẽ mất phần chưa gửi.
+- **Tách Thông báo khỏi Tin nhắn:** hai app riêng, mỗi app có số chưa đọc riêng. Nút bật máy hiện tổng.
+- **Bong bóng Pay Agent trong chat với Linh:** không còn đè lên khung nhập, và luôn hiện khi cuộn.
+- **Khung chat chỉ có nút gửi:** vẫn kéo thả hoặc dán ảnh QR được. Chưa có cách chọn ảnh bằng nút trên điện thoại cảm ứng.
+- **Bill thu tiền một người (phản hồi của Cường):** nói "Nguyên là người phải trả, không có tôi" hoặc tích **Tôi không chia, chỉ thu tiền** trong form. Người trả mở link để xem QR của bill, trả xong thì phần đó tự thành đã trả. Với bill nhiều người, chủ bill vẫn có phần chia theo mặc định.
 - **Tạo bill trong chat:** hỗ trợ số tiền riêng, phần còn lại và câu bổ sung. Có bản nháp để xác nhận, sửa hoặc hủy. Sửa lỗi đọc "Cường 1 200k" thành 1.200.000 ₫, lỗi này ảnh hưởng cả lệnh chuyển tiền.
 - **Trình duyệt trong máy giả lập:** dán và mở link bill. Không tải website bên ngoài.
 - **Lưu đoạn chat với Agent:** lưu trong database theo từng người, gồm cả bản nháp bill và biên lai.
@@ -116,8 +123,8 @@ Kịch bản 1 và 2 được chạy trong `frontend/tests/acceptance.spec.ts`. 
 
 | Nhóm | Kết quả ngày 01/12/2026 |
 | --- | --- |
-| Backend (`pytest`) | **407/407 đạt** |
-| Trình duyệt (Playwright, Chromium) | **152/152 đạt** |
+| Backend (`pytest`) | **409/409 đạt** |
+| Trình duyệt (Playwright, Chromium) | **162/162 đạt** |
 | Kiểm tra kiểu TypeScript | Đạt |
 | Nâng cấp database đến bản `009` | Chạy thử trên **bản sao** database đang dùng. Dữ liệu cũ giữ nguyên |
 
@@ -136,7 +143,7 @@ Xem [README](../README.md) để cài đặt và chạy. Muốn dùng Groq, xem 
 
 ## 7. Việc tiếp theo
 
-1. **DATA-03:** chỉ cho người tạo bill và người có phần xem bill, trên mọi API.
+1. **DATA-03:** chờ nhóm chốt quyền xem bằng link (mục 8), rồi áp dụng trên mọi API.
 2. **QR-02, QR-03:** kiểm tra số dư trước khi hiện thẻ. Đối chiếu tên người nhận trong câu lệnh với QR.
 3. **DATA-01, DATA-02:** tìm bill theo tên, hỏi lại khi trùng. Nêu từng khoản nợ và thống kê theo kỳ.
 4. **BILL-02, BILL-01, BILL-03:** hỗ trợ trùng tên và bước chọn người. Ghi cách chia trên bản nháp. Báo rõ lỗi khi nhập số âm.
@@ -146,7 +153,8 @@ Xem [README](../README.md) để cài đặt và chạy. Muốn dùng Groq, xem 
 
 ## 8. Nhóm cần chốt
 
-- **Link bill:** chỉ người trong bill được xem, hay ai có link cũng xem được một phần thông tin?
+- **Link bill (cần chốt trước):** bill chỉ ghi tên thì hệ thống chưa biết ai là người trả cho tới khi họ ghi nợ hoặc trả tiền, nên họ phải xem được link trước đó. Quy tắc này **mâu thuẫn với DATA-03** nếu DATA-03 chỉ cho người đã có trong bill xem. Nhóm cần chọn: ai có link cũng xem được, hay kiểm tra theo tên tài khoản? Nếu ai có link cũng xem được thì hiện thông tin gì?
+- **Đúng tên:** hiện phải trùng cả tên, không phân biệt hoa thường. Bill ghi "Nguyên" thì tài khoản "Nguyên 2" không ghi nợ được. Có cho người dùng tự xác nhận khi tên chỉ gần giống không?
 - **Nợ và thống kê:** tính mọi phần chưa trả hay chỉ khoản đã ghi nợ? Dùng kỳ và múi giờ nào?
 - **Admin:** ai có quyền và được làm gì? Giám khảo có được dùng bảng **Người dùng** không?
 - **Ảnh màn hình:** cách ghép các hình đang hiện có đủ cho QR-01 không, hay phải chụp toàn bộ vùng màn hình?

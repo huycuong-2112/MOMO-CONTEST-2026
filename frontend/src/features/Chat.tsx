@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from '../components/ui'
 import { demoApi, money, newRequestKey, type ChatMessage, type Contact } from '../lib/demo'
 import { billIdIn } from '../lib/links'
@@ -54,7 +54,6 @@ export function Chat({ account, contact, openBill, pay, covered, openAgent }: { 
   const [choices, setChoices] = useState<Code[]>([])
   const request = useDemoRequest()
   const reading = useDemoRequest()
-  const picker = useRef<HTMLInputElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
   useLiveData(account + ':' + contact.id, signal => demoApi.messages(contact.id, signal, account),
@@ -64,11 +63,22 @@ export function Chat({ account, contact, openBill, pay, covered, openAgent }: { 
   useEffect(() => {
     if (unread) void demoApi.readMessages(contact.id, unread, account).catch(() => { /* Lần mở sau sẽ đánh dấu lại. */ })
   }, [unread])
+  // Khi rời màn, đoạn chat chỉ được ẩn đi. Nhớ chỗ đang đọc để quay lại đúng chỗ đó.
+  const position = useRef<{ last?: number; top: number }>({ top: 0 })
+  useLayoutEffect(() => {
+    const screen = list.current?.closest('.phone-screen')
+    const remember = () => { position.current.top = screen!.scrollTop }
+    screen?.addEventListener('scroll', remember)
+    return () => screen?.removeEventListener('scroll', remember)
+  }, [])
   useEffect(() => {
+    const { last: seen, top } = position.current
+    const back = last !== undefined && last === seen
     // Chờ màn vẽ xong vì máy luôn cuộn lên đầu khi đổi màn. Chỉ cuộn trong máy, không cuộn cả trang.
     const frame = requestAnimationFrame(() => {
       const screen = list.current?.closest('.phone-screen')
-      if (screen) screen.scrollTop = screen.scrollHeight
+      if (screen) screen.scrollTop = back ? top : screen.scrollHeight
+      position.current.last = last
     })
     return () => cancelAnimationFrame(frame)
   }, [last])
@@ -94,14 +104,6 @@ export function Chat({ account, contact, openBill, pay, covered, openAgent }: { 
       if (!codes.length) throw new Error('Không tìm thấy mã QR. Hãy dùng ảnh rõ hơn, thấy đủ bốn góc của mã.')
       return inspectCodes(codes, signal, account)
     }, items => { if (items.length === 1) choose(items[0]); else setChoices(items) })
-  }
-  function attachMine() {
-    if (request.busy) return
-    reading.clear(); attach()
-    void reading.run(async signal => {
-      const { payload } = await demoApi.receiveQr({ memo: '' }, signal, account)
-      return inspectCodes([payload], signal, account)
-    }, items => choose(items[0]))
   }
   const { dragging, handlers } = useImageDrop(load)
   return <div className={'chat-area' + (dragging ? ' dragging' : '')} {...handlers}>
@@ -132,10 +134,6 @@ export function Chat({ account, contact, openBill, pay, covered, openAgent }: { 
       <form className="thread-compose" onSubmit={send}>
         <input ref={input} aria-label={'Nhắn cho ' + contact.name} placeholder="Tin nhắn" maxLength={1000} autoComplete="off" readOnly={request.busy}
           value={text} onChange={event => change(event.target.value)}/>
-        <input ref={picker} type="file" hidden accept="image/png,image/jpeg,image/webp" aria-label="Ảnh QR để gửi"
-          onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) load(file) }}/>
-        <button type="button" className="icon-button dark-icon" aria-label="Gửi ảnh QR" title="Chọn, kéo thả hoặc dán ảnh QR" disabled={request.busy} onClick={() => picker.current?.click()}><Icon name="scan"/></button>
-        <button type="button" className="icon-button" aria-label="Gửi QR nhận tiền của tôi" title="Gửi QR nhận tiền của tôi" disabled={request.busy} onClick={attachMine}><Icon name="receive"/></button>
         <button className="icon-button" aria-label="Gửi tin nhắn" disabled={request.busy || reading.busy || choices.length > 0 || (!text.trim() && !attached)}><Icon name="send"/></button>
       </form>
     </div>

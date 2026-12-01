@@ -64,8 +64,6 @@ def create(db: Database, previous_token: str = "") -> SessionOut:
                 users.update(conn, account.id, name, {column: row[column] for column in users.PROFILE})
             members[name_key(name)] = account
         _seed(conn, session_id, members[name_key(users_service.SAMPLE_NAME)].id)
-        for account in members.values():
-            bills.claim_shares(conn, session_id, account.id, account.name)
     return SessionOut(token=token)
 
 

@@ -75,7 +75,7 @@ def test_payment_updates_share_wallets_and_debts_once(owner, payer):
     assert payer.wallet() == {"balance": 1_130_000, "incoming": 0, "outgoing": 180_000}
     assert owner.wallet() == {"balance": 1_370_000, "incoming": 120_000, "outgoing": 0}
     assert owner.get(f"/bills/{bill_id}").json()["people"][1] == {
-        "id": "lan", "name": "Lan", "amount": 120_000, "paid": True, "reminders": 0}
+        "id": "lan", "name": "Lan", "amount": 120_000, "paid": True, "reminders": 0, "linked": True}
     assert all(debt["billId"] != bill_id for debt in payer.get("/me/debts").json())
     assert payer.put(f"/me/debts/{bill_id}/lan").json()["code"] == "SHARE_CLOSED"
     assert owner.post(f"/bills/{bill_id}/shares/lan/reminders").json()["code"] == "SHARE_CLOSED"

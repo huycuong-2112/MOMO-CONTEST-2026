@@ -11,7 +11,8 @@ async function openImport(page: Page, name = 'Mai') {
   const phone = page.getByRole('region', { name: 'Máy ' + name, exact: true })
   await phone.getByRole('button', { name: 'Tin nhắn', exact: true }).click()
   await phone.getByRole('button', { name: 'Linh', exact: true }).click()
-  await phone.getByRole('button', { name: 'Gửi ảnh QR' }).click()
+  await phone.getByRole('button', { name: 'Mở Pay Agent' }).click()
+  await phone.getByRole('button', { name: 'Đưa ảnh QR vào' }).click()
   await expect(phone.getByRole('button', { name: /^Chọn ảnh QR/ })).toBeFocused()
   await expectClearIcon(phone.locator('.qr-drop'))
   return phone

@@ -8,7 +8,7 @@ def test_accounts_include_every_user_without_fixed_role(client, owner, payer):
     people = [{"id": "a", "name": "Cường", "amount": 1000, "paid": True}, {"id": "b", "name": "Mai", "amount": 1000}]
     cuong.create_bill(dinner(owner="Cường", total=2000, people=people))
     rows = owner.control.get("/demo/accounts").json()
-    assert [(row["name"], row["unread"]) for row in rows] == [("Mai", 1), ("Lan", 0), ("Cường", 0)]
+    assert [(row["name"], row["unread"]) for row in rows] == [("Mai", 0), ("Lan", 0), ("Cường", 0)]
     assert all("role" not in row for row in rows)
     for phone in (owner, payer, cuong):
         assert phone.get("/demo/accounts").json()["code"] == "SESSION_TOKEN_REQUIRED"
@@ -35,9 +35,10 @@ def test_another_user_cannot_be_named_as_bill_owner(owner):
     assert (response.status_code, response.json()["code"], response.json()["field"]) == (422, "OWNER_MISMATCH", "owner")
     assert by_name(owner, "Cường") is None  # lỗi thì không tạo thêm người
     bill = owner.create_bill({**draft, "owner": "Mai"}).json()["bill"]
-    assert by_name(owner, "Nguyên")["payable"] == 1000
+    assert by_name(owner, "Nguyên")["payable"] == 0
     nguyen = owner.open("Nguyên")
-    assert nguyen.get("/me/notifications").json()[0]["billId"] == bill["id"]
+    assert nguyen.put(f"/me/debts/{bill['id']}/a").status_code == 201
+    assert by_name(owner, "Nguyên")["payable"] == 1000
     assert nguyen.create_bill({**draft, "owner": "Nguyên"}).status_code == 201
 
 

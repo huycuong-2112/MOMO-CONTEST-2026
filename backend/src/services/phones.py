@@ -1,25 +1,12 @@
 """Máy của từng người dùng. Ai cũng có máy như nhau, vai Owner hay Payer chỉ tính theo từng bill."""
 import secrets
-from sqlite3 import Connection
-from uuid import uuid4
 
 from ..db import Database
 from ..errors import user_not_found
-from ..repositories import accounts, bills
-from ..repositories.accounts import Account
+from ..repositories import accounts
 from ..schemas.api import AccountOut, AccountToken
 
 START_BALANCE = 1_250_000
-
-
-def ensure_account(conn: Connection, session_id: str, name: str) -> Account:
-    """Tìm tài khoản theo tên, chưa có thì tạo mới. Cùng một tên luôn dùng chung một tài khoản."""
-    account = accounts.by_name(conn, session_id, name)
-    if not account:
-        account = Account(str(uuid4()), session_id, name, START_BALANCE)
-        accounts.create_account(conn, account)
-        bills.claim_shares(conn, session_id, account.id, name)
-    return account
 
 
 def list_accounts(db: Database, session_id: str) -> list[AccountOut]:

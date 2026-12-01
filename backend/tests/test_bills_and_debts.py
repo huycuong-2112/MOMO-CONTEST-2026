@@ -9,7 +9,7 @@ def test_sample_bill_matches_contract(payer):
     assert payer.get("/bills/ca-phe").json() == {
         "id": "ca-phe", "title": "Cà phê", "owner": "Linh", "note": "Chia đều cho ba người", "total": 255000,
         "people": [
-            {"id": "lan", "name": "Lan", "amount": 85000, "paid": False, "reminders": 3},
+            {"id": "lan", "name": "Lan", "amount": 85000, "paid": False, "reminders": 3, "linked": True},
             {"id": "linh", "name": "Linh", "amount": 85000, "paid": True, "reminders": 0},
             {"id": "minh", "name": "Minh", "amount": 85000, "paid": False, "reminders": 0},
         ],
@@ -53,9 +53,11 @@ def test_same_person_is_owner_of_one_bill_and_payer_of_another(owner, payer):
         return phone.create_bill(dinner(owner=name, total=2000, people=people), key=key).json()["bill"]["id"]
 
     by_mai, by_lan = bill(owner, "Mai", "Lan", "key-mai-12345"), bill(payer, "Lan", "Mai", "key-lan-12345")
+    roles = [[phone.get(f"/bills/{bill_id}").json().get("myRole") for bill_id in (by_mai, by_lan)] for phone in (owner, payer)]
+    assert roles == [["owner", None], [None, "owner"]]  # chưa ghi nợ hay trả thì chưa gắn với ai
+    assert owner.put(f"/me/debts/{by_lan}/b").status_code == payer.put(f"/me/debts/{by_mai}/b").status_code == 201
     roles = [[phone.get(f"/bills/{bill_id}").json()["myRole"] for bill_id in (by_mai, by_lan)] for phone in (owner, payer)]
     assert roles == [["owner", "payer"], ["payer", "owner"]]
-    assert owner.put(f"/me/debts/{by_lan}/b").status_code == 201
     assert owner.post(f"/bills/{by_lan}/shares/b/reminders").json()["code"] == "BILL_NOT_ALLOWED"
     assert payer.post(f"/bills/{by_lan}/shares/b/reminders").status_code == 200
 
@@ -122,8 +124,10 @@ def test_create_bill_returns_link_and_payment_data(owner, payer):
     assert result["link"] == f"/?bill={bill['id']}" == owner.get(f"/bills/{bill['id']}/link").json()["link"]
     assert set(result["payments"]) == {"lan", "minh"}
     assert result["payments"]["lan"] == {"to": "Mai", "amount": 120_000, "memo": "Ăn tối", "ref": f"{bill['id']}:lan"}
-    assert payer.get(f"/bills/{bill['id']}").json() == {**bill, "myRole": "payer"}
+    assert [person.get("linked") for person in bill["people"]] == [True, None, None]  # mới biết chắc người tạo bill
+    assert payer.get(f"/bills/{bill['id']}").json() == {key: value for key, value in bill.items() if key != "myRole"}
     assert payer.put(f"/me/debts/{bill['id']}/lan").status_code == 201
+    assert payer.get(f"/bills/{bill['id']}").json()["myRole"] == "payer"
     assert owner.wallet()["incoming"] == 240_000
     assert [item["id"] for item in owner.get("/me/bills").json()] == [bill["id"]]
     assert payer.get("/me/bills").json() == []

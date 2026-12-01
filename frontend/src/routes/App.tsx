@@ -133,7 +133,7 @@ export function App() {
   function userToggle(user: PhoneUser) {
     const on = shown.includes(user.id)
     return <button key={user.id} aria-pressed={on} className={on ? 'primary' : ''} onClick={() => toggle(user)}
-      aria-label={user.name + (user.unread ? ', ' + user.unread + ' thông báo mới' : '')}>{user.name}{user.unread > 0 && <span className="badge">{user.unread}</span>}</button>
+      aria-label={user.name + (user.unread ? ', ' + user.unread + ' tin nhắn hoặc thông báo mới' : '')}>{user.name}{user.unread > 0 && <span className="badge">{user.unread}</span>}</button>
   }
   function timeline(className: string) {
     return <section className={'timeline ' + className} aria-label="Tiến trình kỹ thuật">

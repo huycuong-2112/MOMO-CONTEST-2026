@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from ..db import Database
 from ..errors import AppError, user_not_found
-from ..repositories import accounts, bills, users
+from ..repositories import accounts, users
 from ..repositories.accounts import Account
 from ..schemas.api import BanksOut, ProfileOut, SamplesOut, UserCreate, UserDetail, UserOut, UserProfile, UserQrIn, UserQrOut, UserTransaction, UserUpdate
 from ..textutil import name_key, same_name
@@ -99,7 +99,6 @@ def _insert(conn: Connection, session_id: str, name: str, profile: dict[str, str
     user = Account(str(uuid4()), session_id, name, balance)
     accounts.create_account(conn, user)
     users.update(conn, user.id, name, profile)
-    bills.claim_shares(conn, session_id, user.id, name)
     return user.id
 
 
@@ -155,7 +154,6 @@ def update(db: Database, session_id: str, user_id: str, body: UserUpdate) -> Use
         users.update(conn, user_id, name, profile)
         if name != row["name"]:
             users.release_shares(conn, user_id)
-            bills.claim_shares(conn, session_id, user_id, name)
         accounts.audit_session(conn, session_id, "user_updated", user_id=user_id, balance_changed=body.balance is not None)
         return UserOut(**_user(_require(conn, session_id, user_id)))
 

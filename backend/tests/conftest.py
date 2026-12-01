@@ -53,6 +53,11 @@ class Phone:
     def confirm(self, payment_id):
         return self.post(f"/payments/{payment_id}/confirm")
 
+    def add_user(self, name, balance=1_250_000) -> "Phone":
+        """Khai báo một người trong database rồi mở máy của họ."""
+        assert self.control.post("/users", {"name": name, "balance": balance}).status_code == 201
+        return self.open(name)
+
     def wallet(self):
         return self.get("/me/wallet").json()
 

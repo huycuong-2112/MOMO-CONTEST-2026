@@ -17,7 +17,7 @@ function paymentStatus(person: Person, owner: string) {
   if (person.status === 'overpaid') return '✓ Đã trả · Dư ' + money((person.paidAmount ?? person.amount) - person.amount)
   return '✓ Đã trả' + (person.name === owner ? ' · Phần của bạn' : '')
 }
-export function BillManager({ account, name, others, bill, prepared, empty, back, update }: { account: string; name: string; others: string[]; bill?: Bill; prepared?: BillDraft; empty: boolean; back: () => void; update: UpdateGuide }) {
+export function BillManager({ account, name, others, bill, prepared, empty, back, openLink, update }: { account: string; name: string; others: string[]; bill?: Bill; prepared?: BillDraft; empty: boolean; back: () => void; openLink: (link: string) => void; update: UpdateGuide }) {
   const [view, setView] = useState<ManagerView>(bill ? 'bill' : prepared ? 'review' : 'draft')
   const [draft, setDraft] = useState<Bill>(() => bill ?? prepared?.bill ?? { ...newDraft(name, others), ...(empty ? { title: '', note: '' } : {}) })
   const [field, setField] = useState<EditField>()
@@ -85,13 +85,13 @@ export function BillManager({ account, name, others, bill, prepared, empty, back
     update('group', 3, 'Đang lưu hóa đơn…')
     void request.run(signal => demoApi.createBill(draft, requestKey, signal, account), item => {
       setDraft(item); setView('bill')
-      update('group', 4, 'Chọn tên người trả để mở máy của họ, hoặc bấm Hỏi AI lấy link.')
+      update('group', 4, 'Bấm Hỏi AI lấy link rồi gửi link cho người trả.')
     }, () => update('group', 3, 'Kiểm tra bản nháp rồi thử tạo lại.', true))
   }
   function getLink() {
     setLinkOpen(true); setCopied(false); setLink('')
     void request.run(signal => demoApi.link(draft.id, signal, account), url => {
-      setLink(url); update('group', 5, 'Sao chép link hoặc thử nhắc người chưa trả.')
+      setLink(url); update('group', 5, 'Gửi link cho người trả. Khi họ ghi nợ thì bạn nhắc được.')
     }, () => update('group', 4, 'Thử lấy link lại.', true))
   }
   async function copyLink(url = link) {
@@ -117,11 +117,11 @@ export function BillManager({ account, name, others, bill, prepared, empty, back
       {view === 'copied' && <div className="stack">
         <div className="card soft stack"><h4 className="success">✓ Đã sao chép link</h4><b>{draft.title}</b><input aria-label="Link hóa đơn" readOnly value={link}/></div>
         <button className="primary" onClick={() => setView('inbox')}>Mở Tin nhắn</button>
-        <a href={link} target="_blank" rel="noreferrer">Mở link hóa đơn</a>
+        <button onClick={() => openLink(link)}>Mở link hóa đơn</button>
       </div>}
       {view === 'thread' && <div className="stack message-screen">
         <p className="timestamp">Hôm nay, 9:38</p><p className="bubble">Bạn gửi mình 85.000 ₫ tiền cà phê nha.</p>
-        {shared ? <><div className="card soft"><b>{draft.title}</b><p>{money(draft.total)} · {draft.people.length} người</p><a href={link}>Mở link hóa đơn</a></div><p className="success">✓ Đã gửi link cho Linh</p>
+        {shared ? <><div className="card soft"><b>{draft.title}</b><p>{money(draft.total)} · {draft.people.length} người</p><button onClick={() => openLink(link)}>Mở link hóa đơn</button></div><p className="success">✓ Đã gửi link cho Linh</p>
           <button onClick={() => setView('bill')}>Về chi tiết bill</button></> :
           <><button onClick={() => setPasted(link)}>Dán</button><form className="compose" onSubmit={event => {
             event.preventDefault()
@@ -197,12 +197,13 @@ export function BillManager({ account, name, others, bill, prepared, empty, back
         <div className="split"><h4>{view === 'review' ? 'Phần từng người' : 'Thành viên'}</h4>{view === 'review' && <small>{draft.people.length} người</small>}</div>
         {draft.people.map(person => <div className="card bill-person" key={person.id}>
           <div className="split"><b>{person.name}</b><strong>{money(person.amount)}</strong></div>
-          {view === 'bill' && <small>{paymentStatus(person, draft.owner)}{person.reminders > 0 ? ' · ' + person.reminders + ' lần nhắc' : ''}</small>}
+          {view === 'bill' && <small>{paymentStatus(person, draft.owner)}{person.reminders > 0 ? ' · ' + person.reminders + ' lần nhắc' : ''}{!person.paid && !person.linked ? ' · Mới ghi tên' : ''}</small>}
           <div className="split"><small>{draft.people.length === 1 ? 'Trả toàn bộ bill.' : person.amount === Math.floor(draft.total / draft.people.length) || person.amount === Math.ceil(draft.total / draft.people.length) ? 'Chia đều từ tổng bill.' : 'Đã chỉnh phần tiền.'}</small>
             {view === 'review' ? <button className="remind" onClick={() => { setAdjusting(person.id); setEditedValue(String(person.amount)) }} aria-label={'Sửa phần của ' + person.name}>Sửa</button>
-              : !person.paid && <button className="remind" aria-label={'Nhắc trả ' + person.name} disabled={request.busy} onClick={() => { setRecipient(person.id); setView('remind') }}>Nhắc trả</button>}
+              : !person.paid && person.linked && <button className="remind" aria-label={'Nhắc trả ' + person.name} disabled={request.busy} onClick={() => { setRecipient(person.id); setView('remind') }}>Nhắc trả</button>}
           </div>
         </div>)}
+        {view === 'bill' && draft.people.some(person => !person.paid && !person.linked) && <small>Người mới ghi tên chưa gắn với tài khoản nào. Hãy gửi link cho họ. Khi họ bấm Ghi nợ, bạn sẽ nhắc trả được.</small>}
         {view === 'review' ? <>
           {allocated !== draft.total && <p role="status" className="error">Tổng phần chia cần khớp với tổng bill.</p>}
           <button className="primary" disabled={request.busy || allocated !== draft.total || draft.total < 1} onClick={createBill}>{request.busy ? 'Đang lưu…' : 'Xác nhận tạo bill'}</button>
@@ -224,7 +225,7 @@ export function BillManager({ account, name, others, bill, prepared, empty, back
       {linkOpen && <AgentSheet close={() => setLinkOpen(false)}>
         <p className="bubble mine">Lấy link bill vừa tạo</p>
         {link && <div className="card soft stack"><b>Đây là link bill của bạn.</b><input aria-label="Link hóa đơn" readOnly value={link} onFocus={event => event.target.select()} />
-          <button onClick={() => void copyLink()}>{copied ? 'Đã sao chép' : 'Sao chép'}</button><a href={link} target="_blank" rel="noreferrer">Mở link hóa đơn</a></div>}
+          <button onClick={() => void copyLink()}>{copied ? 'Đã sao chép' : 'Sao chép'}</button><button onClick={() => openLink(link)}>Mở link hóa đơn</button></div>}
         {request.busy && !link && <p role="status">Đang lấy link…</p>}
         {request.error && <p role="alert" className="error">{request.error}</p>}
       </AgentSheet>}

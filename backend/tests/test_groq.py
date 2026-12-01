@@ -273,7 +273,7 @@ def test_one_person_can_owe_the_whole_bill(make_client):
     assert created["payments"]["person-0"]["amount"] == 100_000
     assert owner.wallet()["incoming"] == 100_000
     payer = owner.open("Nguyên")
-    assert payer.get("/me/notifications").json()[0]["amount"] == 100_000
+    assert payer.get("/me/notifications").json() == []
     assert payer.put(f"/me/debts/{created['bill']['id']}/person-0").status_code == 201
 
 

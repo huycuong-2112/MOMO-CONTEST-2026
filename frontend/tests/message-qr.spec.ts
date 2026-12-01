@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { png, toggleUser, upload, vietQr } from './helpers'
+import { drag, png, toggleUser, vietQr } from './helpers'
 
 // Mọi QR ở đây là dữ liệu giả.
 const phone = (page: Page, name: string) => page.getByRole('region', { name: 'Máy ' + name, exact: true })
@@ -21,16 +21,6 @@ async function openChat(page: Page, name: string, other: string) {
   await expect(device.getByRole('textbox', { name: 'Nhắn cho ' + other })).toBeVisible()
   return device
 }
-/** Giả thao tác kéo một file từ ngoài trình duyệt vào. */
-async function drag(target: Locator, types: string[], image: Buffer) {
-  const data = await target.page().evaluateHandle(base64 => {
-    const transfer = new DataTransfer()
-    transfer.items.add(new File([Uint8Array.from(atob(base64), char => char.charCodeAt(0))], 'qr.png', { type: 'image/png' }))
-    return transfer
-  }, image.toString('base64'))
-  for (const type of types) await target.dispatchEvent(type, { dataTransfer: data })
-}
-
 test('a dropped QR is previewed, sent and paid by the other person', async ({ page }, info) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   await setup(page)
@@ -85,15 +75,21 @@ test('a receive QR can be dragged straight from another phone', async ({ page })
   await expect(preview(mai)).toContainText('MB Bank · DEMO000002')
 })
 
-test('my receive QR, picked images and pasted images can be attached', async ({ page }) => {
+test('the chat box only has a send button, and dropped or pasted images can be attached', async ({ page }, info) => {
   await setup(page)
   const mai = await openChat(page, 'Mai', 'Lan')
-  await mai.getByRole('button', { name: 'Gửi QR nhận tiền của tôi' }).click()
+  const compose = mai.locator('.thread-compose:visible')
+  await expect(compose.getByRole('button')).toHaveCount(1)
+  await expect(compose.getByRole('button', { name: 'Gửi tin nhắn' })).toBeVisible()
+  await expect(compose.locator('input')).toHaveCount(1)
+  await mai.screenshot({ path: info.outputPath('compose.png'), animations: 'disabled' })
+  const area = mai.locator('.chat-area:visible')
+  await drag(area, ['drop'], await png(vietQr({ bank: '970436', number: 'DEMO000001' })))
   await expect(preview(mai)).toContainText('Vietcombank · DEMO000001')
   await expect(preview(mai).getByText(/STK thật/)).toHaveCount(0)
   await mai.getByRole('button', { name: 'Bỏ mã QR' }).click()
   await expect(mai.getByRole('button', { name: 'Gửi tin nhắn' })).toBeDisabled()
-  await mai.getByLabel('Ảnh QR để gửi').setInputFiles(upload(await png(vietQr({ number: '0123456789' }))))
+  await drag(area, ['drop'], await png(vietQr({ number: '0123456789' })))
   await expect(preview(mai).getByText(/^Có thể là STK thật/)).toBeVisible()
   const image = (await png(JSON.stringify({ to: 'Linh', amount: 85000, memo: 'Cà phê', ref: 'ca-phe:lan' }))).toString('base64')
   await mai.getByRole('textbox', { name: 'Nhắn cho Lan' }).evaluate((element, base64) => {
@@ -102,6 +98,10 @@ test('my receive QR, picked images and pasted images can be attached', async ({ 
     element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
   }, image)
   await expect(preview(mai)).toContainText('Linh · 85.000 ₫')
+  // Đoạn chat mẫu với Linh cũng chỉ có nút gửi.
+  await mai.getByRole('button', { name: 'Quay lại' }).click()
+  await mai.getByRole('button', { name: 'Linh', exact: true }).click()
+  await expect(compose.getByRole('button')).toHaveCount(1)
 })
 
 test('unsafe or unreadable images are refused and a lost reply is not duplicated', async ({ page }) => {
@@ -114,7 +114,7 @@ test('unsafe or unreadable images are refused and a lost reply is not duplicated
     await expect(mai.getByRole('alert')).toContainText(message)
     await expect(preview(mai)).toHaveCount(0)
   }
-  await mai.getByLabel('Ảnh QR để gửi').setInputFiles({ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('x') })
+  await drag(area, ['drop'], Buffer.from('x'), 'text/plain')
   await expect(mai.getByRole('alert')).toContainText('Chọn ảnh PNG')
 
   let calls = 0
@@ -163,7 +163,7 @@ for (const width of [390, 320]) {
 // ---- Bong bóng Pay Agent trong cuộc trò chuyện
 async function sendQr(device: Locator, payload: string) {
   const count = await device.locator('.message-qr').count()
-  await device.getByLabel('Ảnh QR để gửi').setInputFiles(upload(await png(payload)))
+  await drag(device.locator('.chat-area:visible'), ['drop'], await png(payload))
   await expect(preview(device)).toBeVisible()
   await device.getByRole('button', { name: 'Gửi tin nhắn' }).click()
   await expect(device.locator('.message-qr')).toHaveCount(count + 1)
@@ -436,3 +436,46 @@ test('the agent refuses scanned QRs of people outside the database', async ({ pa
   }
   await expect(lan.getByText('Bạn muốn chuyển bao nhiêu?')).toHaveCount(0)
 })
+
+for (const [width, height] of [[1920, 1000], [1440, 900], [1024, 768], [390, 844], [320, 700]]) {
+  test('the bubble stays above the message box in every chat at ' + width, async ({ page }, info) => {
+    await page.setViewportSize({ width, height })
+    await setup(page)
+    const mai = await openChat(page, 'Mai', 'Lan')
+    const place = async () => {
+      const input = (await mai.locator('.thread-compose:visible').boundingBox())!
+      const button = (await bubble(mai).boundingBox())!
+      expect(button.y + button.height).toBeLessThanOrEqual(input.y) // không đè lên khung nhập
+      return { gap: Math.round(input.y - button.y - button.height), right: Math.round(input.x + input.width - button.x - button.width) }
+    }
+    const normal = await place()
+    await mai.getByRole('button', { name: 'Quay lại' }).click()
+    await mai.getByRole('button', { name: 'Linh', exact: true }).click()
+    await expect(mai.locator('[data-payment-qr]')).toBeVisible()
+    expect(await place()).toEqual(normal)
+    await mai.screenshot({ path: info.outputPath('linh.png'), animations: 'disabled' })
+    // Mở rồi đóng khay: bong bóng và khung nhập về đúng chỗ cũ.
+    await bubble(mai).click()
+    await expect(bubble(mai)).toHaveCount(0)
+    await mai.screenshot({ path: info.outputPath('open.png'), animations: 'disabled' })
+    await mai.getByRole('button', { name: 'Đóng Pay Agent' }).click()
+    expect(await place()).toEqual(normal)
+    // Đoạn chat dài: cả hai vẫn luôn hiện và không che link cuối.
+    for (let count = 0; count < 12; count++) {
+      await mai.getByRole('textbox', { name: 'Tin nhắn' }).fill('http://127.0.0.1:4173/?bill=ca-phe')
+      await mai.getByRole('button', { name: 'Gửi tin nhắn Linh' }).click()
+    }
+    await expect(mai.locator('.thread-link')).toHaveCount(12)
+    const screen = mai.locator('.phone-screen')
+    for (const bottom of [false, true]) {
+      await screen.evaluate((element, down) => { element.scrollTop = down ? element.scrollHeight : 0 }, bottom)
+      expect(await place()).toEqual(normal)
+      const area = (await screen.boundingBox())!
+      const input = (await mai.locator('.thread-compose:visible').boundingBox())!
+      expect(input.y + input.height).toBeLessThanOrEqual(area.y + area.height)
+    }
+    const last = (await mai.locator('.thread-link').last().boundingBox())!
+    expect(last.y + last.height).toBeLessThanOrEqual((await bubble(mai).boundingBox())!.y + 1)
+    await mai.screenshot({ path: info.outputPath('long.png'), animations: 'disabled' })
+  })
+}

@@ -36,15 +36,18 @@ test('a copied bill link is pasted, opened and paid on another phone', async ({ 
   await page.screenshot({ path: info.outputPath('browser-start.png'), animations: 'disabled' })
   await lan.getByRole('button', { name: 'Dán link và mở' }).click()
   await expect(lan.getByRole('textbox', { name: 'Địa chỉ trang web' })).toHaveValue(link)
-  await expect(web(lan)).toContainText('Bạn là Payer của bill này')
-  const mine = web(lan).locator('li').filter({ hasText: 'Lan (bạn)' })
+  await expect(web(lan)).toContainText('Chọn tên của bạn')
+  await expect(web(lan)).not.toContainText('Phần của bạn') // chưa đoán người xem là ai
+  const mine = web(lan).locator('li').filter({ hasText: 'Lan' })
   const other = web(lan).locator('li').filter({ hasText: 'Minh' })
   // Dòng của mình phải đọc được và rộng bằng các dòng khác.
   expect(await mine.evaluate(element => getComputedStyle(element).color)).toBe(await other.evaluate(element => getComputedStyle(element).color))
   expect(Math.abs((await mine.boundingBox())!.width - (await other.boundingBox())!.width)).toBeLessThan(1)
   await page.mouse.move(0, 0)
   await page.screenshot({ path: info.outputPath('browser-bill.png'), animations: 'disabled' })
-  await web(lan).getByRole('button', { name: 'Xem và trả phần của tôi' }).click()
+  await web(lan).getByRole('button', { name: /^Lan 120/ }).click()
+  await expect(web(lan)).toContainText('Phần của Lan') // vẫn ở trong trang web
+  await page.screenshot({ path: info.outputPath('browser-share.png'), animations: 'disabled' })
   await lan.getByRole('button', { name: 'Trả qua Pay Agent' }).click()
   await lan.getByRole('button', { name: 'Dùng câu mẫu' }).click()
   await lan.getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
@@ -52,7 +55,8 @@ test('a copied bill link is pasted, opened and paid on another phone', async ({ 
   await expect(lan.locator('.receipt')).toContainText('✓ Đã chuyển tiền')
   await lan.getByRole('button', { name: 'Đóng Pay Agent' }).click()
   await lan.getByRole('button', { name: 'Quay lại' }).click()
-  await expect(web(lan)).toContainText('✓ Bạn đã trả phần này') // quay lại đúng trang đang mở
+  await expect(web(lan)).toContainText('Bạn là Payer của bill này') // quay lại đúng trang đang mở
+  await expect(mine).toContainText('✓ Đã trả · Phần của bạn')
 })
 
 test('the page depends on who opens it', async ({ page }) => {
@@ -61,8 +65,12 @@ test('the page depends on who opens it', async ({ page }) => {
   const link = await createBill(page)
   const hung = await openBrowser(page, 'Hùng')
   await visit(hung, 'Bill đây ' + link.replace('127.0.0.1', 'localhost').replace('http://', ''))
-  await expect(web(hung)).toContainText('Bạn không có phần trong bill này')
-  await expect(web(hung).getByRole('button')).toHaveCount(0)
+  await expect(web(hung)).not.toContainText('Bạn là')
+  await expect(web(hung).getByRole('button', { name: 'Quản lý bill' })).toHaveCount(0)
+  await web(hung).getByRole('button', { name: /^Lan 120/ }).click()
+  await expect(web(hung)).toContainText('Phần này ghi tên Lan, khác tên tài khoản Hùng')
+  await web(hung).getByRole('button', { name: 'Ghi nợ', exact: true }).click()
+  await expect(hung.getByRole('alert')).toContainText('Phần này không thuộc tài khoản đang thử')
   const mai = await openBrowser(page, 'Mai')
   await visit(mai, link)
   await expect(web(mai)).toContainText('Bạn là Owner của bill này')

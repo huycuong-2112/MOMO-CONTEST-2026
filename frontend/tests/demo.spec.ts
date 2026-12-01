@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { openDraft, toggleUser, userToggles } from './helpers'
+import { addUser, openDraft, saveShare, toggleUser, userToggles, visitBill } from './helpers'
 
 // Phần lớn test dùng nút trong bảng hướng dẫn, nên mở sẵn bảng. Test riêng bên dưới kiểm tra mặc định ẩn.
 test.beforeEach(async ({ context }, info) => {
@@ -145,7 +145,8 @@ test('owner bill updates after payment and other browser profiles stay separate'
   await owner(page).getByRole('button', { name: 'Hỏi AI lấy link' }).click()
   const url = await owner(page).getByRole('textbox', { name: 'Link hóa đơn' }).inputValue()
   await owner(page).getByRole('button', { name: 'Đóng Pay Agent' }).click()
-  await expect(owner(page).getByRole('button', { name: 'Nhắc trả Lan' })).toBeVisible()
+  await expect(owner(page).locator('.bill-person').nth(1)).toContainText('Mới ghi tên')
+  await expect(owner(page).getByRole('button', { name: /^Nhắc trả/ })).toHaveCount(0)
 
   const receiver = await context.newPage()
   await receiver.goto(url)
@@ -156,8 +157,7 @@ test('owner bill updates after payment and other browser profiles stay separate'
   await payer(receiver).getByRole('button', { name: 'Xác nhận chuyển' }).click()
   await expect(payer(receiver).locator('.receipt')).toContainText('✓ Đã chuyển tiền')
 
-  await expect(owner(page).getByRole('button', { name: 'Nhắc trả Lan' })).toHaveCount(0, { timeout: 8000 })
-  await expect(owner(page).locator('.bill-person').nth(1)).toContainText('✓ Đã trả')
+  await expect(owner(page).locator('.bill-person').nth(1)).toContainText('✓ Đã trả', { timeout: 8000 })
   await owner(page).getByRole('button', { name: 'Về màn hình chính' }).click()
   await owner(page).getByRole('button', { name: 'Pay Agent', exact: true }).click()
   await expect(owner(page).getByText('1.370.000 ₫')).toBeVisible()
@@ -168,61 +168,57 @@ test('owner bill updates after payment and other browser profiles stay separate'
   await expect(payer(stranger).getByRole('alert')).toContainText('Không tìm thấy hóa đơn')
   await other.close()
 })
-test('each payer has a tab, a phone and only their own reminders', async ({ page }, info) => {
+test('a bill records names only, and reminders start after a payer saves their share', async ({ page }, info) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
-  await expect(userToggles(page).getByRole('button')).toHaveText(['Mai', 'Lan'])
-  await expect(page.locator('section.device')).toHaveCount(0)
-
+  await addUser(page, { name: 'Cường', balance: 1250000 })
   await createBill(page, 'Cường, Quỳnh')
   await expect(owner(page).getByText('Mai (bạn)', { exact: true })).toBeVisible()
-  await expect(userToggles(page).getByRole('button')).toHaveText(['Mai', 'Lan', 'Cường1', 'Quỳnh1'])
-  await expect(page.locator('section.device')).toHaveCount(1)
+  // Cường có trong database nhưng chưa được gắn và không nhận thông báo. Quỳnh chưa có thì không tự thêm.
+  await expect(userToggles(page).getByRole('button')).toHaveText(['Mai', 'Lan', 'Cường'])
+  await expect(owner(page).getByRole('button', { name: /^Nhắc trả/ })).toHaveCount(0)
+  await expect(owner(page).locator('.bill-person').nth(1)).toContainText('○ Chưa trả · Mới ghi tên')
+  await page.screenshot({ path: info.outputPath('names-only.png'), animations: 'disabled' })
+  await owner(page).getByRole('button', { name: 'Hỏi AI lấy link' }).click()
+  const link = await owner(page).getByRole('textbox', { name: 'Link hóa đơn' }).inputValue()
+  await owner(page).getByRole('button', { name: 'Đóng Pay Agent' }).click()
+
+  const cuong = await saveShare(page, 'Cường', link)
+  await expect(cuong.locator('.notice')).toHaveCount(0)
   await owner(page).getByRole('button', { name: 'Nhắc trả Cường' }).click()
   await owner(page).getByRole('button', { name: 'Gửi nhắc trả' }).click()
-  await expect(userToggles(page).getByRole('button')).toHaveText(['Mai', 'Lan', 'Cường2', 'Quỳnh1'])
-
-  await toggleUser(page, 'Cường')
-  const cuong = page.getByRole('region', { name: 'Máy Cường', exact: true })
-  await expect(page.locator('section.device')).toHaveCount(2)
+  await expect(userToggles(page).getByRole('button')).toHaveText(['Mai', 'Lan', 'Cường1'])
   await expect(cuong.locator('.notice')).toContainText('Mai nhắc bạn trả tiền')
   await expect(cuong.locator('.notice')).toContainText('Ăn sáng · 120.000 ₫')
   await page.screenshot({ path: info.outputPath('reminder.png'), animations: 'disabled' })
+  await owner(page).getByRole('button', { name: 'Xong', exact: true }).click()
+  await expect(owner(page).getByRole('button', { name: 'Nhắc trả Quỳnh' })).toHaveCount(0)
   await cuong.locator('.notice-open').click()
   await expect(cuong.getByRole('heading', { name: 'Phần của Cường' })).toBeVisible()
-  await expect(userToggles(page).getByRole('button')).toHaveText(['Mai', 'Lan', 'Cường', 'Quỳnh1'])
-  await cuong.getByRole('button', { name: 'Ghi nợ', exact: true }).click()
-  await expect(cuong.locator('.debt-card')).toHaveCount(1)
+  await expect(userToggles(page).getByRole('button')).toHaveText(['Mai', 'Lan', 'Cường'])
 
-  await toggleUser(page, 'Quỳnh')
-  const quynh = page.getByRole('region', { name: 'Máy Quỳnh', exact: true })
-  await expect(page.getByRole('region', { name: /^Máy / })).toHaveCount(3)
-  await expect(quynh.locator('.notice')).toContainText('Mai gửi bạn hóa đơn')
-  await quynh.getByRole('button', { name: 'Đóng thông báo' }).click()
-  await expect(quynh.locator('.notice')).toHaveCount(0)
-  await quynh.getByRole('button', { name: 'Tin nhắn', exact: true }).click()
-  await expect(quynh.getByRole('button', { name: /nhắc bạn trả tiền/ })).toHaveCount(0)
-  await quynh.getByRole('button', { name: /gửi bạn hóa đơn/ }).click()
+  // Thêm Quỳnh sau khi tạo bill: vẫn chưa gắn cho tới khi Quỳnh trả tiền.
+  await addUser(page, { name: 'Quỳnh', balance: 500000 })
+  const quynh = await visitBill(page, 'Quỳnh', link)
+  await expect(quynh.getByRole('region', { name: 'Trang web' })).not.toContainText('Bạn là')
+  await quynh.getByRole('button', { name: /^Quỳnh 120/ }).click()
   await quynh.getByRole('button', { name: 'Trả qua Pay Agent' }).click()
   await quynh.getByRole('button', { name: 'Dùng câu mẫu' }).click()
   await quynh.getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
   await quynh.getByRole('button', { name: 'Xác nhận chuyển' }).click()
   await expect(quynh.locator('.receipt')).toContainText('✓ Đã chuyển tiền')
+  await expect(quynh.getByText('Bạn là Payer của bill này')).toBeVisible()
+  await expect(owner(page).locator('.bill-person').nth(2)).toContainText('✓ Đã trả')
 
-  // Tắt rồi bật lại, máy Cường giữ nguyên màn đang xem. Bill trên máy Mai đã cập nhật.
+  // Tắt rồi bật lại, máy Cường giữ nguyên màn đang xem.
   await toggleUser(page, 'Cường')
   await expect(cuong).toHaveCount(0)
   await expect(quynh).toBeVisible()
   await toggleUser(page, 'Cường')
-  await expect(cuong.locator('.debt-card')).toHaveCount(1)
-  await owner(page).getByRole('button', { name: 'Xong', exact: true }).click()
-  await expect(owner(page).locator('.bill-person').nth(2)).toContainText('✓ Đã trả')
-
+  await expect(cuong.getByRole('heading', { name: 'Phần của Cường' })).toBeVisible()
   await page.reload()
   await expect(userToggles(page).getByRole('button')).toHaveText(['Mai', 'Lan', 'Cường', 'Quỳnh'])
   await expect(page.locator('section.device')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Bắt đầu lại' }).click()
-  await expect(userToggles(page).getByRole('button')).toHaveText(['Mai', 'Lan'])
 })
 for (const [width, height] of [[1440,900], [1024,768], [390,844], [320,700]]) {
   test('guide is hidden by default at ' + width, async ({ page }, info) => {
@@ -234,6 +230,7 @@ for (const [width, height] of [[1440,900], [1024,768], [390,844], [320,700]]) {
     await expect(page.locator('#guide')).toHaveCount(0)
     await expect(page.locator('.timeline')).toHaveCount(0)
     await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await addUser(page, { name: 'Cường' })
     await createBill(page, 'Cường, Quỳnh')
     await toggleUser(page, 'Cường')
     await expect(page.getByRole('region', { name: 'Máy Cường', exact: true })).toBeVisible()
@@ -250,7 +247,7 @@ for (const [width, height] of [[1440,900], [1024,768], [390,844], [320,700]]) {
     await expect(userToggles(page).getByRole('button', { name: /^Cường/ })).toBeVisible()
     await expect(page.locator('#guide')).toHaveCount(0)
     await page.getByRole('button', { name: 'Bắt đầu lại' }).click()
-    await expect(page.getByRole('button', { name: /^Cường/ })).toHaveCount(0)
+    await expect(page.locator('section.device')).toHaveCount(0)
     await expect(page.locator('#guide')).toHaveCount(0)
   })
 }
@@ -258,6 +255,7 @@ for (const width of [1440, 1000]) {
   test('guide is hidden and user toggles stay on one row at ' + width, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/')
+    for (const name of ['Nguyên 1', 'Nguyên 2', 'Cường', 'Quỳnh']) await addUser(page, { name })
     await createBill(page, 'Nguyên 1, Nguyên 2, Cường, Quỳnh')
     const label = userToggles(page).getByText('Người dùng', { exact: true })
     const tabs = userToggles(page).getByRole('button')
@@ -298,7 +296,7 @@ test('one entered name becomes the only payer', async ({ page }) => {
   await owner(page).getByRole('textbox', { name: 'Tên bill' }).click()
   await expect(owner(page).getByText('Chủ bill: Mai · Người trả: Cường')).toBeVisible()
   await createBill(page, 'Cường')
-  await expect(userToggles(page).getByRole('button')).toHaveText(['Mai', 'Lan', 'Cường1'])
+  await expect(userToggles(page).getByRole('button')).toHaveText(['Mai', 'Lan'])
   await expect(owner(page).getByText('360.000 ₫').first()).toBeVisible()
 })
 test('the bill owner always shares the cost even when not listed', async ({ page }, info) => {
@@ -332,6 +330,7 @@ test('a hidden phone stops its microphone and a late answer is not left loading'
     await route.continue().catch(() => {})
   })
   await page.goto('/')
+  for (const name of ['Cường', 'Quỳnh']) await addUser(page, { name })
   await createBill(page, 'Cường, Quỳnh')
   await toggleUser(page, 'Cường')
   const cuong = page.getByRole('region', { name: 'Máy Cường', exact: true })
@@ -348,6 +347,7 @@ test('a hidden phone stops its microphone and a late answer is not left loading'
 })
 test('a shared link opens the phone of an unpaid member', async ({ page }) => {
   await page.goto('/')
+  for (const name of ['Cường', 'Quỳnh']) await addUser(page, { name })
   await createBill(page, 'Cường, Quỳnh')
   await owner(page).getByRole('button', { name: 'Hỏi AI lấy link' }).click()
   await page.goto(await owner(page).getByRole('textbox', { name: 'Link hóa đơn' }).inputValue())
@@ -370,8 +370,15 @@ test('roles belong to each bill, so one person can be both Owner and Payer', asy
   await expect(page.locator('.device-label .role')).toHaveCount(0)
   await page.mouse.move(0, 0)
   await page.screenshot({ path: info.outputPath('owners.png'), animations: 'disabled' })
+  const links = []
   for (const phone of [owner(page), payer(page)]) {
-    await phone.locator('.notice-open').click()
+    await phone.getByRole('button', { name: 'Hỏi AI lấy link' }).click()
+    links.push(await phone.getByRole('textbox', { name: 'Link hóa đơn' }).inputValue())
+  }
+  await saveShare(page, 'Mai', links[1])
+  await saveShare(page, 'Lan', links[0])
+  for (const phone of [owner(page), payer(page)]) {
+    await phone.locator('.debt-card').filter({ hasText: 'Ăn tối' }).click()
     await expect(phone.getByText('Bạn là Payer của bill này')).toBeVisible()
   }
   await page.screenshot({ path: info.outputPath('payers.png'), animations: 'disabled' })
@@ -397,6 +404,7 @@ test('creating a bill from the guide uses the selected phone, or the first user'
 })
 test('a session saved by the previous version keeps its users', async ({ page }) => {
   await page.goto('/')
+  await addUser(page, { name: 'Cường' })
   await createBill(page, 'Mai, Cường')
   await page.evaluate(() => {
     const saved = JSON.parse(localStorage.getItem('pay-agent-session-v2')!)
@@ -405,9 +413,9 @@ test('a session saved by the previous version keeps its users', async ({ page })
   })
   await page.reload()
   await toggleUser(page, 'Cường')
-  await expect(page.getByRole('region', { name: 'Máy Cường', exact: true }).locator('.notice')).toContainText('Mai gửi bạn hóa đơn')
+  await expect(page.getByRole('region', { name: 'Máy Cường', exact: true }).locator('.launcher-profile')).toContainText('Cường')
   await page.getByRole('button', { name: 'Bắt đầu lại' }).click()
-  await expect(userToggles(page).getByRole('button')).toHaveText(['Mai', 'Lan'])
+  await expect(userToggles(page).getByRole('button')).toHaveText(['Mai', 'Lan', 'Cường'])
   expect(await page.evaluate(() => localStorage.getItem('pay-agent-session-v1'))).toBeNull()
 })
 for (const [source, recipient, amount] of [
@@ -473,7 +481,14 @@ test('owner creates bill, copies a usable link and reminds a member', async ({ p
   await receiver.goto(url)
   await expect(payer(receiver).getByRole('heading', { name: 'Ăn tối' })).toBeVisible()
   await receiver.close()
+  // Link mở bằng Trình duyệt trong máy. Quay lại vẫn còn cuộc trò chuyện.
+  await owner(page).getByRole('button', { name: 'Mở link hóa đơn' }).click()
+  await expect(owner(page).getByRole('region', { name: 'Trang web' })).toContainText('Ăn tối')
+  await owner(page).getByRole('button', { name: 'Quay lại' }).click()
+  await expect(owner(page).getByText('✓ Đã gửi link cho Linh')).toBeVisible()
+  expect(page.url()).toBe('http://127.0.0.1:4173/')
   await owner(page).getByRole('button', { name: 'Về chi tiết bill' }).click()
+  await saveShare(page, 'Lan', url)
   await owner(page).getByRole('button', { name: 'Nhắc trả Lan' }).click()
   await expect(owner(page).getByRole('heading', { name: 'Nhắc trả' })).toBeVisible()
   await owner(page).getByRole('button', { name: 'Gửi nhắc trả' }).click()

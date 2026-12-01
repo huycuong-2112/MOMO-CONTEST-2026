@@ -17,7 +17,7 @@ export const journeys: Record<Journey, { title: string; description: string; rol
       ['Duyệt và tạo hóa đơn','Chỉnh các phần tiền rồi xác nhận.','UI'],
       ['Lưu hóa đơn','Tạo hóa đơn cùng các phần phải trả.','Dịch vụ'],
       ['Lấy link hóa đơn','Agent trả đường dẫn để sao chép.','Dịch vụ'],
-      ['Gửi lời nhắc','Chọn một thành viên còn nợ.','Dịch vụ'],
+      ['Gửi lời nhắc','Nhắc người đã ghi nợ nhưng chưa trả.','Dịch vụ'],
     ] },
   debt: { title: 'Quản lý hóa đơn nợ', description: 'Lưu khoản trả sau và tìm khoản cần ưu tiên.', role: 'Người trả',
     start: 'Chọn Thử ghi nợ để mở bill Cà phê.', steps: [

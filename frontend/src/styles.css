@@ -82,7 +82,6 @@ h4 { font-size: 15px; }
 .thread-compose { margin: auto 15px 10px; min-height: 33px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 16px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; font-size: 10px; }
 .agent-float { position: sticky; align-self: flex-end; bottom: 8px; margin: auto 13px 8px 0; width: 38px; min-height: 38px; background: var(--accent); border: 0; border-radius: 50%; display: grid; place-items: center; }
 .agent-float:hover:not(:disabled) { background: var(--deep); }
-.agent-float.above-compose { position: absolute; bottom: 42px; margin-bottom: 0; }
 .agent-sheet { position: sticky; bottom: 0; margin-top: auto; display: grid; gap: 8px; padding: 8px 12px 10px; background: #fff; border: 1px solid var(--line); border-radius: 18px 18px 0 0; box-shadow: 0 -8px 24px #241d221a; z-index: 2; }
 .handle { width: 32px; height: 3px; border-radius: 4px; background: #ddd; margin: 0 auto; }
 .compose { display: flex; align-items: center; gap: 4px; }
@@ -208,7 +207,6 @@ button.homebar:focus-visible { outline-offset: -2px; }
 .context-actions button:first-child .icon { filter: brightness(0); }
 .thread-compose input { border: 0; padding: 0; font-size: 10px; }
 .thread-compose .icon-button { min-height: 20px; width: 23px; border: 0; padding: 1px; background: transparent; }
-.thread-links { padding: 0 15px 8px; }
 .edit-field { align-items: center; }
 .agent-suggestions { display: flex; flex-wrap: wrap; gap: 5px; } .agent-suggestions button { min-height: 26px; }
 .bill-title { font-size: 21px; line-height: 1.15; letter-spacing: -.025em; }
@@ -333,7 +331,7 @@ button.homebar:focus-visible { outline-offset: -2px; }
 .chat-bubble button { min-height: 30px; padding-block: 4px; }
 .chat-bottom { position: sticky; bottom: 0; margin-top: auto; padding-top: 6px; background: #fff; }
 .chat-bottom > .error { padding: 0 15px 6px; }
-.screen-content:has(.chat-bottom) > .app-header { position: sticky; top: 0; z-index: 1; background: #fff; }
+.screen-content.in-chat > .app-header { position: sticky; top: 0; z-index: 1; background: #fff; }
 .consent-dialog { width: min(480px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: 20px; border: 1px solid var(--line); border-radius: 18px; color: var(--ink); overflow: auto; font-size: 14px; line-height: 1.5; }
 .consent-dialog::backdrop { background: #241d2280; }
 .consent-dialog h2 { margin: 0 0 10px; font-size: 19px; line-height: 1.25; }
@@ -388,8 +386,11 @@ button.homebar:focus-visible { outline-offset: -2px; }
 .web-page header .icon { width: 20px; height: 20px; }
 .web-page header small { margin-left: auto; }
 .web-page ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.web-page li { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
-.web-page li.my-share { border-color: var(--accent); background: #f8e9f2; }
-.web-page li span { min-width: 0; } .web-page li small { display: block; } .web-page li b { flex: none; white-space: nowrap; }
+.web-page .entry { width: 100%; }
+.web-page .entry.my-share { border-color: var(--accent); background: #f8e9f2; }
+.web-page .entry b { min-width: 0; } .web-page .entry span { white-space: nowrap; }
+.app-notice > span:first-child { border-radius: 10px; }
+.app-notice .icon { width: 20px; height: 20px; }
+button.thread-link { min-height: 0; justify-self: end; text-align: left; }
 .web-start { display: grid; justify-items: center; gap: 8px; padding: 34px 6px; text-align: center; color: var(--muted); }
 .web-start .icon { width: 34px; height: 34px; }

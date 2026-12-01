@@ -3,10 +3,11 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from conftest import Phone, dinner, open_phones, start
+from conftest import Phone, open_phones, start
 from test_users import by_name, edit, profile
 from test_vietqr import make_qr
 
+from src.db import Database
 from src.services import vietqr
 
 
@@ -201,9 +202,12 @@ def test_invalid_extra_fields(owner, extra):
 
 
 # ---- Điền dữ liệu mẫu cho người có sẵn
-def test_samples_complete_untouched_people_but_not_edited_ones(filled):
-    people = [{"id": f"p{index}", "name": name, "amount": 1000} for index, name in enumerate(("Cường", "Quỳnh", "Riêng"))]
-    filled.create_bill(dinner(total=3000, people=people))
+def test_samples_complete_untouched_people_but_not_edited_ones(filled, settings):
+    for name in ("Cường", "Quỳnh", "Riêng"):
+        filled.control.post("/users", {"name": name, "balance": 1_250_000})
+    with Database(settings.db_path).write() as conn:
+        # Người do bản cũ tự tạo từ tên trong bill, chưa ai sửa hồ sơ.
+        conn.execute("UPDATE accounts SET managed = 0 WHERE name IN ('Cường', 'Quỳnh', 'Riêng')")
     edit(filled, by_name(filled, "Riêng"), note="Đã nhập")
     filled.control.post("/users", {"name": "Trùng", "balance": 0, "phone": "0900000101", "bankName": "ACB", "bankAccount": "DEMO000102"})
     assert filled.control.post("/users/samples").json() == {"created": 0, "updated": 2}
