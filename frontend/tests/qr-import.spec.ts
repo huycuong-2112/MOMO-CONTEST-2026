@@ -1,6 +1,6 @@
 import QRCode from 'qrcode'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { addUser, expectClearIcon, png, toggleUser, upload, vietQr } from './helpers'
+import { addUser, expectClearIcon, png, toggleUser, upload, vietQr, visitBill } from './helpers'
 
 // Mọi QR ở đây là dữ liệu giả, chỉ dùng để test.
 const full = vietQr({ amount: '150000', memo: 'Tien an trua' })
@@ -9,8 +9,7 @@ async function openImport(page: Page, name = 'Mai') {
   await page.goto('/')
   await toggleUser(page, name)
   const phone = page.getByRole('region', { name: 'Máy ' + name, exact: true })
-  await phone.getByRole('button', { name: 'Tin nhắn', exact: true }).click()
-  await phone.getByRole('button', { name: 'Linh', exact: true }).click()
+  await phone.getByRole('button', { name: 'Tiền điện nước' }).click()
   await phone.getByRole('button', { name: 'Mở Pay Agent' }).click()
   await phone.getByRole('button', { name: 'Đưa ảnh QR vào' }).click()
   await expect(phone.getByRole('button', { name: /^Chọn ảnh QR/ })).toBeFocused()
@@ -173,7 +172,7 @@ test('an image of a bill QR from this app still settles that bill', async ({ pag
   await phone.getByRole('button', { name: 'Xác nhận chuyển' }).click()
   await expect(phone.locator('.receipt')).toContainText('✓ Đã chuyển tiền')
   await phone.getByRole('button', { name: 'Đóng Pay Agent' }).click()
-  await phone.getByRole('button', { name: /Mở link hóa đơn/ }).click()
+  await visitBill(page, 'Lan', '/?bill=ca-phe')
   await expect(phone.getByRole('button', { name: /^Lan 85/ })).toContainText('✓ Đã trả')
 })
 for (const width of [390, 320]) {
@@ -199,8 +198,8 @@ test('a QR of someone outside the database is refused everywhere', async ({ page
   await expect(phone.getByLabel(/^Tên người nhận/)).toHaveCount(0)
   await page.screenshot({ path: info.outputPath('refused.png'), animations: 'disabled' })
   expect(prepares).toEqual([])
-  // QR tự chế theo định dạng của app cũng bị backend từ chối.
-  await choose(phone, upload(await png(JSON.stringify({ to: 'Linh', amount: 999000, memo: 'x', ref: 'demo-linh' }))))
+  // QR mẫu cũ của Linh không còn trong database nên cũng bị từ chối.
+  await choose(phone, upload(await png(JSON.stringify({ to: 'Linh', amount: 85000, memo: 'Tiền cà phê', ref: 'demo-linh' }))))
   await phone.getByRole('button', { name: 'Tiếp tục' }).click()
   await expect(phone.getByRole('alert')).toContainText('Từ chối chuyển tiền')
   await expect(phone.getByRole('button', { name: 'Xác nhận chuyển' })).toHaveCount(0)

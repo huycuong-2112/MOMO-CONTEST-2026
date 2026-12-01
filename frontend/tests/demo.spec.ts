@@ -13,10 +13,10 @@ async function openShare(page: Page) {
   await page.getByRole('button', { name: 'Thử ghi nợ' }).click()
   await payer(page).getByRole('button', { name: /^Lan 85/ }).click()
 }
-async function tryQr(page: Page, source = 'Tin nhắn') {
+async function tryQr(page: Page) {
   if (!await payer(page).isVisible()) await toggleUser(page, 'Lan')
   await page.getByRole('button', { name: /^Chuyển tiền từ QR trên màn hình/ }).click()
-  await page.getByRole('button', { name: 'Thử với ' + source, exact: true }).click()
+  await page.getByRole('button', { name: 'Thử với Tiền điện nước', exact: true }).click()
   await expect(payer(page).locator('[data-payment-qr]')).toBeVisible()
 }
 async function createBill(page: Page, names: string) {
@@ -419,23 +419,18 @@ test('a session saved by the previous version keeps its users', async ({ page })
   await expect(userToggles(page).getByRole('button')).toHaveText(['Mai', 'Lan', 'Cường'])
   expect(await page.evaluate(() => localStorage.getItem('pay-agent-session-v1'))).toBeNull()
 })
-for (const [source, recipient, amount] of [
-  ['Tin nhắn', 'Linh', '85.000 ₫'],
-  ['Tiền điện nước', 'Điện nước An Bình', '428.000 ₫'],
-]) {
-  test('decodes and confirms QR from ' + source, async ({ page }) => {
-    await page.goto('/')
-    await tryQr(page, source)
-    await payer(page).getByRole('button', { name: 'Thử QR trên màn hình này' }).click()
-    await chooseQr(payer(page))
-    const receipt = payer(page).locator('.receipt')
-    await expect(receipt).toContainText(recipient)
-    await expect(receipt).toContainText(amount)
-    await receipt.getByRole('button', { name: 'Xác nhận chuyển' }).click()
-    await expect(receipt).toContainText('Đã chuyển tiền')
-    await expect(receipt).toContainText('Mô phỏng')
-  })
-}
+test('decodes and confirms the QR from Tiền điện nước', async ({ page }) => {
+  await page.goto('/')
+  await tryQr(page)
+  await payer(page).getByRole('button', { name: 'Thử QR trên màn hình này' }).click()
+  await chooseQr(payer(page))
+  const receipt = payer(page).locator('.receipt')
+  await expect(receipt).toContainText('Điện nước An Bình')
+  await expect(receipt).toContainText('428.000 ₫')
+  await receipt.getByRole('button', { name: 'Xác nhận chuyển' }).click()
+  await expect(receipt).toContainText('Đã chuyển tiền')
+  await expect(receipt).toContainText('Mô phỏng')
+})
 test('pays the selected share with its QR and removes it from debts', async ({ page }) => {
   await page.goto('/')
   await openShare(page)
@@ -514,8 +509,8 @@ test('launcher and wallet match the reference pair and keep both phones independ
   await expect(payer(page).getByRole('status')).toContainText('Mình chưa thấy mã QR')
   await payer(page).getByRole('button', { name: 'Đóng Pay Agent' }).click()
   await payer(page).getByRole('button', { name: 'Tin nhắn', exact: true }).click()
-  await payer(page).getByRole('button', { name: 'Linh', exact: true }).click()
   await expect(payer(page).getByRole('heading', { name: 'Tin nhắn' })).toBeVisible()
+  await expect(payer(page).getByText('Chưa có tin nhắn')).toBeVisible()
   await owner(page).getByRole('button', { name: 'Tôi nợ ai?' }).click()
   await expect(owner(page).getByRole('status')).toContainText('chưa có khoản nào cần trả')
   await owner(page).getByRole('button', { name: 'Xem hóa đơn' }).click()

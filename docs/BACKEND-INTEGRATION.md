@@ -156,7 +156,7 @@ Luồng đề xuất tham chiếu tài liệu `flow.html` nội bộ của nhóm
 | Dữ liệu gửi | Dữ liệu QR đã đọc, nguồn màn hình, lời yêu cầu đã chuyển thành chữ và mã khoản nếu xuất phát từ hóa đơn nhóm. |
 | Xử lý và phản hồi | Trình duyệt đọc QR trên màn hình demo. Agent xác định yêu cầu, backend kiểm tra trường thanh toán và trả bản tóm tắt có người nhận, số tiền và nội dung. Xác nhận là một thao tác riêng và trả mã giao dịch giả lập cùng kết quả. |
 | Trạng thái và lỗi | Nếu không tìm thấy QR hoặc thiếu thông tin, cho biết cần mở mã hoặc bổ sung gì. Khi mẫu QR và yêu cầu đã được kiểm tra, hiển thị thẻ để Payer duyệt. Nếu xác nhận được gửi lại, trả kết quả cũ cho cùng yêu cầu. |
-| Nghiệm thu | Thử cả **Linh · 85.000 ₫** và **Điện nước An Bình · 428.000 ₫**. Hai nguồn hiện đúng người nhận, số tiền và nội dung. Kết quả chỉ xuất hiện sau khi xác nhận. |
+| Nghiệm thu | Thử **Điện nước An Bình · 428.000 ₫** và một mã QR gửi giữa hai người dùng. Người dùng chọn mã, rồi thẻ hiện đúng người nhận, số tiền và nội dung. QR mẫu cũ của Linh (`demo-linh`) đã bị xóa khỏi `demo_payees` trong bản nâng cấp `010` và bị từ chối. Kết quả chỉ xuất hiện sau khi xác nhận. |
 
 ## Ưu tiên 2 · Đối soát, nhắc trả và tiến trình kỹ thuật
 

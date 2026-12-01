@@ -133,7 +133,7 @@ test('app notices are separate from messages and opening one returns to the chat
   await page.mouse.move(0, 0)
   await page.screenshot({ path: info.outputPath('launcher.png'), animations: 'disabled' })
   await lan.getByRole('button', { name: /^Tin nhắn, 1 tin mới/ }).click()
-  await expect(lan.locator('.conversation:visible')).toHaveCount(2) // Mai và cuộc trò chuyện mẫu với Linh
+  await expect(lan.locator('.conversation:visible')).toHaveCount(1) // chỉ có Mai
   await expect(lan.getByRole('button', { name: /nhắc bạn trả tiền Ăn tối/ })).toHaveCount(1) // chỉ còn thanh báo phía trên
   await lan.getByRole('button', { name: 'Đóng thông báo' }).click()
   await expect(lan.getByText('nhắc bạn trả tiền')).toHaveCount(0)

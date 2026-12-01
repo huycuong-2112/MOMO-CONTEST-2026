@@ -4,7 +4,7 @@ import threading
 from pathlib import Path
 
 import pytest
-from conftest import LINH_QR, dinner, open_phones
+from conftest import COFFEE_QR, dinner, open_phones
 
 from src.ai.agent import Agent, build_agent
 from src.ai.providers.external import ExternalProvider
@@ -47,7 +47,7 @@ def test_payment_dataset(case):
 
 @pytest.mark.parametrize("case", DATASET["payment_guard"], ids=lambda case: case["text"])
 def test_payment_guard_dataset(payer, case):
-    response = payer.prepare({**LINH_QR, "amount": case["qr_amount"]}, case["text"])
+    response = payer.prepare({**COFFEE_QR, "amount": case["qr_amount"]}, case["text"])
     assert response.json().get("code") == case["code"]
 
 
@@ -253,8 +253,8 @@ def test_external_slot_receives_prompt_and_user_text_only(monkeypatch):
 def test_external_provider_cannot_bypass_payment_checks(make_client, text, code):
     provider = FakeProvider(payment={"wants_transfer": True, "amount": 85_000})
     _, payer = open_phones(make_client(provider))
-    assert payer.prepare(LINH_QR, text).json()["code"] == code
-    allowed = payer.prepare(LINH_QR, "Bank cho Linh đi").json()
+    assert payer.prepare(COFFEE_QR, text).json()["code"] == code
+    allowed = payer.prepare(COFFEE_QR, "Bank cho Linh đi").json()
     assert allowed["provider"] == "external"
     assert payer.wallet()["balance"] == 1_250_000  # vẫn phải xác nhận
 

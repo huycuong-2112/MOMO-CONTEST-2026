@@ -3,8 +3,9 @@ import { api, ApiError, control, notifyDataChange, resetSession } from './api'
 
 /** Vai chỉ có trong từng bill: người tạo là Owner, người có phần cần trả là Payer. */
 export type BillRole = 'owner' | 'payer'
-export type Source = 'messages' | 'utilities'
-export type PaymentSource = Source | 'bill' | 'upload'
+/** Màn có mã QR mẫu. */
+export type Source = 'utilities'
+export type PaymentSource = Source | 'messages' | 'bill' | 'upload'
 export type Sort = 'recent' | 'oldest' | 'amount' | 'reminders'
 // status và paidAmount chỉ có khi phần tiền được trả thiếu hoặc trả dư.
 // linked: người này đã ghi nợ hoặc trả tiền nên đã gắn với tài khoản. Không có nghĩa là bill mới chỉ ghi tên.
@@ -42,7 +43,6 @@ export type AgentTurn = { text: string; answer: AgentAnswer; draft?: BillDraft; 
 
 export const money = (amount: number) => new Intl.NumberFormat('vi-VN').format(amount) + ' ₫'
 export const payments: Record<Source, Payment> = {
-  messages: { to: 'Linh', amount: 85000, memo: 'Tiền cà phê', ref: 'demo-linh' },
   utilities: { to: 'Điện nước An Bình', amount: 428000, memo: 'Hóa đơn tháng 11', ref: 'demo-an-binh' },
 }
 const person = (id: string, name: string, amount: number, paid = false): Person => ({ id, name, amount, paid, reminders: 0 })

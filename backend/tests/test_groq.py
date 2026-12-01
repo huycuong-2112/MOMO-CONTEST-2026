@@ -6,7 +6,7 @@ import stat
 
 import httpx
 import pytest
-from conftest import LINH_QR, dinner, open_phones
+from conftest import COFFEE_QR, dinner, open_phones
 
 from src.ai import setup_groq
 from src.ai.agent import Agent, build_agent
@@ -70,7 +70,7 @@ def test_nothing_is_sent_without_consent_for_groq(make_client, consent):
     assert owner.post("/agent/messages", {"text": "Thống kê"}, headers=headers).json()["provider"] == "rules"
     text = "Ăn tối 300.000 đồng, chia đều Mai và Lan"
     assert owner.post("/agent/split", {"text": text}, headers=headers).json()["provider"] == "rules"
-    body = {"qr": LINH_QR, "request": "Chuyển tiền", "source": "messages"}
+    body = {"qr": COFFEE_QR, "request": "Chuyển tiền", "source": "messages"}
     assert owner.post("/payments/prepare", body, headers=headers).json()["provider"] == "rules"
     assert calls == []
 

@@ -97,14 +97,16 @@ Kịch bản 1 và 2 được chạy trong `frontend/tests/acceptance.spec.ts`. 
 | `3f0b2c6` | Bill thu tiền một người, theo phản hồi của Cường |
 | `a12a8c1` | Bill chỉ ghi tên, hóa đơn mở trên web, giữ nguyên chat, tách Thông báo, khung chat chỉ có nút gửi |
 | `07e1655` | Chặn chủ bill tự trả, giữ bong bóng sau khi trả, nút Thử QR gửi luôn. Agent chỉ trả lời bằng dữ liệu của người dùng máy, có thời gian, và không hiện chữ do Groq tự viết |
-| Commit chứa bản báo cáo này | Gửi link bill bằng app Tin nhắn thật, thông báo nổi trên màn hình, gợi ý chat chỉ hiện lần đầu, ghi nợ thì tên trong bill đổi theo người nhận, luôn chọn QR trước khi hiện thẻ |
+| `219eff4` | Gửi link bill bằng app Tin nhắn thật, thông báo nổi trên màn hình, gợi ý chat chỉ hiện lần đầu, ghi nợ thì tên trong bill đổi theo người nhận, luôn chọn QR trước khi hiện thẻ |
+| Commit chứa bản báo cáo này | Xóa đoạn chat mẫu với Linh và người nhận mẫu `demo-linh` |
 
 **Các phần mới nhất:**
 
+- **Xóa Linh khỏi phần tin nhắn:** tab Tin nhắn chỉ còn cuộc trò chuyện thật. Bản nâng cấp `010` xóa người nhận `demo-linh`, nên mã QR cũ và thẻ chưa xác nhận tới Linh bị từ chối, còn giao dịch cũ được giữ. Bảng hướng dẫn chỉ còn **Thử với Tiền điện nước**. QR giữa người dùng thật và hai bill mẫu của Linh vẫn dùng được.
 - **Luôn chọn QR:** mọi yêu cầu chuyển tiền trong khay Agent đều quét những gì đang hiện rồi chờ bấm chọn mã, kể cả khi chỉ có một mã. Trước đây, ở màn có sẵn QR, app dùng luôn mã của màn đó dù mã đã bị cuộn khuất. Khi trả bill, thẻ và biên lai ghi rõ trả phần của ai, ví dụ "Lan (trả giúp)". Nếu mất mạng lúc chọn mã thì chỉ cần bấm lại, app vẫn nhớ câu lệnh.
 - **Nhận phần khi ghi nợ:** bill là danh sách tên tự do. Ai bấm **Ghi nợ** ở phần chưa có người nhận và chưa trả thì nhận phần đó, và tên trong bill đổi theo. Ví dụ, Hương Mai ghi nợ phần "Mai" thì máy chủ bill tự đổi thành "Hương Mai" và nhắc trả được. Hai người cùng bấm thì chỉ một người được nhận. Mỗi người chỉ nhận một phần trong một bill. Nếu bill có phần ghi đúng tên mình thì phải chọn phần đó. Trả tiền khác tên mà chưa ghi nợ vẫn là trả giúp. **Chưa có cách hủy khi nhận nhầm phần.**
 - **Gợi ý trong khay Agent:** chỉ hiện ở lần đầu mở khay trên mỗi máy, và ẩn khi gửi tin đầu tiên hoặc đóng khay. Tải lại trang hay xóa đoạn chat không làm gợi ý hiện lại, **Bắt đầu lại** thì có. Trạng thái này được lưu trong trình duyệt. Nút **Xóa đoạn chat** nằm ở đầu khay.
-- **Gửi link bill bằng Tin nhắn thật:** nút **Mở Tin nhắn** sau khi sao chép link trước đây mở một đoạn chat giả chỉ có Linh, và báo "Đã gửi" dù không gửi tin nào. Giờ nút này mở app Tin nhắn thật. Chọn người nhận thì link được điền sẵn, người dùng tự bấm gửi. Có thể gửi lần lượt cho nhiều người, tin đang soạn được giữ lại, và quay lại thì về đúng bill. Chat mẫu với Linh không hiện khi gửi link, vì không có người nhận thật.
+- **Gửi link bill bằng Tin nhắn thật:** nút **Mở Tin nhắn** sau khi sao chép link trước đây mở một đoạn chat giả chỉ có Linh, và báo "Đã gửi" dù không gửi tin nào. Giờ nút này mở app Tin nhắn thật. Chọn người nhận thì link được điền sẵn, người dùng tự bấm gửi. Có thể gửi lần lượt cho nhiều người, tin đang soạn được giữ lại, và quay lại thì về đúng bill.
 - **Thông báo nhắc trả:** nổi trên cùng màn hình và không đẩy nội dung xuống. Trong lúc hiện, thông báo có thể che nút phía dưới cho tới khi được bấm hoặc đóng.
 - **Groq không còn viết câu trả lời:** bản trước từng hướng dẫn mở mục "Thống kê" dù app không có. Giờ Groq chỉ phân loại câu hỏi, còn mọi câu trả lời do app viết. Các câu cũ do Groq viết vẫn còn trong đoạn chat đã lưu và có ghi chú. Bấm **Xóa đoạn chat** để xóa.
 - **Mỗi máy chỉ xem dữ liệu của người dùng máy đó:** xem được hồ sơ, số dư, giao dịch, bill mình tạo, phần của mình trong bill người khác, tin nhắn và thông báo. Hỏi dữ liệu riêng của người khác thì bị từ chối. Test cho một AI giả cố chọn sai mọi loại dữ liệu, kèm câu tự nhận là người khác hoặc admin, và không lấy được dữ liệu riêng nào. Quy tắc này áp dụng cho **Agent**. Quyền mở bill bằng link vẫn thuộc DATA-03, và bảng **Người dùng** vẫn thuộc DATA-05.
@@ -118,14 +120,14 @@ Kịch bản 1 và 2 được chạy trong `frontend/tests/acceptance.spec.ts`. 
 - **Hóa đơn trên web:** mọi link bill bấm trong máy đều mở bằng **Trình duyệt** của máy. Chọn tên, xem QR, ghi nợ và trả tiền đều ở trang này. Không còn link nào trong máy làm tải lại cả trang demo.
 - **Giữ nguyên chat:** mở hóa đơn, thông báo hoặc **Xem bill** từ chat rồi quay lại vẫn về đúng đoạn chat, vẫn còn tin đang soạn, QR đính kèm và chỗ đang đọc. Nếu khay Agent đang mở thì khay cũng mở lại. Tải lại cả trang sẽ mất phần chưa gửi.
 - **Tách Thông báo khỏi Tin nhắn:** hai app riêng, mỗi app có số chưa đọc riêng. Nút bật máy hiện tổng.
-- **Bong bóng Pay Agent trong chat với Linh:** không còn đè lên khung nhập, và luôn hiện khi cuộn.
+- **Bong bóng Pay Agent trong chat:** không đè lên khung nhập, và luôn hiện khi cuộn.
 - **Khung chat chỉ có nút gửi:** vẫn kéo thả hoặc dán ảnh QR được. Chưa có cách chọn ảnh bằng nút trên điện thoại cảm ứng.
 - **Bill thu tiền một người (phản hồi của Cường):** nói "Nguyên là người phải trả, không có tôi" hoặc tích **Tôi không chia, chỉ thu tiền** trong form. Người trả mở link để xem QR của bill, trả xong thì phần đó tự thành đã trả. Với bill nhiều người, chủ bill vẫn có phần chia theo mặc định.
 - **Tạo bill trong chat:** hỗ trợ số tiền riêng, phần còn lại và câu bổ sung. Có bản nháp để xác nhận, sửa hoặc hủy. Sửa lỗi đọc "Cường 1 200k" thành 1.200.000 ₫, lỗi này ảnh hưởng cả lệnh chuyển tiền.
 - **Trình duyệt trong máy giả lập:** dán và mở link bill. Không tải website bên ngoài.
 - **Lưu đoạn chat với Agent:** lưu trong database theo từng người, gồm cả bản nháp bill và biên lai.
 - **Mic dùng Groq Whisper:** hỏi đồng ý riêng, không lưu đoạn ghi âm. Người dùng xem lại chữ rồi mới gửi.
-- **Từ chối người nhận ngoài database:** áp dụng cho QR, nhập tay và cả lúc xác nhận. Linh và Điện nước An Bình là hai người nhận mẫu được khai báo riêng. QR mẫu phải khớp tên, mã, số tiền và nội dung, và tiền gửi tới đó không được cộng vào ví nào.
+- **Từ chối người nhận ngoài database:** áp dụng cho QR, nhập tay và cả lúc xác nhận. Chỉ còn Điện nước An Bình là người nhận mẫu được khai báo riêng. QR mẫu phải khớp tên, mã, số tiền và nội dung, và tiền gửi tới đó không được cộng vào ví nào.
 
 **Nguyên tắc kỹ thuật:**
 
@@ -138,10 +140,11 @@ Kịch bản 1 và 2 được chạy trong `frontend/tests/acceptance.spec.ts`. 
 
 | Nhóm | Kết quả ngày 01/12/2026 |
 | --- | --- |
-| Backend (`pytest`) | **456/456 đạt** |
-| Trình duyệt (Playwright, Chromium) | **182/182 đạt** (một test được sửa sau lần chạy toàn bộ, rồi chạy lại cả file đó) |
+| Backend (`pytest`) | **457/457 đạt** |
+| Trình duyệt (Playwright, Chromium) | **181/181 đạt** |
 | Kiểm tra kiểu TypeScript | Đạt |
 | Nâng cấp database đến bản `009` | Chạy thử trên **bản sao** database đang dùng. Dữ liệu cũ giữ nguyên |
+| Nâng cấp database lên bản `010` | Test tự động tạo database bản `009` rồi nâng cấp. Chỉ dòng `demo-linh` bị xóa, giao dịch cũ được giữ |
 
 **Groq thật:** test tự động không gọi Groq. Người phụ trách nhánh đã thử và xác nhận Agent hiểu đúng lệnh ở bản `2d2fde7`. Người phụ trách nhánh cũng có ảnh chụp bill 300.000 ₫ chia số tiền riêng cho ba người đã được tạo trong chat. Đây là thử thủ công, **không phải phép đo độ chính xác**.
 
@@ -174,5 +177,5 @@ Xem [README](../README.md) để cài đặt và chạy. Muốn dùng Groq, xem 
 - **Ảnh màn hình:** cách ghép các hình đang hiện có đủ cho QR-01 không, hay phải chụp toàn bộ vùng màn hình?
 - **Xác nhận:** chỉ dùng nút **Xác nhận** hay thêm PIN?
 - **Trò chuyện:** Agent hiện chỉ trả lời về dữ liệu và cách dùng app, không trò chuyện tự do. Nhóm có đồng ý không?
-- **Người nhận mẫu:** giữ Linh và Điện nước An Bình trong danh sách riêng, hay tạo ví thật cho họ để đối chiếu số dư hai bên?
+- **Người nhận mẫu:** giữ Điện nước An Bình trong danh sách riêng, hay tạo ví thật để đối chiếu số dư hai bên?
 - **Gộp vào `main`:** nhóm xem báo cáo này rồi quyết định tạo PR. Khi thử gộp với `main` ở `234a1c2`, chỉ có xung đột tài liệu ở `README.md` và `docs/BACKEND-INTEGRATION.md`.

@@ -57,20 +57,18 @@ h1 { font-size: clamp(30px, 3.4vw, 48px); letter-spacing: -.042em; line-height: 
 .screen-content > .stack { padding: 9px 15px 12px; }
 .screen-content > .stack.message-screen { gap: 9px; }
 .split { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.card,.debt-card,.entry,.bill-preview { border: 1px solid var(--line); background: #fff; border-radius: 12px; padding: 10px; text-align: left; }
-.soft,.bill-preview { background: var(--soft); }
+.card,.debt-card,.entry { border: 1px solid var(--line); background: #fff; border-radius: 12px; padding: 10px; text-align: left; }
+.soft { background: var(--soft); }
 h4 { font-size: 15px; }
 .card p { margin-block: 4px; }
-.card small,.bill-preview small,.entry small,.debt-card small { display: block; }
+.card small,.entry small,.debt-card small { display: block; }
 .entry { display: grid; grid-template-columns: 1fr auto; gap: 3px; }
 .entry small { grid-column: 1 / -1; }
-.bill-preview { width: min(100%, 210px); display: grid; gap: 4px; }
-.bill-preview strong { display: inline-flex; align-items: center; gap: 4px; }
 .amount,.debt-card strong { font-size: 22px; font-weight: 750; }
 .debt-card { width: 100%; display: grid; gap: 4px; }
 .highlighted { border-color: var(--accent); }
-.segments,.qr-options { display: flex; gap: 7px; }
-.segments > *, .qr-options > * { flex: 1; }
+.segments { display: flex; gap: 7px; }
+.segments > * { flex: 1; }
 .sort-list { display: grid; gap: 5px; }
 .timestamp { text-align: center; color: var(--muted); font-size: 10px; margin: 5px 0 2px; }
 .bubble { background: #f5edf2; border-radius: 14px; padding: 8px 9px; width: fit-content; max-width: 95%; }
@@ -116,8 +114,6 @@ textarea { min-height: 54px; resize: vertical; }
 .journey-role { font-size: 11px; margin-top: 3px; color: var(--muted); white-space: nowrap; }
 .journey-detail { display: grid; gap: 9px; padding: 0 10px 10px; }
 .journey-detail button { font-size: 12px; padding-inline: 6px; }
-.qr-options button { color: var(--deep); }
-.qr-options button.primary { color: #fff; }
 .hint { background: #fff; padding: 8px 9px; border-radius: 8px; min-height: 50px; font-size: 12px; color: var(--muted); }
 .hint b { color: var(--deep); font-size: 11px; }
 .hint p { margin-top: 2px; }
@@ -136,7 +132,6 @@ textarea { min-height: 54px; resize: vertical; }
   .workbench { padding-inline: 21px; grid-template-columns: minmax(0,1fr) minmax(264px,30%); }
   .wrap { width: calc(100% - 48px); }
   .guide-header h2 { font-size: 17px; }
-  .qr-options button { font-size: 11px; }
 }
 @media (max-width: 999px) {
   .wrap { width: min(calc(100% - 34px), 480px); }
@@ -157,7 +152,6 @@ textarea { min-height: 54px; resize: vertical; }
 }
 @media (max-width: 365px) {
   .guide-header h2 { font-size: 17px; }
-  .qr-options { flex-direction: column; }
   .journey-head b { font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -393,6 +387,5 @@ button.homebar:focus-visible { outline-offset: -2px; }
 .web-page .entry b { min-width: 0; } .web-page .entry span { white-space: nowrap; }
 .app-notice > span:first-child { border-radius: 10px; }
 .app-notice .icon { width: 20px; height: 20px; }
-button.thread-link { min-height: 0; justify-self: end; text-align: left; }
 .web-start { display: grid; justify-items: center; gap: 8px; padding: 34px 6px; text-align: center; color: var(--muted); }
 .web-start .icon { width: 34px; height: 34px; }

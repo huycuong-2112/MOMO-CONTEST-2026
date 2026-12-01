@@ -27,7 +27,8 @@ test('a person from the database can be added and both phones chat live', async 
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
   const mai = await openInbox(page, 'Mai')
-  await expect(mai.locator('.conversation')).toHaveCount(1) // cuộc trò chuyện mẫu với Linh
+  await expect(mai.locator('.conversation')).toHaveCount(0) // không có đoạn chat mẫu
+  await expect(mai.getByText('Chưa có tin nhắn')).toBeVisible()
   await page.screenshot({ path: info.outputPath('inbox.png'), animations: 'disabled' })
   await mai.getByRole('button', { name: 'Tin nhắn mới' }).click()
   await expect(mai.locator('.conversation')).toHaveText(['LLan'])
@@ -63,7 +64,8 @@ test('a person from the database can be added and both phones chat live', async 
   await expect(mai.locator('.conversation').first()).toContainText('Ok Mai')
   await page.getByRole('button', { name: 'Bắt đầu lại' }).click()
   await openInbox(page, 'Mai')
-  await expect(mai.locator('.conversation')).toHaveCount(1)
+  await expect(mai.getByText('Chưa có tin nhắn')).toBeVisible()
+  await expect(mai.locator('.conversation')).toHaveCount(0)
 })
 
 test('a hidden phone does not mark messages as read', async ({ page }) => {

@@ -127,6 +127,5 @@ def dinner(**changes):
     }
 
 
-LINH_QR = {"to": "Linh", "amount": 85_000, "memo": "Tiền cà phê", "ref": "demo-linh"}
 POWER_QR = {"to": "Điện nước An Bình", "amount": 428_000, "memo": "Hóa đơn tháng 11", "ref": "demo-an-binh"}
 COFFEE_QR = {"to": "Linh", "amount": 85_000, "memo": "Cà phê", "ref": "ca-phe:lan"}

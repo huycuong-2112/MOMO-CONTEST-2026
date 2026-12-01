@@ -6,7 +6,7 @@ import { journeys, type Journey } from '../features/journeys'
 import { useDemoRequest } from '../features/useDemoRequest'
 import { useLiveData } from '../features/useLiveData'
 import { UsersDialog } from '../features/UsersDialog'
-import { demoApi, sameName, sampleName, type PhoneUser, type Source, type User } from '../lib/demo'
+import { demoApi, sameName, sampleName, type PhoneUser, type User } from '../lib/demo'
 
 type Progress = { step: number; hint: string; error?: boolean }
 export type UpdateGuide = (journey: Journey, step: number, hint: string, error?: boolean) => void
@@ -35,7 +35,6 @@ export function App() {
   const serial = useRef(0)
   const request = useDemoRequest()
   const [flow, setFlow] = useState<Journey>(() => sharedBill() ? 'debt' : 'group')
-  const [source, setSource] = useState<Source>('messages')
   const [pulses, setPulses] = useState(initial)
   const guideBody = useRef<HTMLDivElement>(null)
   const update: UpdateGuide = (journey, step, hint, error) => {
@@ -101,13 +100,12 @@ export function App() {
     window.addEventListener('drop', ignore)
     return () => { window.removeEventListener('dragover', ignore); window.removeEventListener('drop', ignore) }
   }, [])
-  function start(journey: Journey, target?: Source) {
+  function start(journey: Journey) {
     setFlow(journey); request.clear()
-    if (target) setSource(target)
     // Ghi nợ cần người có phần trong bill mẫu Cà phê.
     if (journey === 'debt') return openPayerFor(journey, { target: 'debt' })
     // Ai cũng tạo bill và quét QR được, nên dùng máy đang chọn. Chưa bật máy nào thì dùng người đầu tiên.
-    const command = { target: journey === 'group' ? 'group' : target ?? 'messages' } as const
+    const command = { target: journey === 'group' ? 'group' : 'utilities' } as const
     const current = opened.find(item => item.id === active)
     if (current) return turnOn(current, command)
     void request.run(async signal => {
@@ -120,7 +118,7 @@ export function App() {
     request.clear(); demoApi.reset()
     if (location.search) history.replaceState(null, '', location.pathname)
     setUsers(undefined); setOpened([]); setShown([]); setActive(''); setCommands({})
-    setFlow('group'); setSource('messages'); setPulses(initial())
+    setFlow('group'); setPulses(initial())
     if (guideBody.current) guideBody.current.scrollTop = 0
     setEpoch(value => value + 1)
   }
@@ -184,10 +182,7 @@ export function App() {
                   <span><b>{item.title}</b><small>{item.description}</small></span><span className="journey-role">{item.role}{!expanded && ' ›'}</span>
                 </button>
                 {expanded && <div className="journey-detail">
-                  {key === 'qr' ? <div className="qr-options">
-                    <button className={source === 'messages' ? 'primary' : ''} onClick={() => start('qr', 'messages')}>Thử với Tin nhắn</button>
-                    <button className={source === 'utilities' ? 'primary' : ''} onClick={() => start('qr', 'utilities')}>Thử với Tiền điện nước</button>
-                  </div> : <button className="primary" onClick={() => start(key)}>{key === 'debt' ? 'Thử ghi nợ' : 'Thử tạo và chia bill'}</button>}
+                  <button className="primary" onClick={() => start(key)}>{key === 'qr' ? 'Thử với Tiền điện nước' : key === 'debt' ? 'Thử ghi nợ' : 'Thử tạo và chia bill'}</button>
                   <div className="hint" aria-live="polite"><b>Hướng dẫn thao tác</b><p>{progress.hint}</p></div>
                 </div>}
               </section>

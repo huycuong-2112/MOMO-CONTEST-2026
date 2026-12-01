@@ -91,7 +91,7 @@ Sao chép link bill ở một máy. Trên máy khác, mở **Trình duyệt** r�
 
 ### Chỉ chuyển cho người đã khai báo
 
-App chỉ chuyển tiền tới: người dùng có **đúng ngân hàng và STK** trong database, người nhận của bill có trong database, và hai người nhận mẫu **Linh** và **Điện nước An Bình**. QR mẫu phải khớp cả tên, số tiền, nội dung và mã. Người khác bị từ chối ở bước chuẩn bị và cả lúc xác nhận.
+App chỉ chuyển tiền tới: người dùng có **đúng ngân hàng và STK** trong database, người nhận của bill có trong database, và một người nhận mẫu là **Điện nước An Bình**. Linh chỉ còn là chủ của hai bill mẫu. QR mẫu phải khớp cả tên, số tiền, nội dung và mã. Người khác bị từ chối ở bước chuẩn bị và cả lúc xác nhận.
 
 ### Nhắn tin giữa người dùng
 
@@ -103,7 +103,7 @@ Trên một máy, mở **Tin nhắn**, bấm **+** rồi chọn một người t
 - Ảnh chỉ được đọc trong trình duyệt. Database chỉ lưu nội dung mã QR, và máy nhận vẽ lại mã từ nội dung đó. Chỉ gửi được VietQR số tài khoản và QR do app tạo. App từ chối QR Wi-Fi, liên kết và số thẻ. Nếu STK không bắt đầu bằng `DEMO`, app cảnh báo vì mã có thể dùng để chuyển tiền thật.
 - Tin nhắn được lưu trong database và còn nguyên khi tải lại trang. **Bắt đầu lại** xóa mọi tin nhắn. Xóa một người dùng cũng xóa tin nhắn của họ với người khác.
 - Nội dung tin nhắn không được gửi cho AI, không ghi vào nhật ký và không mã hóa trong database.
-- Cuộc trò chuyện với Linh vẫn là dữ liệu mẫu để thử QR.
+- Tab Tin nhắn chỉ có cuộc trò chuyện giữa người dùng trong database, không có đoạn chat mẫu.
 
 ### Đưa QR bên ngoài vào
 
@@ -116,7 +116,7 @@ Bấm **Quét QR** trong ví hoặc **Đưa ảnh QR vào** trong khay Pay Agent
 - App không tra cứu ở ngân hàng, nên tên người nhận luôn là **chưa xác minh với ngân hàng**. Nếu tên trong QR khác tên trong database, app sẽ cảnh báo. QR không bị lỗi không có nghĩa là người nhận đáng tin.
 - Chuyển tiền là mô phỏng và chỉ thay đổi số dư demo. App chưa hỗ trợ QR cửa hàng và QR riêng của MoMo, và không tự mở liên kết trong QR.
 
-Trong bảng hướng dẫn có ba kịch bản **Chuyển tiền từ QR**, **Quản lý hóa đơn nhóm** và **Quản lý hóa đơn nợ**. Khi dùng thử qua URL ngoài máy local, tính năng mic cần HTTPS và quyền truy cập mic của trình duyệt. Các nút gợi ý trong khay Agent chỉ hiện ở lần đầu mở khay trên mỗi máy, và hiện lại sau khi bấm **Bắt đầu lại**. Ở lần đầu đó, hai nguồn QR có nút **Thử QR trên màn hình này**. Bấm nút sẽ gửi luôn câu mẫu cho Agent, rồi bạn chọn mã và xác nhận thì tiền mới được chuyển.
+Trong bảng hướng dẫn có ba kịch bản **Chuyển tiền từ QR**, **Quản lý hóa đơn nhóm** và **Quản lý hóa đơn nợ**. Khi dùng thử qua URL ngoài máy local, tính năng mic cần HTTPS và quyền truy cập mic của trình duyệt. Các nút gợi ý trong khay Agent chỉ hiện ở lần đầu mở khay trên mỗi máy, và hiện lại sau khi bấm **Bắt đầu lại**. Ở lần đầu đó, màn Tiền điện nước và phần tiền chưa trả của bill có nút **Thử QR trên màn hình này**, trừ khi bạn là chủ bill. Bấm nút sẽ gửi luôn câu mẫu cho Agent, rồi bạn chọn mã và xác nhận thì tiền mới được chuyển.
 
 Sau khi cài Google Chrome, dùng `npm test` để chạy kiểm thử trình duyệt và `npm run build` để tạo bản build trong `frontend/dist/`. Test tự bật backend bằng `backend/.venv` với cơ sở dữ liệu riêng, dùng cổng 4173 và 8011. Nếu muốn dùng Chromium của Playwright thay cho Chrome, chạy `npx playwright install chromium` và đặt biến môi trường `PLAYWRIGHT_CHANNEL=chromium`.
 

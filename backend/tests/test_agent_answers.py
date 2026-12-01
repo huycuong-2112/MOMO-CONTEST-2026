@@ -3,7 +3,7 @@ import sqlite3
 from datetime import datetime
 
 import pytest
-from conftest import LINH_QR, dinner, open_phones
+from conftest import COFFEE_QR, dinner, open_phones
 
 from src.ai.types import Question, QuestionKind, Topic
 from src.services import wallet_answers
@@ -73,11 +73,11 @@ def test_cashflow_counts_every_transaction_in_the_period(payer, settings):
     assert "không thấy giao dịch" in ask(payer, "Thống kê chuyển tiền trong tháng này")["reply"]
     for index in range(105):
         payer.post("/me/top-ups", {"amount": 1_000}, headers={"Idempotency-Key": f"top-up-key-{index:04}"})
-    payer.confirm(payer.prepare(LINH_QR).json()["paymentId"])
+    payer.confirm(payer.prepare(COFFEE_QR).json()["paymentId"])
     reply = ask(payer, "Thống kê chuyển tiền trong tháng này")["reply"]
     assert "tháng này (" in reply and "Tiền vào: 105.000 ₫ (105 giao dịch" in reply
     assert "Tiền ra: 85.000 ₫ (1 giao dịch)" in reply and "Tổng: 106 giao dịch" in reply
-    assert ask(payer, "Giao dịch gần đây")["reply"].startswith("Bạn có 106 giao dịch:\n• −85.000 ₫: Tiền cà phê, đến Linh\n   – ")
+    assert ask(payer, "Giao dịch gần đây")["reply"].startswith("Bạn có 106 giao dịch:\n• −85.000 ₫: Cà phê, đến Linh\n   – ")
     with sqlite3.connect(settings.db_path) as conn:
         conn.execute("UPDATE transactions SET created_at = created_at - ?", (70 * DAY,))
     assert "không thấy giao dịch" in ask(payer, "Thống kê chuyển tiền trong tháng này")["reply"]

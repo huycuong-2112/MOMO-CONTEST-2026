@@ -2,10 +2,10 @@ export type Journey = 'qr' | 'group' | 'debt'
 export type Step = [title: string, description: string, source: 'UI' | 'Dịch vụ']
 export const journeys: Record<Journey, { title: string; description: string; role: string; start: string; steps: Step[] }> = {
   qr: { title: 'Chuyển tiền từ QR trên màn hình', description: 'Dùng giọng nói để chuyển tiền từ QR đang mở.', role: 'Mọi máy',
-    start: 'Chọn Tin nhắn hoặc Tiền điện nước để bắt đầu.', steps: [
-      ['Mở màn hình có QR','Tin nhắn hoặc hóa đơn Tiền điện nước.','UI'],
+    start: 'Bấm Thử với Tiền điện nước để bắt đầu.', steps: [
+      ['Mở màn hình có QR','Hóa đơn Tiền điện nước, hoặc QR trong tin nhắn thật.','UI'],
       ['Nhận yêu cầu chuyển tiền','Nói hoặc nhập yêu cầu trong khay Agent.','UI'],
-      ['Đọc QR và hiểu lệnh','Lấy người nhận, số tiền và nội dung.','Dịch vụ'],
+      ['Đọc QR và hiểu lệnh','Quét những gì đang hiện rồi bạn chọn mã.','Dịch vụ'],
       ['Hiện thẻ kiểm tra','Đối chiếu thông tin ngay trong chat.','UI'],
       ['Xác nhận chuyển','Bấm Xác nhận chuyển trên thẻ.','UI'],
       ['Trả kết quả chuyển tiền','Xem biên lai trong đoạn chat.','Dịch vụ'],

@@ -1,10 +1,13 @@
+import shutil
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 
 import pytest
-from conftest import COFFEE_QR, LINH_QR, POWER_QR, dinner
+from conftest import COFFEE_QR, POWER_QR, dinner, open_phones
 from test_users import profile
 
+from src.config import MIGRATIONS_DIR
 from src.services import vietqr
 from src.services.payments import is_negated
 from src.textutil import find_amounts
@@ -31,7 +34,7 @@ def test_negation(text, expected):
     assert is_negated(text) is expected
 
 
-@pytest.mark.parametrize(("qr", "source"), [(LINH_QR, "messages"), (POWER_QR, "utilities")])
+@pytest.mark.parametrize(("qr", "source"), [(COFFEE_QR, "messages"), (POWER_QR, "utilities")])
 def test_sample_qr_changes_money_only_after_confirm(payer, qr, source):
     response = payer.prepare(qr, f"Chuyển {qr['amount'] // 1000}k theo QR", source)
     assert response.status_code == 200
@@ -49,7 +52,7 @@ def test_sample_qr_changes_money_only_after_confirm(payer, qr, source):
     ("Chuyển 90k", "AMOUNT_MISMATCH"), ("Chuyển 85k à không 90k", "AMOUNT_MISMATCH"), ("Trả 1 triệu", "AMOUNT_MISMATCH"),
 ])
 def test_unclear_or_mismatched_request(payer, text, code):
-    response = payer.prepare(LINH_QR, text, "messages")
+    response = payer.prepare(COFFEE_QR, text, "messages")
     assert (response.status_code, response.json()["code"]) == (422, code)
 
 
@@ -208,11 +211,11 @@ def test_request_check_only_accepts_transfer_requests(owner):
 
 
 @pytest.mark.parametrize("changes", [
-    {"to": "Người lạ"}, {"amount": 84_000}, {"memo": "Khác"}, {"ref": "demo-khac"}, {"ref": "khong-co:lan"},
+    {"to": "Người lạ"}, {"amount": 427_000}, {"memo": "Khác"}, {"ref": "demo-khac"}, {"ref": "khong-co:lan"},
 ])
 def test_home_made_app_qr_cannot_pretend_to_be_a_sample_payee(payer, changes):
-    assert payer.prepare({**LINH_QR, **changes}, "Chuyển tiền").json()["code"] == "RECIPIENT_NOT_FOUND"
-    assert payer.prepare(LINH_QR, "Chuyển tiền").status_code == payer.prepare(POWER_QR, "Chuyển tiền").status_code == 200
+    assert payer.prepare({**POWER_QR, **changes}, "Chuyển tiền").json()["code"] == "RECIPIENT_NOT_FOUND"
+    assert payer.prepare(POWER_QR, "Chuyển tiền").status_code == 200
 
 
 def test_owner_cannot_pay_or_save_their_own_bill(owner, payer, settings):
@@ -233,7 +236,7 @@ def test_owner_cannot_pay_or_save_their_own_bill(owner, payer, settings):
 
 
 def test_wrong_amount_explains_both_amounts(payer):
-    message = payer.prepare({**LINH_QR}, "Trả 200k").json()["message"]
+    message = payer.prepare({**COFFEE_QR}, "Trả 200k").json()["message"]
     assert "QR ghi 85.000 ₫" in message and "chuyển 200.000 ₫" in message and "chưa tạo giao dịch" in message
 
 
@@ -255,4 +258,28 @@ def test_bill_card_says_whose_share_is_being_paid(owner):
     assert huong.put(f"/me/debts/{bill_id}/lan").status_code == 201
     assert card(huong, "lan") == ("Hương", None)  # đã nhận phần này
     assert card(hung, "lan") == ("Hương", True)
-    assert "shareOf" not in hung.prepare(LINH_QR).json()
+    assert "shareOf" not in hung.prepare(POWER_QR).json()
+
+
+def test_upgrade_removes_only_the_linh_payee_and_keeps_old_transfers(settings, make_client, tmp_path, monkeypatch):
+    """Database đang dùng: có một giao dịch cũ tới Linh và một thẻ chưa xác nhận."""
+    linh = {"to": "Linh", "amount": 85_000, "memo": "Tiền cà phê", "ref": "demo-linh"}
+    old = tmp_path / "old-migrations"
+    old.mkdir()
+    for file in MIGRATIONS_DIR.glob("*.sql"):
+        if file.name < "010":
+            shutil.copy(file, old)
+    with monkeypatch.context() as patch:
+        patch.setattr("src.db.MIGRATIONS_DIR", old)
+        _, lan = open_phones(make_client())
+        lan.confirm(lan.prepare(linh).json()["paymentId"])
+        pending = lan.prepare(linh).json()["paymentId"]
+    upgraded = replace(lan, client=make_client())
+    assert upgraded.prepare(linh).json()["code"] == "RECIPIENT_NOT_FOUND"
+    assert upgraded.confirm(pending).json()["code"] == "RECIPIENT_NOT_FOUND"
+    assert upgraded.wallet()["balance"] == 1_165_000
+    assert [(item["title"], item["counterparty"]) for item in upgraded.get("/me/transactions").json()] == [("Tiền cà phê", "Linh")]
+    with sqlite3.connect(settings.db_path) as conn:
+        assert conn.execute("SELECT ref FROM demo_payees").fetchall() == [("demo-an-binh",)]
+    # Bill mẫu của Linh và QR điện nước vẫn dùng được.
+    assert upgraded.prepare(COFFEE_QR).status_code == upgraded.prepare(POWER_QR).status_code == 200

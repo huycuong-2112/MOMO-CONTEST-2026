@@ -102,15 +102,14 @@ export function SharingNote({ title, choose }: { title?: string; choose?: () => 
     {choose && <button type="button" className="primary" onClick={choose}>Chọn người nhận</button>}</div>
 }
 
-export function Inbox({ back, open, agent, conversations, openChat, compose, sharing }: { back: () => void; open: () => void; agent: () => void; conversations: Conversation[]; openChat: (contact: Contact) => void; compose: () => void; sharing?: string }) {
+export function Inbox({ back, agent, conversations, openChat, compose, sharing }: { back: () => void; agent: () => void; conversations: Conversation[]; openChat: (contact: Contact) => void; compose: () => void; sharing?: string }) {
   return <>
     <AppHeader title="Tin nhắn" back={back} action={<button className="icon-button" aria-label="Tin nhắn mới" title="Tin nhắn mới" onClick={compose}><Icon name="add"/></button>}/>
     <div className="stack"><SharingNote title={sharing} choose={compose}/>{conversations.map(item => <button key={item.id} className={'conversation' + (item.unread ? ' highlighted' : '')} onClick={() => openChat(item)}>
         <span aria-hidden="true">{item.name[0]}</span><span><b>{item.name}</b><small className="preview">{item.mine && 'Bạn: '}{item.text}</small></span>
         <span className="conversation-side"><time>{new Date(item.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</time>
           {item.unread > 0 && <span className="badge" aria-label={item.unread + ' tin mới'}>{item.unread}</span>}</span></button>)}
-      {/* Linh là đoạn chat mẫu, không có ai nhận tin, nên không hiện khi gửi link bill. */}
-      {sharing === undefined && <button className="conversation" aria-label="Linh" onClick={open}><span aria-hidden="true">L</span><span><b>Linh</b><small>Bạn gửi mình 85.000 ₫…</small></span><time>9:38</time></button>}</div>
+      {!conversations.length && sharing === undefined && <div className="card soft"><b>Chưa có tin nhắn</b><p>Bấm dấu + để nhắn tin cho một người trong database.</p></div>}</div>
     <button className="agent-float" aria-label="Mở Pay Agent" onClick={agent}><Icon name="wallet"/></button>
   </>
 }

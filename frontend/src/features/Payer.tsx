@@ -22,7 +22,7 @@ import { MicButton, MicNote, useMic } from './useMic'
 import { WalletToolScreen, walletTools, type WalletTool } from './WalletTools'
 import type { UpdateGuide } from '../routes/App'
 
-type View = 'messages' | 'utilities' | 'share' | 'debts' | 'wallet' | 'launcher' | 'inbox' | 'notices' | 'receivables' | 'manage' | 'compose' | 'chat' | 'browser' | WalletTool
+type View = 'utilities' | 'share' | 'debts' | 'wallet' | 'launcher' | 'inbox' | 'notices' | 'receivables' | 'manage' | 'compose' | 'chat' | 'browser' | WalletTool
 /** Chỗ để quay lại, gồm cả khay Agent đang mở và câu đang gõ dở. */
 type Place = { view: View; agent?: 'screen' | 'general'; typed?: string; contact?: Contact }
 export type PhoneCommand = { serial: number; target: Source | 'debt' | 'shared' | 'group'; billId?: string }
@@ -31,7 +31,7 @@ type ScreenQr = Code & { label: string }
 /** Giao dịch bị từ chối vì các lý do này thì Agent giải thích ngay trong chat. Lỗi mạng hay lỗi khác vẫn báo đỏ để gửi lại. */
 const explained = ['AMOUNT_MISMATCH', 'RECIPIENT_NOT_FOUND', 'SELF_TRANSFER', 'SHARE_CLOSED', 'QR_MISMATCH']
 const billLink = (id: string) => location.origin + '/?bill=' + encodeURIComponent(id)
-const messageViews: View[] = ['inbox', 'compose', 'chat', 'messages']
+const messageViews: View[] = ['inbox', 'compose', 'chat']
 const sorts: Record<Sort, string> = { recent: 'Mới lưu trước', oldest: 'Chưa trả lâu nhất', amount: 'Số tiền lớn nhất', reminders: 'Được nhắc nhiều nhất' }
 
 export function DemoPhone({ account, name, others, active, command, update }: { account: string; name: string; others: string[]; active: boolean; command?: PhoneCommand; update: UpdateGuide }) {
@@ -49,8 +49,6 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
   const [sharing, setSharing] = useState<{ link: string; title: string; offered: string[] }>()
   const [prefill, setPrefill] = useState<{ id: string; link: string }>()
   const [context, setContext] = useState<{ question?: WalletQuestion; initialRequest?: string }>()
-  const [threadInput, setThreadInput] = useState('')
-  const [threadLinks, setThreadLinks] = useState<string[]>([])
   const [bill, setBill] = useState<Bill>(coffee)
   const [notices, setNotices] = useState<Notice[]>([])
   const [conversations, setConversations] = useState<Conversation[]>([])
@@ -85,7 +83,7 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
   const handledCommand = useRef(0)
   const mic = useMic(account, setMessage, request.setError)
   const share = bill.people.find(person => person.id === personId)
-  const payment = view === 'share' && share ? paymentFor(bill, share) : view === 'utilities' ? payments.utilities : payments.messages
+  const payment = view === 'share' && share ? paymentFor(bill, share) : payments.utilities
   // Cập nhật màn đang mở khi máy kia trả tiền, ghi nợ hoặc nhắc trả.
   useLiveData(view === 'share' ? account + ':' + bill.id : '', signal => demoApi.bill(bill.id, signal, account),
     item => setBill(previous => previous.id === item.id ? item : previous))
@@ -101,7 +99,7 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
   }
   function resetTransfer() { setTransfer(undefined); setPaid(false); setWaiting(undefined); setPickedQr(undefined) }
   function navigate(next: View) { if (!messageViews.includes(next)) { setSharing(undefined); setPrefill(undefined) } request.clear(); clearAgent(); setDrawer(false); setImporting(false); setContext(undefined); setView(next) }
-  const inChat = view === 'chat' || view === 'messages'
+  const inChat = view === 'chat'
   const here = (): Place => ({ view, agent: drawer ? 'screen' : context ? 'general' : undefined, typed: message, contact })
   function goTo(place: Place) {
     navigate(place.view)
@@ -336,9 +334,9 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
   const unread = conversations.reduce((sum, item) => sum + item.unread, 0)
   // Phần tiền mở từ link vẫn nằm trong trang web.
   const webShare = view === 'share' && shareBack.view === 'browser'
-  const titles: Partial<Record<View, string>> = { ...walletTools, browser: 'Trình duyệt', compose: 'Tin nhắn mới', chat: contact && current(contact).name, messages: 'Tin nhắn', utilities: 'Tiền điện nước', share: webShare ? 'Trình duyệt' : 'Phần của ' + (share?.name ?? 'bạn'), debts: 'Hóa đơn', receivables: 'Hóa đơn' }
+  const titles: Partial<Record<View, string>> = { ...walletTools, browser: 'Trình duyệt', compose: 'Tin nhắn mới', chat: contact && current(contact).name, utilities: 'Tiền điện nước', share: webShare ? 'Trình duyệt' : 'Phần của ' + (share?.name ?? 'bạn'), debts: 'Hóa đơn', receivables: 'Hóa đơn' }
   const isOwner = view === 'share' && bill.myRole === 'owner'
-  const hasQr = view === 'messages' || view === 'utilities' || (view === 'share' && !share?.paid)
+  const hasQr = view === 'utilities' || (view === 'share' && !share?.paid)
   function openBillTab(tab: WalletTab) {
     if (tab === 'debts') { setContext(undefined); showDebts() }
     else navigate('receivables')
@@ -363,15 +361,15 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
   return <Phone account={account} name={name} active={active} view={view} goHome={() => navigate('launcher')}>
     <div ref={phoneContent} className={'screen-content' + (view === 'launcher' ? ' launcher' : view === 'chat' ? ' in-chat' : '')}>
       <NoticeBanner notice={notices.find(notice => !notice.read && !notice.paid)} open={openNotice} close={closeNotice}/>
-      {titles[view] && <AppHeader title={titles[view]!} subtitle={view === 'messages' ? 'Linh' : undefined}
-        back={() => view === 'share' ? goTo(shareBack) : view === 'browser' ? goTo(browserBack) : navigate(view === 'messages' || view === 'compose' || view === 'chat' ? 'inbox' : view === 'debts' || view === 'receivables' || tool ? 'wallet' : 'launcher')}/>}
+      {titles[view] && <AppHeader title={titles[view]!}
+        back={() => view === 'share' ? goTo(shareBack) : view === 'browser' ? goTo(browserBack) : navigate(view === 'compose' || view === 'chat' ? 'inbox' : view === 'debts' || view === 'receivables' || tool ? 'wallet' : 'launcher')}/>}
       {/* Đang xem link mở từ màn này thì chỉ ẩn đi, để quay lại vẫn còn nguyên. */}
       {(view === 'manage' || (browserBack.view === 'manage' && (view === 'browser' || webShare))) && <Activity mode={view === 'manage' ? 'visible' : 'hidden'}>
         <BillManager key={managerKey} account={account} name={name} others={others} bill={managedBill} prepared={preparedBill} empty={emptyDraft} back={() => goTo(manageBack)} openLink={link => openLink(link)} openMessages={openMessages} update={update}/></Activity>}
       {view === 'launcher' && <Launcher profile={profile} unread={unread} unreadNotices={unreadNotices} wallet={() => navigate('wallet')} inbox={() => { setInboxBack({ view: 'launcher' }); navigate('inbox') }} notices={() => navigate('notices')} utilities={() => navigate('utilities')} browser={() => { setBrowserBack({ view: 'launcher' }); navigate('browser') }} agent={() => openContext({})}/>}
       {view === 'wallet' && <Wallet account={account} profile={profile} scan={importQr} back={() => navigate('launcher')} ask={question => openContext({ question })} openBillTab={openBillTab} openTool={navigate} create={() => manage()}/>}
       {tool && <WalletToolScreen key={tool} tool={tool} account={account} profile={profile}/>}
-      {view === 'inbox' && <Inbox back={leaveInbox} open={() => navigate('messages')} sharing={sharing?.title} agent={() => openContext({})}
+      {view === 'inbox' && <Inbox back={leaveInbox} sharing={sharing?.title} agent={() => openContext({})}
         conversations={conversations} openChat={openChat} compose={() => navigate('compose')}/>}
       {view === 'notices' && <Notices back={() => navigate('launcher')} notices={notices} open={openNotice}/>}
       {(view === 'browser' || webShare) && <BrowserFrame address={address} open={link => openLink(link, browserBack)}>
@@ -395,22 +393,6 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
           <b>{item.title}</b><strong>{money(item.people.reduce((total, person) => total + remaining(person), 0))}</strong><small>Còn phải thu · {item.people.filter(person => person.paid).length}/{item.people.length} người đã trả</small>
         </button>) : <div className="card"><b>Chưa có bill cần thu</b><p>Tạo bill để chia tiền với bạn bè.</p></div>}
       </div>}
-      {/* Cùng bố cục với chat thường: bong bóng luôn bám theo khung nhập. */}
-      {view === 'messages' && <div className="chat-area"><div className="stack message-screen">
-        <p className="timestamp">Hôm nay, 9:38</p><div className="bubble">Bạn gửi mình 85.000 ₫ tiền cà phê nha.</div>
-        <div className="qr-card"><Qr payment={payments.messages}/><b>Linh · 85.000 ₫</b></div>
-        {coffee.people.some(person => sameName(person.name, name)) && <button className="bill-preview" onClick={() => openLink(billLink(coffee.id))}><strong><Icon name="bill" /> Cà phê</strong><small>Bill chia tiền · 255.000 ₫ · 3 người</small><b>Mở link hóa đơn</b></button>}
-        {threadLinks.map((item, index) => <button type="button" className="bubble mine thread-link" key={index} onClick={() => openLink(item)}>✓ Đã gửi link hóa đơn</button>)}
-      </div>
-      {!drawer && !context && !importing && <div className="chat-bottom">
-      <button type="button" className="agent-float" aria-label="Mở Pay Agent" onClick={openAgent}><Icon name="wallet"/></button>
-      <form className="thread-compose" onSubmit={event => {
-        event.preventDefault()
-        try { const url = new URL(threadInput); if (url.origin !== location.origin || !url.searchParams.has('bill')) return request.setError('Hãy dán link hóa đơn Pay Agent.'); setThreadLinks(items => [...items, url.href]); setThreadInput(''); request.setError('') }
-        catch { request.setError('Hãy dán link hóa đơn Pay Agent.') }
-      }}><input aria-label="Tin nhắn" value={threadInput} onChange={event => setThreadInput(event.target.value)} placeholder="Tin nhắn"/>
-      <button className="icon-button" aria-label="Gửi tin nhắn Linh" disabled={!threadInput.trim()}><Icon name="send"/></button></form>
-      </div>}</div>}
       {view === 'utilities' && <div className="stack"><div className="card soft"><h4>Điện nước An Bình</h4><small>HÓA ĐƠN THÁNG 11</small><p className="amount">{money(payment.amount)}</p><p>{paid ? '✓ Đã thanh toán' : '○ Chưa thanh toán'}</p><p>Hạn 10/12</p></div><div className="qr-card large"><Qr payment={payment}/><b>{money(payment.amount)}</b></div><div className="card">Tiền điện 306.000 ₫<br/>Tiền nước 122.000 ₫</div></div>}
       {view === 'share' && !webShare && share && <div className="stack">{shareDetail}</div>}
       {view === 'debts' && <div className="stack">

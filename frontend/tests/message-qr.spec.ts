@@ -98,10 +98,6 @@ test('the chat box only has a send button, and dropped or pasted images can be a
     element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
   }, image)
   await expect(preview(mai)).toContainText('Linh · 85.000 ₫')
-  // Đoạn chat mẫu với Linh cũng chỉ có nút gửi.
-  await mai.getByRole('button', { name: 'Quay lại' }).click()
-  await mai.getByRole('button', { name: 'Linh', exact: true }).click()
-  await expect(compose.getByRole('button')).toHaveCount(1)
 })
 
 test('unsafe or unreadable images are refused and a lost reply is not duplicated', async ({ page }) => {
@@ -469,11 +465,7 @@ for (const [width, height] of [[1920, 1000], [1440, 900], [1024, 768], [390, 844
       return { gap: Math.round(input.y - button.y - button.height), right: Math.round(input.x + input.width - button.x - button.width) }
     }
     const normal = await place()
-    await mai.getByRole('button', { name: 'Quay lại' }).click()
-    await mai.getByRole('button', { name: 'Linh', exact: true }).click()
-    await expect(mai.locator('[data-payment-qr]')).toBeVisible()
-    expect(await place()).toEqual(normal)
-    await mai.screenshot({ path: info.outputPath('linh.png'), animations: 'disabled' })
+    await mai.screenshot({ path: info.outputPath('chat.png'), animations: 'disabled' })
     // Mở rồi đóng khay: bong bóng và khung nhập về đúng chỗ cũ.
     await bubble(mai).click()
     await expect(bubble(mai)).toHaveCount(0)
@@ -482,10 +474,10 @@ for (const [width, height] of [[1920, 1000], [1440, 900], [1024, 768], [390, 844
     expect(await place()).toEqual(normal)
     // Đoạn chat dài: cả hai vẫn luôn hiện và không che link cuối.
     for (let count = 0; count < 12; count++) {
-      await mai.getByRole('textbox', { name: 'Tin nhắn' }).fill('http://127.0.0.1:4173/?bill=ca-phe')
-      await mai.getByRole('button', { name: 'Gửi tin nhắn Linh' }).click()
+      await mai.getByRole('textbox', { name: 'Nhắn cho Lan' }).fill('http://127.0.0.1:4173/?bill=ca-phe')
+      await mai.getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
+      await expect(mai.locator('.chat-bubble')).toHaveCount(count + 1)
     }
-    await expect(mai.locator('.thread-link')).toHaveCount(12)
     const screen = mai.locator('.phone-screen')
     for (const bottom of [false, true]) {
       await screen.evaluate((element, down) => { element.scrollTop = down ? element.scrollHeight : 0 }, bottom)
@@ -494,7 +486,7 @@ for (const [width, height] of [[1920, 1000], [1440, 900], [1024, 768], [390, 844
       const input = (await mai.locator('.thread-compose:visible').boundingBox())!
       expect(input.y + input.height).toBeLessThanOrEqual(area.y + area.height)
     }
-    const last = (await mai.locator('.thread-link').last().boundingBox())!
+    const last = (await mai.locator('.chat-bubble').last().boundingBox())!
     expect(last.y + last.height).toBeLessThanOrEqual((await bubble(mai).boundingBox())!.y + 1)
     await mai.screenshot({ path: info.outputPath('long.png'), animations: 'disabled' })
   })

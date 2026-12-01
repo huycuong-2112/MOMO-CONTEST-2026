@@ -123,7 +123,7 @@ test('sharing a bill link opens the real Messages app and reaches the chosen peo
   const send = mai.getByRole('button', { name: 'Gửi tin nhắn', exact: true })
   // Một cuộc trò chuyện thật có sẵn, kèm tin đang soạn dở.
   await mai.getByRole('button', { name: 'Tin nhắn', exact: true }).click()
-  await expect(mai.getByRole('button', { name: 'Linh', exact: true })).toBeVisible()
+  await expect(mai.getByRole('button', { name: 'Linh', exact: true })).toHaveCount(0)
   await mai.getByRole('button', { name: 'Tin nhắn mới' }).click()
   await mai.getByRole('button', { name: 'Lan', exact: true }).click()
   await input('Lan').fill('Chào Lan')
@@ -176,7 +176,7 @@ test('sharing a bill link opens the real Messages app and reaches the chosen peo
   await mai.getByRole('button', { name: 'Về màn hình chính' }).click()
   await mai.getByRole('button', { name: 'Tin nhắn', exact: true }).click()
   await expect(mai.getByRole('note')).toHaveCount(0)
-  await expect(mai.getByRole('button', { name: 'Linh', exact: true })).toBeVisible()
+  await expect(mai.getByRole('button', { name: 'Linh', exact: true })).toHaveCount(0)
 
   // Lan nhận được tin thật và mở được hóa đơn.
   await toggleUser(page, 'Lan')
@@ -424,20 +424,38 @@ test('a failed QR choice can be tapped again without losing the request', async 
   await expect(mai.locator('.receipt')).toHaveCount(0)
 })
 
-for (const source of ['Tin nhắn', 'Tiền điện nước']) {
-  test('the sample sentence also waits for a QR choice in ' + source, async ({ page }) => {
-    await page.goto('/')
-    await toggleUser(page, 'Mai')
-    const mai = phone(page, 'Mai')
-    await mai.getByRole('button', { name: source, exact: true }).click()
-    if (source === 'Tin nhắn') await mai.getByRole('button', { name: 'Linh', exact: true }).click()
-    await expect(mai.locator('[data-payment-qr]')).toBeVisible()
-    await mai.getByRole('button', { name: 'Mở Pay Agent' }).click()
-    await mai.getByRole('button', { name: 'Thử QR trên màn hình này' }).click()
-    await expect(scannedQrs(mai)).toHaveCount(1)
-    await expect(mai.locator('.receipt')).toHaveCount(0)
-    await chooseQr(mai)
-    await expect(mai.locator('.receipt')).toContainText('Xác nhận chuyển khoản')
-    await expect(mai.locator('.receipt')).not.toContainText('Trả phần của') // không phải bill
-  })
-}
+test('the sample sentence also waits for a QR choice', async ({ page }) => {
+  await page.goto('/')
+  await toggleUser(page, 'Mai')
+  const mai = phone(page, 'Mai')
+  await mai.getByRole('button', { name: 'Tiền điện nước' }).click()
+  await expect(mai.locator('[data-payment-qr]')).toBeVisible()
+  await mai.getByRole('button', { name: 'Mở Pay Agent' }).click()
+  await mai.getByRole('button', { name: 'Thử QR trên màn hình này' }).click()
+  await expect(scannedQrs(mai)).toHaveCount(1)
+  await expect(mai.locator('.receipt')).toHaveCount(0)
+  await chooseQr(mai)
+  await expect(mai.locator('.receipt')).toContainText('Xác nhận chuyển khoản')
+  await expect(mai.locator('.receipt')).not.toContainText('Trả phần của') // không phải bill
+})
+
+test('Messages has no sample chat and the guide offers only Tiền điện nước', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto('/')
+  for (const name of ['Mai', 'Lan']) {
+    await toggleUser(page, name)
+    await phone(page, name).getByRole('button', { name: 'Tin nhắn', exact: true }).click()
+    await expect(phone(page, name).getByText('Chưa có tin nhắn')).toBeVisible()
+    await expect(phone(page, name).getByText('Linh')).toHaveCount(0)
+  }
+  await page.mouse.move(0, 0)
+  await page.screenshot({ path: info.outputPath('empty-inbox.png'), animations: 'disabled' })
+  await page.getByRole('button', { name: 'Cách dùng' }).click()
+  const journey = page.getByRole('button', { name: /^Chuyển tiền từ QR trên màn hình/ })
+  await journey.click()
+  await expect(page.getByRole('button', { name: 'Thử với Tin nhắn' })).toHaveCount(0)
+  await page.screenshot({ path: info.outputPath('guide-qr.png'), animations: 'disabled' })
+  await page.getByRole('button', { name: 'Thử với Tiền điện nước' }).click()
+  await expect(phone(page, 'Lan').getByRole('heading', { name: 'Tiền điện nước' })).toBeVisible()
+  await expect(phone(page, 'Lan').getByRole('region', { name: 'Khay Pay Agent' })).toBeVisible()
+})
