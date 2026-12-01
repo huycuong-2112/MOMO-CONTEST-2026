@@ -1,5 +1,7 @@
 """Chạy từ thư mục backend: python -m uvicorn --factory src.main:create_app --port 8010"""
+import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import APIRouter, FastAPI
 from fastapi.staticfiles import StaticFiles
@@ -13,6 +15,16 @@ from .errors import install_error_handlers
 from .services.sessions import delete_expired
 
 
+def frontend_is_stale(dist: Path) -> bool:
+    """Bản build cũ hơn code giao diện. Khi đó cổng này, và link trỏ vào nó, vẫn hiện giao diện cũ."""
+    built = dist / "index.html"
+    if not built.is_file():
+        return False
+    root = dist.parent
+    sources = [root / "index.html", root / "package.json", *(root / "src").rglob("*"), *(root / "public").rglob("*")]
+    return any(path.is_file() and path.stat().st_mtime > built.stat().st_mtime for path in sources)
+
+
 def create_app(settings: Settings | None = None, agent: Agent | None = None) -> FastAPI:
     settings = settings or load_settings()
     db = Database(settings.db_path)
@@ -22,6 +34,10 @@ def create_app(settings: Settings | None = None, agent: Agent | None = None) -> 
     async def lifespan(_: FastAPI):
         db.migrate()
         delete_expired(db)
+        if frontend_is_stale(FRONTEND_DIST):
+            # Dùng logger của uvicorn để dòng này hiện ngay trong cửa sổ backend.
+            logging.getLogger("uvicorn.error").warning(
+                "GIAO DIỆN CŨ: cổng này và link Cloudflare chưa có giao diện mới. Chạy 'npm run build' trong thư mục frontend rồi tải lại trang.")
         yield
         agent.close()
 

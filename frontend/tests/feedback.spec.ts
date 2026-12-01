@@ -511,7 +511,7 @@ test('a named month shows only that month, and an unclear time is asked again', 
   const [year, saved] = month(11)
   const [otherYear, other] = month(80)
   const empty = await ask('Thống kê tất cả ở tháng ' + Number(other) + '/' + otherYear)
-  await expect(empty).toContainText('ghi nợ trong tháng ' + other + '/' + otherYear)
+  await expect(empty).toHaveText('Mình không thấy khoản cần thu hay cần trả nào trong tháng ' + other + '/' + otherYear + '.')
   await expect(empty).not.toContainText('Taxi')
   await expect(empty).not.toContainText('60.000')
   await page.screenshot({ path: info.outputPath('month-empty.png'), animations: 'disabled' })

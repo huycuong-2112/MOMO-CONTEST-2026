@@ -51,11 +51,11 @@ _WORD_MONTH = "mười\\s+một|mười\\s+hai|mười|một|hai|ba|bốn|tư|n�
 _YEAR = r"(?:(?:\s*,)?\s+năm\s+(?P<year>\d{4}|nay|ngoái|trước))?"
 _UNIT = r"(?:ngày|tuần|tháng|quý|năm)"
 
-_ALL_TIME = _rx(r"từ\s+trước\s+(?:đến|tới)\s+(?:nay|giờ)|mọi\s+thời\s+gian|toàn\s+bộ\s+thời\s+gian|tất\s+cả\s+các\s+(?:ngày|tuần|tháng|năm)(?!\s+\d)")
+_ALL_TIME = _rx(r"từ\s+trước\s+(?:đến|tới)\s+(?:nay|giờ)|mọi\s+thời\s+gian|toàn\s+bộ\s+thời\s+gian|tất\s+cả\s+các\s+(?:ngày|tuần|tháng|năm)(?!\s+(?:\d|trước|cũ))")
 _VAGUE = (
     _rx(r"(?:đầu|giữa|cuối)\s+(?:tháng|tuần|quý|năm)"),
     _rx(rf"(?:theo|từng|mỗi|hàng|hằng|các|mấy|vài|những)\s+(?:từng\s+|các\s+)?{_UNIT}"
-        rf"(?!\s+(?:\d|này|nay|trước|rồi|vừa|ngoái|{_WORD_MONTH}))"),
+        rf"(?!\s+(?:\d|này|nay|trước|cũ|rồi|vừa|ngoái|{_WORD_MONTH}))"),
     _rx(rf"(?:mấy|vài)\s+{_UNIT}\s+(?:nay|trước|qua|vừa|gần)(?:\s+(?:qua|rồi|đây))?"),
     _rx(rf"(?:trước|sau|trừ|ngoài|không\s+phải|khác)\s+(?:cả\s+)?{_UNIT}\s+(?:\d{{1,4}}|này|nay|trước|{_WORD_MONTH})"),
     _rx(rf"(?:hơn|quá|trên|dưới|ít\s+nhất|gần)\s+\d+\s+{_UNIT}"),
@@ -64,6 +64,8 @@ _VAGUE = (
     _rx(r"(?:tuần|tháng|quý|năm)\s+nào.*nhất"),
 )
 _PATTERNS = (
+    # "các tháng trước đây" là mọi tháng trước tháng này, không chỉ là tháng trước.
+    ("before", _rx(r"(?:các|những|mọi)\s+(?P<unit>tuần|tháng|quý|năm)\s+(?:trước\s+đây|trước\s+đó|trước|cũ)")),
     ("date", _rx(r"(?:ngày\s+)?(?P<day>\d{1,2})[/.-](?P<month>\d{1,2})[/.-](?P<year>\d{4})")),
     ("date", _rx(rf"ngày\s+(?:mùng\s+)?(?P<day>\d{{1,2}})\s+tháng\s+(?P<month>\d{{1,2}}|{_WORD_MONTH}){_YEAR}")),
     ("month", _rx(r"(?:tháng\s+)?(?P<month>\d{1,2})\s?[/-]\s?(?P<year>\d{4})")),
@@ -130,6 +132,12 @@ def _read(kind: str, match: re.Match[str], today: date) -> tuple[Span, bool]:
     elif kind == "quarter":
         number = parts["quarter"]
         span = _quarter(year or today.year, _ROMAN.get(number) or int(number))
+    elif kind == "before":
+        unit = parts["unit"]
+        end, name = {"tuan": (monday, f"tuần bắt đầu {monday:%d/%m/%Y}"), "thang": (this_month.first, this_month.label),
+                     "quy": (_quarter(today.year, this_quarter).first, f"quý {this_quarter}/{today.year}"),
+                     "nam": (date(today.year, 1, 1), f"năm {today.year}")}[unit]
+        return Span(date.min, end, f"thời gian trước {name}"), False
     elif kind == "year":
         return Span(date(year, 1, 1), date(year + 1, 1, 1), f"năm {year}"), False
     elif kind == "ago":

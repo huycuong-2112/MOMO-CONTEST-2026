@@ -59,16 +59,32 @@ def december(monkeypatch):
 
 
 @pytest.mark.real_seed
-def test_a_named_month_never_shows_other_months(december, payer):
+def test_a_named_month_never_shows_other_months(december, payer, settings):
     """Đúng các câu trong lỗi: Taxi được ghi nợ ngày 20/11, nên không thuộc tháng 12."""
     for text in ("Thống kê tất cả ở tháng 12", "Thống kê tháng 12/2026", "Thống kê tất cả ở tháng này"):
         reply = ask(payer, text)["reply"]
         assert "Taxi" not in reply and "60.000" not in reply and "20/11" not in reply, text
-        assert "ghi nợ trong tháng 12/2026" in reply and "tạo bill trong tháng 12/2026" in reply
+        assert reply == "Mình không thấy khoản cần thu hay cần trả nào trong tháng 12/2026."  # nói một lần, không lặp hai câu
     for text in ("Thống kê tất cả nợ tháng 11", "Thống kê tất cả nợ tháng trước", "Tôi nợ ai từ 15/11 đến 25/11?"):
         reply = ask(payer, text)["reply"]
         assert "Bạn cần trả Minh, tổng 60.000 ₫, ghi nợ trong " in reply and "ghi nợ 20/11/2026" in reply, text
+    # Câu thật từng bị hiểu thành riêng tháng 11. Khoản của tháng 9 cũng phải có.
+    with sqlite3.connect(settings.db_path) as conn:
+        conn.execute("UPDATE debts SET saved_at = ?", (december - 80 * DAY,))
+    earlier = ask(payer, "Thống kê các tháng trước đây nữa.")["reply"]
+    assert "Taxi" in earlier and "ghi nợ trong thời gian trước tháng 12/2026" in earlier
+    assert "Taxi" not in ask(payer, "Thống kê tháng trước")["reply"]
     assert "Taxi" in ask(payer, "Thống kê")["reply"] and "Taxi" in ask(payer, "Thống kê từ trước đến nay")["reply"]
+
+
+def test_empty_sides_are_said_once_but_never_hide_the_other_side(owner, payer):
+    empty = ask(payer, "Thống kê năm 2020")["reply"]
+    assert empty == "Mình không thấy khoản cần thu hay cần trả nào trong năm 2020."
+    # Chỉ một phía trống thì vẫn nêu cả hai. Phần chưa ghi nợ cũng không được bỏ qua.
+    owner.create_bill(dinner())
+    one_side = ask(owner, "Thống kê hôm nay")["reply"]
+    assert "240.000 ₫" in one_side and "không thấy khoản cần trả nào" in one_side
+    assert "Phần của bạn chưa ghi nợ" in ask(payer, "Thống kê hôm nay")["reply"]
 
 
 @pytest.mark.parametrize("text", [
@@ -107,7 +123,7 @@ def test_a_period_inside_a_bill_title_is_a_title(owner, settings):
     # Bill chỉ tên là "Tháng 1" thì câu hỏi về tháng 1 vẫn được lọc theo thời gian.
     move_bills(settings, "Tháng 1", 800)
     move_bills(settings, "Tiền nhà tháng 1", 800)
-    assert "tạo bill trong tháng 01/" in ask(owner, "Thống kê tháng 1")["reply"]
+    assert ask(owner, "Thống kê tháng 1")["reply"].startswith("Mình không thấy khoản cần thu hay cần trả nào trong tháng 01/")
     assert "360.000" not in ask(owner, "Thống kê tháng 1")["reply"]
 
 

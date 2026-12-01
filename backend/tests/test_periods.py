@@ -27,6 +27,8 @@ def read(text, now=NOW):
     (["tháng năm", "tháng 5"], "2026-05-01", "2026-06-01"),
     (["20/11/2026", "ngày 20/11", "ngày 20 tháng 11", "ngay 20 thang 11"], "2026-11-20", "2026-11-21"),
     (["hôm qua", "hom qua", "1 ngày trước"], "2026-11-30", "2026-12-01"), (["hôm nay", "bữa nay"], "2026-12-01", "2026-12-02"),
+    (["các tuần trước"], "0001-01-01", "2026-11-30"), (["các quý trước"], "0001-01-01", "2026-10-01"), (["những năm trước"], "0001-01-01", "2026-01-01"),
+    (["Thống kê các tháng trước đây nữa.", "các tháng trước", "tất cả các tháng trước", "những tháng cũ", "cac thang truoc day"], "0001-01-01", "2026-12-01"),
     (["tuần này"], "2026-11-30", "2026-12-07"), (["tuần trước", "tuần vừa rồi"], "2026-11-23", "2026-11-30"),
     (["quý 4", "quý iv", "quý này"], "2026-10-01", "2027-01-01"), (["quý 3 năm 2025"], "2025-07-01", "2025-10-01"),
     (["năm nay", "năm 2026"], "2026-01-01", "2027-01-01"), (["năm ngoái"], "2025-01-01", "2026-01-01"),
@@ -46,7 +48,7 @@ def test_clear_periods(texts, first, end):
 @pytest.mark.parametrize("text", [
     "đầu tháng 12", "cuối tuần", "trừ tháng 11", "không phải tháng 11", "trước tháng 11", "đến tháng 11", "tháng 13", "tháng 0",
     "ngày 31/2/2026", "quý 5", "ngày 20", "năm 26", "tháng 10, 11", "tháng 10 và 11", "từ tháng 10 đến 12", "tháng 11 và tháng 12",
-    "so sánh tháng 11 với tháng 12", "từ tháng 12/2026 đến tháng 11/2026", "từ tháng 11 đến tháng 2", "2 tháng trước", "theo từng tháng", "mấy ngày nay", "hơn 30 ngày",
+    "so sánh tháng 11 với tháng 12", "từ tháng 12/2026 đến tháng 11/2026", "từ tháng 11 đến tháng 2", "2 tháng trước", "theo từng tháng", "mấy ngày nay", "mấy tháng trước", "vài tháng trước đây", "hơn 30 ngày",
     "tháng sau", "tháng nào nợ nhiều nhất", "0 ngày qua", "dạo này",
 ])
 def test_unclear_periods_are_never_ignored(text):

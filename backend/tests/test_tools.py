@@ -267,6 +267,19 @@ def test_follow_ups_can_reuse_the_earlier_period(december, payer, ask):
     assert [item["content"] for item in groq.bodies[0]["messages"][1:3]] == [item["text"] for item in history]
 
 
+@pytest.mark.real_seed
+def test_app_text_merges_two_empty_results(december, payer, ask):
+    queries = get({"source": "receivables", "period": "tháng 12"}, {"source": "debts", "period": "tháng 12"})
+    once = "Mình không thấy khoản cần thu hay cần trả nào trong tháng 12/2026."
+    answer, _ = ask(payer, "còn tháng 12?", queries, "Tháng 12/2026 bạn không có khoản nào.")
+    assert (answer["aiWritten"], answer["data"]) == (True, once)
+    answer, _ = ask(payer, "còn tháng 12?", queries, 429)  # Groq lỗi sau khi lấy dữ liệu
+    assert answer["reply"] == once
+    answer, _ = ask(payer, "So sánh tháng 11 và tháng 12", get(*(
+        {"source": source, "period": month} for month in ("tháng 11", "tháng 12") for source in ("receivables", "debts"))), "Tháng 11 có Taxi.")
+    assert answer["data"].count("Taxi: 60.000 ₫") == 1 and answer["data"].count(once) == 1
+
+
 # ---- Câu Groq viết phải khớp dữ liệu
 @pytest.mark.parametrize("bad", [
     "Lan nợ bạn 500.000 ₫.", "Tổng là 360.000 ₫.", "Bạn nợ 5 triệu.", "Lan nợ một trăm hai mươi nghìn đồng.", "Lan nợ từ 15/08/2026.",

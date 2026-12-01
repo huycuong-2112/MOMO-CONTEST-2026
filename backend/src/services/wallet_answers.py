@@ -270,7 +270,7 @@ def receivables(conn: Connection, account: Account, wanted: Filter) -> str:
 def owed(conn: Connection, account: Account, wanted: Filter) -> str:
     saved = _saved(conn, account, wanted)
     # Phần đã gắn với người hỏi nhưng chưa ghi nợ: nói riêng, để tổng vẫn khớp với màn Cần trả.
-    unsaved = [row for row in _joined(conn, account, wanted) if row["remaining"] and not row["saved"]]
+    unsaved = _unsaved(conn, account, wanted)
     extra = "\n\nPhần của bạn chưa ghi nợ nên chưa tính vào Cần trả:" + _lines(
         [f"{row['title']}: {money(row['remaining'])} cho {row['owner']}\n   – bill tạo {_when(row['created_at'])}"
          + (f", được nhắc {row['reminders']} lần" if row["reminders"] else "") for row in unsaved], MAX_LINES) if unsaved else ""
@@ -288,6 +288,10 @@ def owed(conn: Connection, account: Account, wanted: Filter) -> str:
 
 def _joined(conn: Connection, account: Account, wanted: Filter) -> list[Row]:
     return _pick(bills.shares_of(conn, account.id), wanted, lambda row: row["owner"], lambda row: row["title"], lambda row: row["created_at"])
+
+
+def _unsaved(conn: Connection, account: Account, wanted: Filter) -> list[Row]:
+    return [row for row in _joined(conn, account, wanted) if row["remaining"] and not row["saved"]]
 
 
 def joined_bills(conn: Connection, account: Account, wanted: Filter) -> str:
@@ -443,6 +447,10 @@ def stats(conn: Connection, account: Account, wanted: Filter) -> str:
     incoming = sum(share.remaining for bill in bills.created_by(conn, account.id) for share in bill.shares)
     outgoing = sum(debt.amount for debt in debts.open_for(conn, account.id))
     details = [receivables(conn, account, wanted), owed(conn, account, wanted)]
+    if _scope(wanted) and not (_unpaid(conn, account, wanted) or _saved(conn, account, wanted) or _unsaved(conn, account, wanted)):
+        # Hai phía đều trống thì nói một lần, để không giống một câu bị lặp.
+        return ("Mình không thấy khoản cần thu hay cần trả nào" + (f" với {', '.join(wanted.people)}" if wanted.people else "")
+                + (f" trong bill {', '.join(wanted.titles)}" if wanted.titles else "") + (f" trong {wanted.span.label}" if wanted.span else "") + ".")
     if _scope(wanted):
         return "\n\n".join(details)
     return "\n\n".join([f"Cần thu {money(incoming)} · Cần trả {money(outgoing)}.",

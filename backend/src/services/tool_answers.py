@@ -143,10 +143,23 @@ class _Session:
             lines.append(f"{left} cộng {right} = {money(first + second)}")
         return lines
 
+    def _merged(self) -> list[tuple[QuestionKind, Filter]]:
+        """Cần thu và cần trả cùng bộ lọc thì viết chung như một câu thống kê."""
+        merged: list[tuple[QuestionKind, Filter]] = []
+        both = {QuestionKind.RECEIVABLES, QuestionKind.DEBTS}
+        for kind, wanted in self.done:
+            same = next((index for index, (other, saved) in enumerate(merged) if {kind, other} == both
+                         and (saved.people, saved.titles, saved.span) == (wanted.people, wanted.titles, wanted.span)), None)
+            if same is None:
+                merged.append((kind, wanted))
+            else:
+                merged[same] = (QuestionKind.STATS, wanted)
+        return merged
+
     def written_by_code(self, conn: Connection) -> str:
         parts = list(dict.fromkeys(
             wallet_answers.write(conn, self.account, kind, replace(wanted, full=False, limit=min(wanted.limit, wallet_answers.MAX_LINES)))
-            for kind, wanted in self.done))
+            for kind, wanted in self._merged()))
         return "\n\n".join(parts + ([f"So sánh: {self._calculations()[2]}."] if len(dict(self.totals)) == 2 and self._comparable() else []))
 
     def _comparable(self) -> bool:

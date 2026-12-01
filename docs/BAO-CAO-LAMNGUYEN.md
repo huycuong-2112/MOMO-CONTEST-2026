@@ -101,10 +101,14 @@ Kịch bản 1 và 2 được chạy trong `frontend/tests/acceptance.spec.ts`. 
 | `9c8e381` | Xóa đoạn chat mẫu với Linh và người nhận mẫu `demo-linh` |
 | `9b38f36` | Xóa mọi dữ liệu mẫu còn lại của Linh, chỉ giữ bill mẫu Taxi |
 | `93ec3ff` | Agent lọc đúng tháng và khoảng thời gian, chưa rõ thì hỏi lại |
-| Commit chứa bản báo cáo này | Tool calling với Groq: trả lời câu nhiều phần từ dữ liệu của người dùng máy |
+| `cb032b6` | Tool calling với Groq: trả lời câu nhiều phần từ dữ liệu của người dùng máy |
+| Commit chứa bản báo cáo này | Gộp kết quả trống, hiểu đúng "các tháng trước đây", cảnh báo khi giao diện chưa build lại |
 
 **Các phần mới nhất:**
 
+- **Không còn câu trống bị lặp:** nếu cần thu và cần trả đều trống, Agent nói chung một câu. Nếu chỉ một phía trống, Agent vẫn nêu cả hai.
+- **"Các tháng trước đây"** là mọi tháng trước tháng này, không còn bị hiểu thành riêng tháng trước. Tuần, quý và năm cũng vậy.
+- **Cảnh báo giao diện cũ:** khi khởi động, cửa sổ backend hiện `GIAO DIỆN CŨ` nếu giao diện đã build cũ hơn code. Khi đó link Cloudflare vẫn hiện giao diện cũ.
 - **Tool calling với Groq:** theo yêu cầu, dữ liệu demo được gửi cho Groq để viết câu trả lời. Agent trả lời được câu nhiều phần, như "so sánh nợ tháng 11 với tháng 12" hay "số dư của tôi và ai nợ tôi". Code quyết định tài khoản, đổi thời gian ra ngày và tính sẵn tổng, chênh lệch. Số tiền, ngày, con số hoặc tên người dùng không khớp thì app dùng câu do code viết. Kiểm tra này **không bắt được mọi lỗi ý nghĩa**, nên câu của Groq có nhãn và nút **Xem số liệu từ app**. Chuyển tiền và tạo bill vẫn cần người dùng xác nhận. Mọi người được hỏi đồng ý lại, vì trước đây app nói không gửi dữ liệu ví.
 - **Sửa khoảng có ngày chưa tới:** hỏi "từ 1/12 đến 10/12" vào ngày 1/12 không còn bị hiểu thành năm trước.
 - **Lọc đúng thời gian:** trước đây code không hiểu tháng cụ thể, nên "Thống kê tháng 12" bị bỏ bộ lọc và vẫn hiện khoản Taxi của tháng 11. Groq đã hiểu đúng đây là câu thống kê, lỗi nằm ở code lọc. Giờ code tự đọc ngày, tuần, tháng, quý, năm và khoảng từ ngày này đến ngày kia. Nếu nhận ra thời gian nhưng chưa rõ, Agent hỏi lại và không hiện số liệu. Câu trả lời luôn ghi khoảng đã lọc.
@@ -146,7 +150,7 @@ Kịch bản 1 và 2 được chạy trong `frontend/tests/acceptance.spec.ts`. 
 
 | Nhóm | Kết quả ngày 01/12/2026 |
 | --- | --- |
-| Backend (`pytest`) | **621/621 đạt** |
+| Backend (`pytest`) | **636/636 đạt** |
 | Trình duyệt (Playwright, Chromium) | **186/186 đạt** |
 | Kiểm tra kiểu TypeScript | Đạt |
 | Nâng cấp database đến bản `009` | Chạy thử trên **bản sao** database đang dùng. Dữ liệu cũ giữ nguyên |
