@@ -491,3 +491,33 @@ test('no Linh sample is left, and the debt guide uses the Taxi bill', async ({ p
   await page.screenshot({ path: info.outputPath('guide-taxi.png'), animations: 'disabled' })
   expect(seen.join('\n')).not.toMatch(/Linh|Cà phê|Vé xem phim/)
 })
+
+test('a named month shows only that month, and an unclear time is asked again', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto('/')
+  await toggleUser(page, 'Lan')
+  const lan = phone(page, 'Lan')
+  await lan.getByRole('button', { name: 'Mở Pay Agent' }).click()
+  const ask = async (text: string) => {
+    await lan.getByRole('textbox', { name: 'Nhắn Pay Agent' }).fill(text)
+    await lan.getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
+    await expect(lan.locator('.agent-turns .bubble.mine').last()).toHaveText(text)
+    await expect(lan.getByText('Đang trả lời…')).toHaveCount(0)
+    return lan.locator('.agent-reply').last()
+  }
+  // Taxi được ghi nợ 11 ngày trước. Tính tháng theo giờ Việt Nam để test đúng vào mọi ngày.
+  const month = (days: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit' })
+    .format(new Date(Date.now() - days * 86400000)).split('-')
+  const [year, saved] = month(11)
+  const [otherYear, other] = month(80)
+  const empty = await ask('Thống kê tất cả ở tháng ' + Number(other) + '/' + otherYear)
+  await expect(empty).toContainText('ghi nợ trong tháng ' + other + '/' + otherYear)
+  await expect(empty).not.toContainText('Taxi')
+  await expect(empty).not.toContainText('60.000')
+  await page.screenshot({ path: info.outputPath('month-empty.png'), animations: 'disabled' })
+  await expect(await ask('Thống kê tất cả nợ tháng ' + Number(saved) + '/' + year)).toContainText('tổng 60.000 ₫, ghi nợ trong tháng ' + saved + '/' + year)
+  const unclear = await ask('Thống kê đầu tháng')
+  await expect(unclear).toContainText('Mình chưa rõ bạn muốn xem khoảng thời gian nào')
+  await expect(unclear).not.toContainText('Taxi')
+  await page.screenshot({ path: info.outputPath('month-unclear.png'), animations: 'disabled' })
+})

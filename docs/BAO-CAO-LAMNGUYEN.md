@@ -99,10 +99,12 @@ Kịch bản 1 và 2 được chạy trong `frontend/tests/acceptance.spec.ts`. 
 | `07e1655` | Chặn chủ bill tự trả, giữ bong bóng sau khi trả, nút Thử QR gửi luôn. Agent chỉ trả lời bằng dữ liệu của người dùng máy, có thời gian, và không hiện chữ do Groq tự viết |
 | `219eff4` | Gửi link bill bằng app Tin nhắn thật, thông báo nổi trên màn hình, gợi ý chat chỉ hiện lần đầu, ghi nợ thì tên trong bill đổi theo người nhận, luôn chọn QR trước khi hiện thẻ |
 | `9c8e381` | Xóa đoạn chat mẫu với Linh và người nhận mẫu `demo-linh` |
-| Commit chứa bản báo cáo này | Xóa mọi dữ liệu mẫu còn lại của Linh, chỉ giữ bill mẫu Taxi |
+| `9b38f36` | Xóa mọi dữ liệu mẫu còn lại của Linh, chỉ giữ bill mẫu Taxi |
+| Commit chứa bản báo cáo này | Agent lọc đúng tháng và khoảng thời gian, chưa rõ thì hỏi lại |
 
 **Các phần mới nhất:**
 
+- **Lọc đúng thời gian:** trước đây code không hiểu tháng cụ thể, nên "Thống kê tháng 12" bị bỏ bộ lọc và vẫn hiện khoản Taxi của tháng 11. Groq đã hiểu đúng đây là câu thống kê, lỗi nằm ở code lọc. Giờ code tự đọc ngày, tuần, tháng, quý, năm và khoảng từ ngày này đến ngày kia. Nếu nhận ra thời gian nhưng chưa rõ, Agent hỏi lại và không hiện số liệu. Câu trả lời luôn ghi khoảng đã lọc.
 - **Xóa mọi dữ liệu mẫu của Linh:** gồm chat, người nhận QR, hai bill Cà phê và Vé xem phim, giao dịch trả cho Linh và các lượt chat Agent có tên Linh. Bản `010` xóa người nhận QR, bản `011` xóa phần còn lại ở mọi phiên. Khi xóa giao dịch, tiền được hoàn vào ví người trả để số dư khớp với lịch sử. Người dùng thật tên Linh và dữ liệu của họ không bị động tới. Phiên mới chỉ còn bill mẫu **Taxi** của Minh, và kịch bản **Thử ghi nợ** dùng bill này. Nhật ký hệ thống (`audit_log`) được giữ nguyên.
 - **Luôn chọn QR:** mọi yêu cầu chuyển tiền trong khay Agent đều quét những gì đang hiện rồi chờ bấm chọn mã, kể cả khi chỉ có một mã. Trước đây, ở màn có sẵn QR, app dùng luôn mã của màn đó dù mã đã bị cuộn khuất. Khi trả bill, thẻ và biên lai ghi rõ trả phần của ai, ví dụ "Lan (trả giúp)". Nếu mất mạng lúc chọn mã thì chỉ cần bấm lại, app vẫn nhớ câu lệnh.
 - **Nhận phần khi ghi nợ:** bill là danh sách tên tự do. Ai bấm **Ghi nợ** ở phần chưa có người nhận và chưa trả thì nhận phần đó, và tên trong bill đổi theo. Ví dụ, Hương Mai ghi nợ phần "Mai" thì máy chủ bill tự đổi thành "Hương Mai" và nhắc trả được. Hai người cùng bấm thì chỉ một người được nhận. Mỗi người chỉ nhận một phần trong một bill. Nếu bill có phần ghi đúng tên mình thì phải chọn phần đó. Trả tiền khác tên mà chưa ghi nợ vẫn là trả giúp. **Chưa có cách hủy khi nhận nhầm phần.**
@@ -141,15 +143,15 @@ Kịch bản 1 và 2 được chạy trong `frontend/tests/acceptance.spec.ts`. 
 
 | Nhóm | Kết quả ngày 01/12/2026 |
 | --- | --- |
-| Backend (`pytest`) | **458/458 đạt** |
-| Trình duyệt (Playwright, Chromium) | **181/181 đạt** |
+| Backend (`pytest`) | **531/531 đạt** |
+| Trình duyệt (Playwright, Chromium) | **182/182 đạt** |
 | Kiểm tra kiểu TypeScript | Đạt |
 | Nâng cấp database đến bản `009` | Chạy thử trên **bản sao** database đang dùng. Dữ liệu cũ giữ nguyên |
 | Nâng cấp database lên bản `011` | Chạy thử bản `011` trên **bản sao** database đang dùng: xóa 30 bill mẫu, 15 khoản ghi nợ, 1 giao dịch (hoàn 85.000 ₫) và 7 lượt chat. Bill Taxi được giữ, không có lỗi khóa ngoại. Test tự động nâng cấp từ bản `009` lên `011`, có cả người dùng thật tên Linh |
 
 **Groq thật:** test tự động không gọi Groq. Người phụ trách nhánh đã thử và xác nhận Agent hiểu đúng lệnh ở bản `2d2fde7`. Người phụ trách nhánh cũng có ảnh chụp bill 300.000 ₫ chia số tiền riêng cho ba người đã được tạo trong chat. Đây là thử thủ công, **không phải phép đo độ chính xác**.
 
-**Chưa kiểm thử:** hai prompt `chat.v6` và `split.v5` (hiểu câu hỏi chi tiết, câu nối tiếp, câu ngoài phạm vi và lập bill) và bill thu tiền một người với Groq thật, Whisper với giọng thật, mic thật, QR từ app ngân hàng thật, ảnh chụp bằng camera điện thoại, hai thiết bị thật, Google Chrome bản thường và Windows. Danh sách mã ngân hàng chưa được đối chiếu với NAPAS.
+**Chưa kiểm thử:** hai prompt `chat.v7` và `split.v5` (hiểu câu hỏi chi tiết, câu nối tiếp, câu ngoài phạm vi và lập bill) và bill thu tiền một người với Groq thật, Whisper với giọng thật, mic thật, QR từ app ngân hàng thật, ảnh chụp bằng camera điện thoại, hai thiết bị thật, Google Chrome bản thường và Windows. Danh sách mã ngân hàng chưa được đối chiếu với NAPAS.
 
 ## 6. Cách chạy
 
@@ -173,7 +175,7 @@ Xem [README](../README.md) để cài đặt và chạy. Muốn dùng Groq, xem 
 ## 8. Nhóm cần chốt
 
 - **Link bill (cần chốt trước):** bill chỉ ghi tên thì hệ thống chưa biết ai là người trả cho tới khi họ ghi nợ hoặc trả tiền, nên họ phải xem được link trước đó. Quy tắc này **mâu thuẫn với DATA-03** nếu DATA-03 chỉ cho người đã có trong bill xem. Nhóm cần chọn: ai có link cũng xem được, hay kiểm tra theo tên tài khoản? Nếu ai có link cũng xem được thì hiện thông tin gì?
-- **Nợ và thống kê:** tổng cần trả tính mọi phần chưa trả hay chỉ khoản đã ghi nợ? Hiện app dùng giờ Việt Nam, gồm hôm nay, tuần này, tháng này và tháng trước. Nhóm có đồng ý không?
+- **Nợ và thống kê:** tổng cần trả tính mọi phần chưa trả hay chỉ khoản đã ghi nợ? Hiện app dùng giờ Việt Nam. Khoản cần thu lọc theo ngày tạo bill, khoản cần trả lọc theo ngày ghi nợ. Nhóm có đồng ý không?
 - **Admin:** ai có quyền và được làm gì? Giám khảo có được dùng bảng **Người dùng** không?
 - **Ảnh màn hình:** cách ghép các hình đang hiện có đủ cho QR-01 không, hay phải chụp toàn bộ vùng màn hình?
 - **Xác nhận:** chỉ dùng nút **Xác nhận** hay thêm PIN?

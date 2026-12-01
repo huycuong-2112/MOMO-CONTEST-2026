@@ -7,32 +7,26 @@ import json
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from sqlite3 import Connection, Row
 from typing import TypeVar
 
-from ..ai.types import Missing, Order, Period, Question, QuestionKind
+from ..ai.types import Missing, Order, Question, QuestionKind
 from ..db import now_ms
 from ..repositories import accounts, bills, debts, messages, notifications, payments, users
 from ..repositories.accounts import Account
 from ..repositories.bills import Bill
 from ..textutil import fold, is_self, mentions, money, name_key, nfc, same_name
+from . import periods
+from .periods import VIETNAM, Span, UnclearPeriod
 
 MAX_LINES = 8
-VIETNAM = timezone(timedelta(hours=7))
 T = TypeVar("T")
 
 _DUE = re.compile(r"(?<!\w)(?:thời\s+hạn|đến\s+hạn|quá\s+hạn|hết\s+hạn|trễ\s+hạn|hạn\s+(?:chót|cuối|trả|thanh\s+toán|nợ)|deadline"
                   r"|(?:khi\s+nào|bao\s+giờ|ngày\s+nào)\s+(?:\S+\s+)?(?:phải|cần)\s+trả)(?!\w)")
-_PERIODS = {
-    Period.TODAY: re.compile(r"(?<!\w)hôm\s+nay(?!\w)"),
-    Period.WEEK: re.compile(r"(?<!\w)tuần\s+(?:này|nay)(?!\w)"),
-    Period.MONTH: re.compile(r"(?<!\w)tháng\s+(?:này|nay)(?!\w)"),
-    Period.LAST_MONTH: re.compile(r"(?<!\w)tháng\s+(?:trước|vừa\s+rồi|rồi)(?!\w)"),
-}
-_OTHER_PERIOD = re.compile(r"(?<!\w)(?:hôm\s+(?:qua|kia)|tuần\s+(?:trước|rồi)|tháng\s+\d{1,2}|quý|năm\s+(?:nay|ngoái|trước|\d{4})"
-                           r"|\d+\s+(?:ngày|tuần|tháng)\s+(?:qua|trước|gần)|(?:ngày\s+)?\d{1,2}/\d{1,2})(?!\w)")
-_TIME_WORD = re.compile(r"(?<!\w)(?:nay|ngày|tuần|tháng)(?!\w)")
+_TIME_WORD = re.compile(r"(?<!\w)(?:nay|hôm|ngày|tuần|tháng|quý|năm|hom|ngay|tuan|thang|quy)(?!\w)")
+_ONLY_TIME = re.compile(r"(?:ngay|tuan|thang|quy|nam|hom)\s+[\w/.-]+")  # bill tên "Tháng 12" không che mất thời gian trong câu
 _ORDERS = {
     Order.LARGEST: re.compile(r"(?:nhiều|lớn|cao)\s+nhất"), Order.SMALLEST: re.compile(r"(?:ít|nhỏ|thấp)\s+nhất"),
     Order.OLDEST: re.compile(r"(?:cũ|lâu|sớm)\s+nhất"), Order.NEWEST: re.compile(r"(?:mới|gần)\s+(?:đây\s+)?nhất"),
@@ -45,7 +39,8 @@ _GENERIC = {"bill", "hoa don", "cac bill", "cac hoa don", "khoan", "tien", "no",
 class Filter:
     people: list[str] = field(default_factory=list)
     titles: list[str] = field(default_factory=list)
-    period: Period = Period.ALL
+    span: Span | None = None  # None là mọi thời gian
+    unclear_period: bool = False
     order: Order = Order.DEFAULT
     limit: int = MAX_LINES
     missing: set[Missing] = field(default_factory=set)
@@ -82,22 +77,44 @@ def read_filter(conn: Connection, account: Account, question: Question, text: st
 
         people, titles = spoken(question.people), spoken(question.titles)
     people = [name for name in people if not is_self(name) and not same_name(name, account.name)]
-    titles = [title for title in titles if fold(title).strip() not in _GENERIC]
+    # Tên bill có thể chứa thời gian, như "Tiền nhà tháng 11". Khi đó đây là tên, không phải bộ lọc.
+    named = [title for title in _found_in(text, _known_titles(conn, account)) if not _ONLY_TIME.fullmatch(fold(title).strip())]
+    titles = [title for title in titles if fold(title).strip() not in _GENERIC
+              and (any(_matches(name, [title], [], partly=True) for name in named) or not _is_time(title))]
+    span, unclear = _read_span(question, text, earlier, named)
 
     missing = set(question.missing) if not by_rules else set()
-    # Chỉ nói thiếu hạn trả hay kỳ thời gian khi câu thật sự hỏi, không tin riêng AI.
-    missing -= {Missing.DUE_DATE, Missing.PERIOD}
+    # Chỉ nói thiếu hạn trả khi câu thật sự hỏi, không tin riêng AI.
+    missing -= {Missing.DUE_DATE}
     if _DUE.search(said):
         missing.add(Missing.DUE_DATE)
-    period = next((value for value, pattern in _PERIODS.items() if pattern.search(said)), None)
-    if not period and _OTHER_PERIOD.search(said):
-        period = Period.ALL
-        missing.add(Missing.PERIOD)
-    if not period:
-        period = question.period if any(_TIME_WORD.search(nfc(line).lower()) for line in all_said) else Period.ALL
     order = next((value for value, pattern in _ORDERS.items() if pattern.search(said)), question.order)
     limit = min(question.limit, MAX_LINES) if question.limit and question.limit > 0 else MAX_LINES
-    return Filter(people, titles, period, order, limit, missing)
+    return Filter(people, titles, span, unclear, order, limit, missing)
+
+
+def _is_time(text: str) -> bool:
+    try:
+        return periods.parse(text, now_ms()) is not None
+    except UnclearPeriod:
+        return True
+
+
+def _read_span(question: Question, text: str, earlier: Sequence[str], named: Sequence[str]) -> tuple[Span | None, bool]:
+    """Trả (khoảng thời gian, có phải hỏi lại không). Ngày luôn do code đọc từ câu của người dùng, không lấy từ AI."""
+    asked = nfc(text)
+    for title in sorted(named, key=len, reverse=True):
+        asked = re.sub(rf"(?<!\w){re.escape(nfc(title).strip())}(?!\w)", " ", asked, flags=re.IGNORECASE)
+    try:
+        span = periods.parse(asked, now_ms())
+        if span is None and question.has_period:
+            # Câu nối tiếp như "chi tiết hơn đi" dùng khoảng thời gian ở câu gần nhất có nói tới.
+            span = next((found for line in reversed(earlier) if (found := periods.parse(line, now_ms()))), None)
+            if span is None and _TIME_WORD.search(asked.lower()):
+                return None, True  # AI thấy có thời gian nhưng code chưa đọc được
+    except UnclearPeriod:
+        return None, True
+    return (None if span is periods.EVERYTHING else span), False
 
 
 _PRIVATE = (r"(?:số\s+dư|ví|tài\s+khoản|thông\s+tin|hồ\s+sơ|số\s+điện\s+thoại|sđt|email|stk|lịch\s+sử|giao\s+dịch|thống\s+kê|thông\s+báo)"
@@ -138,27 +155,8 @@ def _when(ms: int) -> str:
     return f"{moment:%d/%m/%Y %H:%M} ({f'{days} ngày trước' if days > 0 else 'hôm nay'})"
 
 
-def _range(period: Period) -> tuple[int, int, str]:
-    """Trả (từ, đến trước, cách gọi)."""
-    today = _local(now_ms()).replace(hour=0, minute=0, second=0, microsecond=0)
-    month = today.replace(day=1)
-    next_month = (month + timedelta(days=32)).replace(day=1)
-    previous = (month - timedelta(days=1)).replace(day=1)
-    monday = today - timedelta(days=today.weekday())
-    start, end, label = {
-        Period.TODAY: (today, today + timedelta(days=1), f"hôm nay ({today:%d/%m/%Y})"),
-        Period.WEEK: (monday, monday + timedelta(days=7), f"tuần này (từ {monday:%d/%m/%Y})"),
-        Period.MONTH: (month, next_month, f"tháng này ({month:%m/%Y})"),
-        Period.LAST_MONTH: (previous, month, f"tháng trước ({previous:%m/%Y})"),
-    }[period]
-    return int(start.timestamp() * 1000), int(end.timestamp() * 1000), label
-
-
 def _in_period(ms: int, wanted: Filter) -> bool:
-    if wanted.period == Period.ALL:
-        return True
-    start, end, _ = _range(wanted.period)
-    return start <= ms < end
+    return wanted.span is None or wanted.span.contains(ms)
 
 
 # ---- Lọc và viết danh sách
@@ -189,11 +187,11 @@ def _sort(items: list[T], wanted: Filter, amount: Callable[[T], int], at: Callab
     return sorted(items, key=key, reverse=order in (Order.LARGEST, Order.NEWEST))
 
 
-def _scope(wanted: Filter, person: str = "của") -> str:
+def _scope(wanted: Filter, person: str = "của", when: str = "tạo bill") -> str:
     """Nhắc lại bộ lọc để người hỏi biết câu trả lời tính những gì."""
     return ((f" {person} {', '.join(wanted.people)}" if wanted.people else "")
             + (f" trong bill {', '.join(wanted.titles)}" if wanted.titles else "")
-            + (f", {_range(wanted.period)[2]}" if wanted.period != Period.ALL else ""))
+            + (f", {when} trong {wanted.span.label}" if wanted.span else ""))
 
 
 def _lines(lines: list[str], limit: int) -> str:
@@ -234,11 +232,11 @@ def owed(conn: Connection, account: Account, wanted: Filter) -> str:
         [f"{row['title']}: {money(row['remaining'])} cho {row['owner']}\n   – bill tạo {_when(row['created_at'])}"
          + (f", được nhắc {row['reminders']} lần" if row["reminders"] else "") for row in unsaved], MAX_LINES) if unsaved else ""
     if not saved:
-        return (f"Mình không thấy khoản đã ghi nợ nào{_scope(wanted, 'với')}." if _scope(wanted, "với")
+        return (f"Mình không thấy khoản cần trả nào{_scope(wanted, 'với', 'ghi nợ')}." if _scope(wanted, "với")
                 else "Hiện chưa có khoản nào cần trả.") + extra
     saved = _sort(saved, wanted, lambda debt: debt.amount, lambda debt: debt.saved_at, Order.NEWEST)
     recipients = list(dict.fromkeys(debt.recipient for debt in saved))
-    scope = _scope(Filter(titles=wanted.titles, period=wanted.period))
+    scope = _scope(Filter(titles=wanted.titles, span=wanted.span), when="ghi nợ")
     return f"Bạn cần trả {', '.join(recipients)}, tổng {money(sum(debt.amount for debt in saved))}{scope}:" + _lines([
         f"{debt.title}: {money(debt.amount)} cho {debt.recipient}\n   – ghi nợ {_when(debt.saved_at)}"
         + (f", được nhắc {debt.reminders} lần" if debt.reminders else "")
@@ -274,18 +272,18 @@ def my_messages(conn: Connection, account: Account, wanted: Filter) -> str:
     if not wanted.people:
         chats = [chat for chat in chats if _in_period(chat["created_at"], wanted)]
         if not chats:
-            return f"Mình không thấy cuộc trò chuyện nào{_scope(Filter(period=wanted.period))}."
-        return f"Bạn có {len(chats)} cuộc trò chuyện{_scope(Filter(period=wanted.period))}. Tin mới nhất:" + _lines([
+            return f"Mình không thấy cuộc trò chuyện nào{_scope(Filter(span=wanted.span), when='có tin mới nhất')}."
+        return f"Bạn có {len(chats)} cuộc trò chuyện{_scope(Filter(span=wanted.span), when='có tin mới nhất')}. Tin mới nhất:" + _lines([
             f"{chat['name']}: {'Bạn: ' if chat['sender_id'] == account.id else ''}{_short(chat['text'])}\n   – {_when(chat['created_at'])}"
             + (f", {chat['unread']} tin chưa đọc" if chat["unread"] else "") for chat in chats], wanted.limit)
     known = [chat["name"] for chat in chats]
     found = [(chat["name"], row) for chat in chats if _matches(chat["name"], wanted.people, known)
              for row in messages.between(conn, account.id, chat["other_id"], -1) if _in_period(row["created_at"], wanted)]
-    only = Filter(people=wanted.people, period=wanted.period)
+    only = Filter(people=wanted.people, span=wanted.span)
     if not found:
-        return f"Mình không thấy tin nhắn nào giữa bạn và {', '.join(wanted.people)}{_scope(Filter(period=wanted.period))}."
+        return f"Mình không thấy tin nhắn nào giữa bạn và {', '.join(wanted.people)}{_scope(Filter(span=wanted.span), when='gửi')}."
     found.sort(key=lambda item: item[1]["id"], reverse=wanted.order != Order.OLDEST)
-    return f"Có {len(found)} tin nhắn{_scope(only, 'giữa bạn và')}:" + _lines([
+    return f"Có {len(found)} tin nhắn{_scope(only, 'giữa bạn và', 'gửi')}:" + _lines([
         f"{'Bạn gửi ' + name if row['sender_id'] == account.id else name}: {_short(row['text'])}{' (kèm mã QR)' if row['qr'] and row['text'] else ''}"
         f"\n   – {_when(row['created_at'])}" for name, row in found], min(wanted.limit, 5))
 
@@ -298,9 +296,9 @@ def _short(text: str) -> str:
 def my_notices(conn: Connection, account: Account, wanted: Filter) -> str:
     rows = _pick(notifications.list_for(conn, account.id), wanted, lambda row: row["owner"], lambda row: row["title"], lambda row: row["created_at"])
     if not rows:
-        return f"Mình không thấy thông báo nào{_scope(wanted, 'từ')}." if _scope(wanted, "từ") else "Bạn chưa có thông báo nào."
+        return f"Mình không thấy thông báo nào{_scope(wanted, 'từ', 'nhận')}." if _scope(wanted, "từ") else "Bạn chưa có thông báo nào."
     rows = _sort(rows, wanted, lambda row: row["remaining"], lambda row: row["created_at"], Order.NEWEST)
-    return f"{len(rows)} thông báo gần nhất của bạn{_scope(wanted, 'từ')}:" + _lines([
+    return f"{len(rows)} thông báo gần nhất của bạn{_scope(wanted, 'từ', 'nhận')}:" + _lines([
         f"{row['owner']} {'nhắc bạn trả' if row['kind'] == 'reminder' else 'gửi bill'} {row['title']}: "
         + ("đã thanh toán" if row["status"] in ("paid", "overpaid") else f"còn {money(row['remaining'])}")
         + f"\n   – {_when(row['created_at'])}" + ("" if row["read_at"] else ", chưa đọc") for row in rows], wanted.limit)
@@ -319,7 +317,7 @@ def my_bills(conn: Connection, account: Account, wanted: Filter) -> str:
     found = bills.created_by(conn, account.id)
     if wanted.people:
         found = [bill for bill in found if any(_matches(share.name, wanted.people, [item.name for item in bill.shares]) for share in bill.shares)]
-    found = _pick(found, Filter(titles=wanted.titles, period=wanted.period), lambda bill: bill.owner, lambda bill: bill.title, lambda bill: bill.created_at)
+    found = _pick(found, Filter(titles=wanted.titles, span=wanted.span), lambda bill: bill.owner, lambda bill: bill.title, lambda bill: bill.created_at)
     if not found:
         return f"Mình không thấy bill nào do bạn tạo{_scope(wanted, 'có')}." if _scope(wanted, "có") else "Bạn chưa tạo bill nào."
     found = _sort(found, wanted, lambda bill: bill.total, lambda bill: bill.created_at, Order.NEWEST)
@@ -341,10 +339,17 @@ def my_bills(conn: Connection, account: Account, wanted: Filter) -> str:
     return f"Bạn đã tạo {len(found)} bill{_scope(wanted, 'có')}:" + _lines(lines, wanted.limit)
 
 
-def find_bills(conn: Connection, account: Account, titles: Sequence[str]) -> list[Bill]:
-    """Các bill do người hỏi tạo có tên được nêu, bill mới đứng cuối."""
-    created = bills.created_by(conn, account.id)
-    return [bill for bill in created if _matches(bill.title, titles, [item.title for item in created], partly=True)]
+def find_bills(conn: Connection, account: Account, wanted: Filter) -> list[Bill]:
+    """Các bill do người hỏi tạo, đúng tên và thời gian được nêu. Bill mới đứng cuối."""
+    created = [bill for bill in bills.created_by(conn, account.id) if _in_period(bill.created_at, wanted)]
+    if not wanted.titles:
+        return created
+    return [bill for bill in created if _matches(bill.title, wanted.titles, [item.title for item in created], partly=True)]
+
+
+def no_bill(wanted: Filter) -> str:
+    return (f"Mình không thấy bill nào do bạn tạo{_scope(Filter(titles=wanted.titles, span=wanted.span)).replace(' trong bill', ' có tên', 1)}."
+            if wanted.titles or wanted.span else "Bạn chưa có bill vừa tạo.")
 
 
 def same_title(found: Sequence[Bill]) -> str:
@@ -370,19 +375,19 @@ def _counterparty(row: Row, account: Account) -> str | None:
 def history(conn: Connection, account: Account, wanted: Filter) -> str:
     rows = _transactions(conn, account, wanted)
     if not rows:
-        return f"Mình không thấy giao dịch nào{_scope(wanted, 'với')}." if _scope(wanted, "với") else "Bạn chưa có giao dịch nào."
+        return f"Mình không thấy giao dịch nào{_scope(wanted, 'với', 'thực hiện')}." if _scope(wanted, "với") else "Bạn chưa có giao dịch nào."
     rows = _sort(rows, wanted, lambda row: row["amount"], lambda row: row["created_at"], Order.NEWEST)
     lines = []
     for row in rows:
         sent, who = row["payer_account_id"] == account.id, _counterparty(row, account)
         lines.append(f"{'−' if sent else '+'}{money(row['amount'])}: {row['memo'] or row['content']}"
                      + (f", {'đến' if sent else 'từ'} {who}" if who else "") + f"\n   – {_when(row['created_at'])}")
-    return f"Bạn có {len(rows)} giao dịch{_scope(wanted, 'với')}:" + _lines(lines, min(wanted.limit, 5))
+    return f"Bạn có {len(rows)} giao dịch{_scope(wanted, 'với', 'thực hiện')}:" + _lines(lines, min(wanted.limit, 5))
 
 
 def cashflow(conn: Connection, account: Account, wanted: Filter) -> str:
     rows = _transactions(conn, account, wanted)
-    scope = _scope(wanted, "với") + (" từ trước đến nay" if wanted.period == Period.ALL else "")
+    scope = _scope(wanted, "với", "thực hiện") + (" từ trước đến nay" if not wanted.span else "")
     if not rows:
         return f"Mình không thấy giao dịch thành công nào{scope}."
     sent = [row["amount"] for row in rows if row["payer_account_id"] == account.id]
@@ -408,14 +413,22 @@ _WRITERS = {
 }
 _NOTES = {
     Missing.DUE_DATE: "App không lưu hạn trả nên mình không có thời hạn của các khoản này.",
-    Missing.PERIOD: "Mình chỉ lọc được theo hôm nay, tuần này, tháng này và tháng trước. Kết quả trên gồm mọi thời gian.",
     Missing.OTHER: "Câu hỏi có phần mà app không có dữ liệu, nên mình không trả lời phần đó.",
 }
+
+
+UNCLEAR_PERIOD = ("Mình chưa rõ bạn muốn xem khoảng thời gian nào, nên chưa hiện số liệu để tránh nhầm. "
+                  "Bạn có thể nói rõ hơn, ví dụ \"tháng 12\", \"tháng 11/2026\", \"tuần trước\", \"7 ngày qua\" "
+                  "hoặc \"từ tháng 10 đến tháng 12\".")
 
 
 def write(conn: Connection, account: Account, kind: QuestionKind, wanted: Filter) -> str:
     if kind == QuestionKind.BALANCE:
         answer = balance(conn, account)
+        if wanted.unclear_period or wanted.span and not wanted.span.contains(now_ms()):
+            answer = "App không lưu số dư của các ngày trước, chỉ có số dư hiện tại. " + answer
+    elif wanted.unclear_period and kind != QuestionKind.PROFILE:
+        answer = UNCLEAR_PERIOD
     elif kind == QuestionKind.PROFILE:
         answer = my_profile(conn, account)
     else:

@@ -112,14 +112,6 @@ class Topic(StrEnum):
     UNCLEAR = "unclear"
 
 
-class Period(StrEnum):
-    ALL = "all"
-    TODAY = "today"
-    WEEK = "week"
-    MONTH = "month"
-    LAST_MONTH = "last_month"
-
-
 class Order(StrEnum):
     DEFAULT = "default"
     NEWEST = "newest"
@@ -132,7 +124,6 @@ class Missing(StrEnum):
     """Phần được hỏi mà app không có, để câu trả lời nói rõ."""
 
     DUE_DATE = "due_date"
-    PERIOD = "period"
     OTHER = "other"
 
 
@@ -151,7 +142,8 @@ class Question(AgentResult):
     # Tên người và tên bill trong câu, chỉ dùng để lọc dữ liệu của chính người hỏi.
     people: list[Name] = Field(default_factory=list, max_length=20)
     titles: list[Name] = Field(default_factory=list, max_length=20)
-    period: Period = Period.ALL
+    # Câu có tính trong một khoảng thời gian không, kể cả khoảng đã nói ở câu trước. Code tự đọc ngày từ câu gốc.
+    has_period: StrictBool = False
     order: Order = Order.DEFAULT
     limit: StrictInt | None = None
     missing: list[Missing] = Field(default_factory=list, max_length=10)

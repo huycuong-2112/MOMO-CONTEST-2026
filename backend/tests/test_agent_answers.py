@@ -8,6 +8,7 @@ from conftest import BILL_QR, dinner, open_phones
 from src.ai.types import Question, QuestionKind, Topic
 from src.services import wallet_answers
 from src.services.help_answers import ANSWERS
+from src.services.periods import VIETNAM
 
 DAY = 86_400_000
 
@@ -47,26 +48,90 @@ def test_shares_that_are_not_saved_as_debts_are_listed_separately(payer):
     assert "Ăn kem: 85.000 ₫ cho Hoa" in unsaved and "được nhắc 3 lần" in unsaved
 
 
-def test_periods_limit_the_answer_and_unknown_periods_are_explained(owner, settings):
+@pytest.fixture
+def december(monkeypatch):
+    """Hôm nay là 01/12/2026, như lúc gặp lỗi. Phải có trước owner và payer để dữ liệu mẫu cũng dùng ngày này."""
+    now = int(datetime(2026, 12, 1, 20, 30, tzinfo=VIETNAM).timestamp() * 1000)
+    for module in ("src.db", "src.services.sessions", "src.services.wallet_answers", "src.repositories.bills", "src.services.debts",
+                   "src.repositories.payments", "src.repositories.accounts"):
+        monkeypatch.setattr(f"{module}.now_ms", lambda: now, raising=False)
+    return now
+
+
+@pytest.mark.real_seed
+def test_a_named_month_never_shows_other_months(december, payer):
+    """Đúng các câu trong lỗi: Taxi được ghi nợ ngày 20/11, nên không thuộc tháng 12."""
+    for text in ("Thống kê tất cả ở tháng 12", "Thống kê tháng 12/2026", "Thống kê tất cả ở tháng này"):
+        reply = ask(payer, text)["reply"]
+        assert "Taxi" not in reply and "60.000" not in reply and "20/11" not in reply, text
+        assert "ghi nợ trong tháng 12/2026" in reply and "tạo bill trong tháng 12/2026" in reply
+    for text in ("Thống kê tất cả nợ tháng 11", "Thống kê tất cả nợ tháng trước", "Tôi nợ ai từ 15/11 đến 25/11?"):
+        reply = ask(payer, text)["reply"]
+        assert "Bạn cần trả Minh, tổng 60.000 ₫, ghi nợ trong " in reply and "ghi nợ 20/11/2026" in reply, text
+    assert "Taxi" in ask(payer, "Thống kê")["reply"] and "Taxi" in ask(payer, "Thống kê từ trước đến nay")["reply"]
+
+
+@pytest.mark.parametrize("text", [
+    "Thống kê đầu tháng 12", "Tôi nợ ai, trừ tháng 11", "Thống kê tháng 13", "So sánh thống kê tháng 11 với tháng 12", "Ai nợ tôi theo từng tháng?",
+    "Lịch sử giao dịch tháng 10 và 11", "xem tin nhắn cuối tuần", "Liệt kê các bill tháng 13", "Lấy link bill đầu tháng", "có thông báo nào dạo này",
+])
+def test_an_unclear_period_is_asked_again_without_any_data(owner, payer, text):
+    owner.create_bill(dinner())
+    for phone in (owner, payer):
+        answer = ask(phone, text)
+        assert answer["reply"] == wallet_answers.UNCLEAR_PERIOD and "link" not in answer
+
+
+def test_periods_apply_to_every_kind_of_answer(owner, payer, settings):
     owner.create_bill(dinner())
     owner.create_bill(dinner(title="Bill cũ"), key="key-87654321")
     move_bills(settings, "Bill cũ", 70)
-    today = ask(owner, "Hôm nay ai nợ tôi?")["reply"]
-    assert "240.000 ₫, hôm nay (" in today and "Bill cũ" not in today
-    other = ask(owner, "Hôm qua ai nợ tôi?")["reply"]
-    assert "480.000 ₫" in other and "Kết quả trên gồm mọi thời gian." in other
+    for text in ("Hôm nay ai nợ tôi?", "Liệt kê các bill hôm nay"):
+        reply = ask(owner, text)["reply"]
+        assert "Ăn tối" in reply and "Bill cũ" not in reply and "tạo bill trong ngày " in reply
+    assert ask(owner, "Lấy link bill hôm nay")["reply"].endswith("Ăn tối")
+    assert ask(owner, "Lấy link bill hôm qua")["reply"].startswith("Mình không thấy bill nào do bạn tạo, tạo bill trong ngày ")
+    for text in ("Lịch sử giao dịch hôm qua", "Thống kê chuyển tiền hôm qua", "xem tin nhắn hôm qua", "có thông báo nào hôm qua",
+                 "tôi tham gia bill nào hôm qua", "Hôm qua tôi nợ ai?"):
+        assert ask(payer, text)["reply"].startswith("Mình không thấy "), text
+    # App không lưu số dư cũ, nên không được coi số dư hiện tại là số dư hôm qua.
+    assert ask(owner, "Số dư của tôi hôm qua")["reply"].startswith("App không lưu số dư của các ngày trước")
+    assert ask(owner, "Số dư của tôi hôm nay")["reply"].startswith("Số dư ví của Mai")
 
 
-@pytest.mark.parametrize(("now", "period", "first", "last"), [
-    ("2026-12-01T00:30", "month", "2026-12-01", "2026-12-31"), ("2026-12-31T23:30", "last_month", "2026-11-01", "2026-11-30"),
-    ("2027-01-15T12:00", "last_month", "2026-12-01", "2026-12-31"), ("2026-12-06T23:59", "week", "2026-11-30", "2026-12-06"),
-])
-def test_periods_use_vietnam_time(monkeypatch, now, period, first, last):
-    moment = datetime.fromisoformat(now).replace(tzinfo=wallet_answers.VIETNAM)
-    monkeypatch.setattr(wallet_answers, "now_ms", lambda: int(moment.timestamp() * 1000))
-    start, end, _ = wallet_answers._range(wallet_answers.Period(period))
-    assert (f"{wallet_answers._local(start):%Y-%m-%d %H:%M}", f"{wallet_answers._local(end - 1):%Y-%m-%d %H:%M}") == (
-        f"{first} 00:00", f"{last} 23:59")
+def test_a_period_inside_a_bill_title_is_a_title(owner, settings):
+    owner.create_bill(dinner(title="Tiền nhà tháng 1"))
+    owner.create_bill(dinner(title="Tháng 1"), key="key-87654321")
+    reply = ask(owner, "bill Tiền nhà tháng 1 ai chưa trả")["reply"]
+    assert "Tiền nhà tháng 1: 360.000 ₫" in reply and "tạo bill trong" not in reply
+    # Bill chỉ tên là "Tháng 1" thì câu hỏi về tháng 1 vẫn được lọc theo thời gian.
+    move_bills(settings, "Tháng 1", 800)
+    move_bills(settings, "Tiền nhà tháng 1", 800)
+    assert "tạo bill trong tháng 01/" in ask(owner, "Thống kê tháng 1")["reply"]
+    assert "360.000" not in ask(owner, "Thống kê tháng 1")["reply"]
+
+
+def test_follow_up_questions_keep_the_period_but_never_use_dates_from_the_ai(december, owner, make_client):
+    provider = Fooled()
+    client = make_client(provider)
+    owner.create_bill(dinner())  # tạo ngày 01/12/2026
+
+    def asked(text, *earlier, **question):
+        provider.question = Question(kind="receivables", **question).model_dump()
+        history = [item for line in earlier for item in (
+            {"role": "user", "text": line}, {"role": "assistant", "text": "App đã trả lời bằng dữ liệu trong ví."})]
+        return client.post("/api/v1/agent/messages", json={"text": text, "history": history},
+                           headers={"Authorization": f"Bearer {owner.token}", "X-AI-Consent": "external"}).json()["reply"]
+
+    assert "tháng 11/2026" in asked("chi tiết hơn đi", "Ai nợ tôi tháng 11?", has_period=True)
+    assert "240.000 ₫, tạo bill trong tháng 12/2026" in asked("còn tháng 12?", "Ai nợ tôi tháng 11?", has_period=True)
+    assert "tháng 10/2026" in asked("chi tiết hơn", "tháng 11 ai nợ tôi", "tháng 10 ai nợ tôi", has_period=True)  # câu gần nhất
+    assert "240.000 ₫:" in asked("Ai nợ tôi?", "Ai nợ tôi tháng 11?")  # câu hỏi mới, không có thời gian
+    # AI sót thời gian, coi thời gian là tên bill, hoặc tự nghĩ ra thời gian.
+    assert "tháng 11/2026" in asked("Ai nợ tôi tháng 11?")
+    assert "240.000 ₫, tạo bill trong tháng 12/2026" in asked("Ai nợ tôi tháng 12?", titles=["tháng 12"])
+    assert "240.000 ₫:" in asked("Ai nợ tôi?", has_period=True)
+    assert asked("ai nợ tôi mấy tuần đổ lại", has_period=True) == wallet_answers.UNCLEAR_PERIOD
 
 
 def test_cashflow_counts_every_transaction_in_the_period(payer, settings):
@@ -75,7 +140,7 @@ def test_cashflow_counts_every_transaction_in_the_period(payer, settings):
         payer.post("/me/top-ups", {"amount": 1_000}, headers={"Idempotency-Key": f"top-up-key-{index:04}"})
     payer.confirm(payer.prepare(BILL_QR).json()["paymentId"])
     reply = ask(payer, "Thống kê chuyển tiền trong tháng này")["reply"]
-    assert "tháng này (" in reply and "Tiền vào: 105.000 ₫ (105 giao dịch" in reply
+    assert "thực hiện trong tháng " in reply and "Tiền vào: 105.000 ₫ (105 giao dịch" in reply
     assert "Tiền ra: 85.000 ₫ (1 giao dịch)" in reply and "Tổng: 106 giao dịch" in reply
     assert ask(payer, "Giao dịch gần đây")["reply"].startswith("Bạn có 106 giao dịch:\n• −85.000 ₫: Ăn kem, đến Hoa\n   – ")
     with sqlite3.connect(settings.db_path) as conn:

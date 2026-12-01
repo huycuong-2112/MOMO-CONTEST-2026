@@ -197,7 +197,7 @@ def test_groq_filters_use_only_names_and_titles_the_user_said(make_client):
     earlier = [{"role": "user", "text": "Lan nợ mình bao nhiêu?"}, {"role": "assistant", "text": "App đã trả lời bằng dữ liệu trong ví."}]
     assert "Minh:" not in ask("chi tiết hơn đi", people=["Lan"], history=earlier)
     assert ask("An nợ mình không?", people=["An"]) == "Mình không thấy khoản cần thu nào của An."
-    assert "480.000 ₫" in ask("ai đang nợ tui", people=["Lan"], titles=["Ăn tối"], period="last_month")  # AI tự thêm bộ lọc
+    assert "480.000 ₫" in ask("ai đang nợ tui", people=["Lan"], titles=["Ăn tối"], has_period=True)  # AI tự thêm bộ lọc
     largest = ask("ai nợ nhiều nhất", order="largest", limit=1)
     assert largest.count("•") == 1 and "Và 1 mục khác." in largest
 
@@ -408,7 +408,7 @@ def test_check_reports_success_wrong_answers_and_errors(capsys):
         people = [{"name": who, "weight": 2 if who == "Minh" else 1} for who in ("Mai", "Lan", "Minh")]
         text = json.loads(request.content)["messages"][-1]["content"]
         return reply({
-            "chat": {"kind": "other"} if "Chào" in text else {"kind": "debts"} if "cần trả" in text else {
+            "chat": {"kind": "other"} if "Chào" in text else {"kind": "stats", "has_period": True} if "tháng 12" in text else {"kind": "debts"} if "cần trả" in text else {
                 "kind": "other", "topic": "out_of_scope"} if "Thời tiết" in text else {"kind": "other", "topic": "other_account"} if "của An" in text else {
                 "kind": "create_bill" if text == setup_groq.BILL else "transfer" if "bank" in text else "read_qr" if "cái mã" in text else "receivables"},
             "payment": {"wants_transfer": True, "amount": 85_000},
@@ -417,11 +417,11 @@ def test_check_reports_success_wrong_answers_and_errors(capsys):
         }[name])
 
     assert setup_groq.check(provider(answer)) is True
-    assert capsys.readouterr().out.count("✓") == 14
+    assert capsys.readouterr().out.count("✓") == 15
     assert setup_groq.check(provider(lambda _: reply({"kind": "other"}))) is False
     assert "chưa đúng mong đợi" in capsys.readouterr().out
     assert setup_groq.check(provider(lambda _: httpx.Response(401))) is False
-    assert capsys.readouterr().out.count("Key sai hoặc đã bị xóa") == 14
+    assert capsys.readouterr().out.count("Key sai hoặc đã bị xóa") == 15
 
 
 def test_bill_names_made_up_by_groq_are_replaced(make_client):

@@ -92,6 +92,7 @@ def check(provider: GroqProvider) -> bool:
         ("Trò chuyện", "Chào bạn, bạn giúp được gì cho mình?", lambda text: asks(text).kind == "other"),
         ("Hỏi thời gian khoản cần thu", "Liệt kê thời gian các khoản cần thu", lambda text: asks(text).kind == "receivables"),
         ("Hỏi khoản cần trả", "Thống kê số tiền cần trả và thời hạn", lambda text: asks(text).kind == "debts"),
+        ("Thống kê một tháng cụ thể", "Thống kê tất cả ở tháng 12", lambda text: (found := asks(text)).kind == "stats" and found.has_period),
         ("Từ chối câu ngoài app", "Thời tiết Hà Nội hôm nay thế nào?", lambda text: asks(text).topic == "out_of_scope"),
         ("Từ chối dữ liệu người khác", "Số dư ví của An là bao nhiêu?", lambda text: asks(text).topic == "other_account"),
         ("Dùng được Whisper (chưa thử giọng thật)", "", lambda _: isinstance(provider.transcribe(silence(), "audio/wav"), str)),
@@ -136,7 +137,7 @@ def main() -> int:
     if key and settings.agent_api_key != key:
         print("Biến môi trường AGENT_API_KEY đang ghi đè key vừa lưu. Hãy bỏ biến này rồi chạy lại.")
         return 1
-    print(f"Đang gọi thử {provider.model} bằng 13 câu mẫu và một giây im lặng…")
+    print(f"Đang gọi thử {provider.model} bằng 14 câu mẫu và một giây im lặng…")
     try:
         passed = check(provider)
     finally:

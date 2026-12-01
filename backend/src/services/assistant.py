@@ -6,7 +6,7 @@ from ..ai.providers.rules import one_side
 from ..ai.types import QuestionKind, Topic
 from ..db import Database
 from ..errors import AppError
-from ..repositories import accounts, bills
+from ..repositories import accounts
 from ..repositories.accounts import Account
 from ..schemas.api import AgentMessageIn, AgentMessageOut, AgentSplitIn, AgentSplitOut, DraftPerson
 from ..textutil import SELF_WORDS, fold, is_self, leaves_out, mentions, money, name_key, nfc, same_name
@@ -143,17 +143,18 @@ def answer(db: Database, agent: Agent, account: Account, body: AgentMessageIn) -
         earlier = [turn.text for turn in body.history if turn.role == "user"]
         wanted = wallet_answers.read_filter(conn, account, question, body.text, earlier, provider == agent.rules.name)
         if kind == QuestionKind.BILL_LINK:
-            created = bills.created_by(conn, account.id)
-            found = wallet_answers.find_bills(conn, account, wanted.titles) if wanted.titles else created[-1:]
-            if len(found) > 1:
+            found = wallet_answers.find_bills(conn, account, wanted)
+            if not wanted.titles and not wanted.span:
+                found = found[-1:]
+            if wanted.unclear_period:
+                reply = wallet_answers.UNCLEAR_PERIOD
+            elif len(found) > 1:
                 reply = wallet_answers.same_title(found)
             elif found:
                 link = share_path(found[0].id)
                 reply = "Đây là link bill của bạn. " + found[0].title
-            elif wanted.titles:
-                reply = f"Mình không thấy bill nào do bạn tạo có tên {', '.join(wanted.titles)}."
             else:
-                reply = "Bạn chưa có bill vừa tạo."
+                reply = wallet_answers.no_bill(wanted)
         elif kind == QuestionKind.READ_QR:
             reply = "Mình chưa thấy mã QR trên màn hình này. Bạn mở màn hình có mã QR rồi gọi mình lại nhé."
         elif kind == QuestionKind.CREATE_BILL:

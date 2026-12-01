@@ -9,7 +9,7 @@ from typing import Any
 import httpx
 
 from ...config import Settings
-from ..types import ChatTurn, Missing, Order, Period, QuestionKind, Topic
+from ..types import ChatTurn, Missing, Order, QuestionKind, Topic
 from .base import ProviderError, load_prompt
 
 # Địa chỉ cố định để API key không bị gửi nhầm sang máy chủ khác.
@@ -43,7 +43,7 @@ SPLIT = _object(
 )
 # Không có trường chữ tự do nào để viết câu trả lời. people và titles chỉ được dùng khi có trong câu người dùng nói.
 QUESTION = _object(
-    kind=_choice(QuestionKind), topic=_choice(Topic), people=_array(_TEXT), titles=_array(_TEXT), period=_choice(Period),
+    kind=_choice(QuestionKind), topic=_choice(Topic), people=_array(_TEXT), titles=_array(_TEXT), has_period={"type": "boolean"},
     order=_choice(Order), limit={"type": ["integer", "null"]}, missing=_array(_choice(Missing)),
 )
 
@@ -113,4 +113,4 @@ class GroqProvider:
         return self._complete("split.v5", SPLIT, text)
 
     def parse_question(self, text: str, history: Sequence[ChatTurn] = ()) -> dict[str, Any]:
-        return self._complete("chat.v6", QUESTION, text, history)
+        return self._complete("chat.v7", QUESTION, text, history)
