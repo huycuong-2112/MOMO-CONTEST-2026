@@ -49,7 +49,7 @@ test('handover scenarios 1 and 2 end with the expected balances', async ({ page,
   // Kịch bản 1: An gửi QR 85.000 ₫, Bình chuẩn bị rồi duyệt.
   // Khung chat chỉ có nút gửi, nên An lấy ảnh QR ở màn Nhận tiền rồi thả vào chat.
   await toggleUser(page, 'An')
-  await phone(page, 'An').getByRole('button', { name: 'Pay Agent', exact: true }).click()
+  await phone(page, 'An').getByRole('button', { name: 'MoCare', exact: true }).click()
   await phone(page, 'An').getByRole('button', { name: 'Nhận tiền' }).click()
   const source = await phone(page, 'An').getByAltText('QR nhận tiền của An').getAttribute('src')
   const an = await openChat(page, 'An', 'Bình')

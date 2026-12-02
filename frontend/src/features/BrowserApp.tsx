@@ -13,7 +13,7 @@ export function BrowserFrame({ address, open, children }: { address: string; ope
     const text = value.trim()
     setTyped(text)
     if (!text) return setError('Dán link bill vào ô địa chỉ.')
-    if (!billIdIn(text)) return setError('Trình duyệt demo chỉ mở link bill của Pay Agent. Link khác không được mở.')
+    if (!billIdIn(text)) return setError('Trình duyệt demo chỉ mở link bill của MoCare. Link khác không được mở.')
     setError(''); open(text)
   }
   async function paste() {
@@ -35,7 +35,7 @@ export function BrowserFrame({ address, open, children }: { address: string; ope
 }
 
 export function WebHeader() {
-  return <header><Icon name="brand"/><b>Pay Agent</b><small>Hóa đơn</small></header>
+  return <header><img className="icon" src="/brand/mocare-symbol-small.svg" alt=""/><b>MoCare</b><small>Hóa đơn</small></header>
 }
 
 type Props = {

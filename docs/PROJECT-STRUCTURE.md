@@ -1,6 +1,6 @@
-# Cấu trúc dự án Pay Agent
+# Cấu trúc dự án MoCare
 
-Pay Agent là một repo chứa frontend và backend. Agent chạy trong backend cùng với nghiệp vụ hóa đơn, khoản cần trả và giao dịch giả lập. Cấu trúc bên dưới lấy bố cục full-stack làm nền rồi bổ sung chỗ cho prompt, kết nối mô hình và đánh giá Agent.
+MoCare là một repo chứa frontend và backend. Trợ lý Pay Agent chạy trong backend cùng với nghiệp vụ hóa đơn, khoản cần trả và giao dịch giả lập. Cấu trúc bên dưới lấy bố cục full-stack làm nền rồi bổ sung chỗ cho prompt, kết nối mô hình và đánh giá Agent.
 
 ## Cây thư mục
 
@@ -41,7 +41,7 @@ MOMO-CONTEST-2026/
 
 `frontend/src/routes/` là chỗ dự kiến cho các điểm vào màn hình. Tên và vị trí thư mục định tuyến sẽ theo framework khi nhóm khởi tạo frontend. Mỗi bên đặt tệp phụ thuộc và cấu hình ở gốc `frontend/` hoặc `backend/`. Những thư mục trống dùng `.gitkeep`.
 
-## Cách bố trí code Pay Agent
+## Cách bố trí code MoCare
 
 | Phần | Đặt nội dung gì ở đây |
 | --- | --- |
@@ -63,7 +63,7 @@ Bộ đánh giá AI kiểm tra các tình huống như câu có đủ người n
 - Dùng `flow.html` của nhóm để đối chiếu luồng hệ thống và [prototype Figma](https://www.figma.com/proto/60FhU9wo9tetg0vLQuo0x6/Pay-Agent?page-id=0%3A1&node-id=2-374&starting-point-node-id=2%3A374&scaling=contain) để đối chiếu màn hình.
 - Bố cục frontend và backend tham khảo một mẫu full-stack chính thức có mã ứng dụng, tài nguyên tĩnh, bộ kiểm thử và migration. [FastAPI Full Stack Template · Frontend](https://github.com/fastapi/full-stack-fastapi-template/blob/master/frontend/README.md) · [FastAPI Full Stack Template · Backend](https://github.com/fastapi/full-stack-fastapi-template/blob/master/backend/README.md)
 - Phần AI tham khảo việc đặt cấu hình mô hình trong module AI của một ứng dụng thật. [Vercel Chatbot](https://github.com/vercel/chatbot)
-- Việc bố trí `evals/datasets/` là lựa chọn cho Pay Agent dựa trên cách xây bộ mẫu và tiêu chí đánh giá theo tác vụ. [OpenAI Evaluation best practices](https://developers.openai.com/api/docs/guides/evaluation-best-practices)
+- Việc bố trí `evals/datasets/` là lựa chọn cho MoCare dựa trên cách xây bộ mẫu và tiêu chí đánh giá theo tác vụ. [OpenAI Evaluation best practices](https://developers.openai.com/api/docs/guides/evaluation-best-practices)
 
 ## Làm việc cùng nhau qua Git
 

@@ -30,7 +30,7 @@ test('the money journey asks a question and shows each step the agent ran', asyn
   // Chọn lại tính năng thì làm mới tiến trình và đưa máy về màn hình chính.
   await page.getByRole('button', { name: /^AI quản lý các khoản thu chi/ }).click()
   await expect(page.locator('.desktop-timeline .trace-note')).toHaveCount(0)
-  await expect(phone(page, 'Lan').getByRole('button', { name: 'Pay Agent', exact: true })).toBeVisible()
+  await expect(phone(page, 'Lan').getByRole('button', { name: 'MoCare', exact: true })).toBeVisible()
 })
 
 test('creating a bill from the guide opens a blank voice form and shows the extraction', async ({ page }, info) => {

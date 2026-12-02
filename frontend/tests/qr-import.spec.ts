@@ -65,7 +65,7 @@ test('reads an outside QR, confirms once and never uploads the image', async ({ 
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('0000123456789')
   await phone.getByRole('button', { name: 'Đóng Pay Agent' }).click()
   await phone.getByRole('button', { name: 'Về màn hình chính' }).click()
-  await phone.getByRole('button', { name: 'Pay Agent', exact: true }).click()
+  await phone.getByRole('button', { name: 'MoCare', exact: true }).click()
   await expect(phone.getByText('1.100.000 ₫')).toBeVisible()
   await phone.getByRole('button', { name: 'Quét QR' }).click()
   await expect(phone.getByRole('button', { name: /^Chọn ảnh QR/ })).toBeVisible()

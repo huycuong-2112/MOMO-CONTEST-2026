@@ -1,6 +1,6 @@
 # Gắn API AI
 
-Pay Agent chạy được ngay với bộ luật trong `backend/src/ai/providers/rules.py`. Có thể bật **Groq** hoặc gắn API khác của nhóm.
+Trợ lý Pay Agent của MoCare chạy được ngay với bộ luật trong `backend/src/ai/providers/rules.py`. Có thể bật **Groq** hoặc gắn API khác của nhóm.
 
 ## Dùng Groq
 

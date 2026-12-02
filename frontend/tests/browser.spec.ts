@@ -84,7 +84,7 @@ test('outside links are never loaded and missing bills are explained', async ({ 
   const mai = await openBrowser(page, 'Mai')
   for (const address of ['https://example.com/?bill=abc', 'javascript:alert(1)?bill=1', 'http://localhost:9999/?bill=abc', 'chào', 'http://127.0.0.1:4173/']) {
     await visit(mai, address)
-    await expect(mai.getByRole('alert')).toContainText('chỉ mở link bill của Pay Agent')
+    await expect(mai.getByRole('alert')).toContainText('chỉ mở link bill của MoCare')
     await expect(web(mai)).toContainText('Trang mới')
   }
   expect(outside).toEqual([])

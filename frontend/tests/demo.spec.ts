@@ -29,7 +29,7 @@ async function createBill(page: Page, names: string) {
 async function openDebts(page: Page) {
   if (!await payer(page).isVisible()) await tryQr(page)
   await payer(page).getByRole('button', { name: 'Về màn hình chính' }).click()
-  await payer(page).getByRole('button', { name: 'Pay Agent', exact: true }).click()
+  await payer(page).getByRole('button', { name: 'MoCare', exact: true }).click()
   await payer(page).getByRole('button', { name: /^Cần trả/ }).click()
 }
 /** Mai tạo bill cho Lan, Lan ghi nợ, rồi Mai nhắc. Dùng API thật để thêm khoản nợ cho test. */
@@ -167,7 +167,7 @@ test('owner bill updates after payment and other browser profiles stay separate'
 
   await expect(owner(page).locator('.bill-person').nth(1)).toContainText('✓ Đã trả', { timeout: 8000 })
   await owner(page).getByRole('button', { name: 'Về màn hình chính' }).click()
-  await owner(page).getByRole('button', { name: 'Pay Agent', exact: true }).click()
+  await owner(page).getByRole('button', { name: 'MoCare', exact: true }).click()
   await expect(owner(page).getByText('1.370.000 ₫')).toBeVisible()
 
   const other = await browser.newContext()
@@ -506,9 +506,9 @@ test('launcher and wallet match the reference pair and keep both phones independ
   await page.goto('/')
   await tryQr(page)
   await toggleUser(page, 'Mai')
-  await owner(page).getByRole('button', { name: 'Pay Agent', exact: true }).click()
+  await owner(page).getByRole('button', { name: 'MoCare', exact: true }).click()
   await payer(page).getByRole('button', { name: 'Về màn hình chính' }).click()
-  await expect(owner(page).getByRole('heading', { name: 'Pay Agent' })).toBeVisible()
+  await expect(owner(page).getByRole('heading', { name: 'MoCare' })).toBeVisible()
   await expect(owner(page).getByText('1.250.000 ₫')).toBeVisible()
   await expect(payer(page).getByText('Thứ tư, 2 tháng 12')).toBeVisible()
   await page.screenshot({ path: info.outputPath('reference-pair.png'), animations: 'disabled' })

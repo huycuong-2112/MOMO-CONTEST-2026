@@ -6,11 +6,11 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/showcase-hero.png" alt="Pay Agent: trợ lý AI cho thanh toán nhóm" width="100%">
+  <img src="docs/images/showcase-hero.png" alt="MoCare: trợ lý AI cho thanh toán nhóm" width="100%">
 </p>
 
 <h1 align="center">
-  <img src="docs/brand/assets/mocare-scan.gif" alt="" width="44" align="center">&nbsp;Pay Agent
+  <img src="docs/brand/assets/mocare-scan.gif" alt="" width="44" align="center">&nbsp;MoCare
 </h1>
 
 <p align="center">
@@ -70,7 +70,7 @@
 
 **Người dùng mục tiêu:** người dùng ví điện tử cá nhân, nhất là sinh viên và nhóm bạn, đồng nghiệp hay chia tiền với nhau.
 
-Pay Agent là một trợ lý luôn có sẵn trong ví, hiểu tiếng Việt kể cả viết tắt, không dấu và giọng nói:
+Trong ví MoCare luôn có trợ lý AI **Pay Agent**, hiểu tiếng Việt kể cả viết tắt, không dấu và giọng nói:
 
 | Người dùng nói | Pay Agent làm |
 | --- | --- |
@@ -113,8 +113,6 @@ Trang demo đặt nhiều điện thoại cạnh nhau, mỗi máy là một ngư
 
 <p align="center"><img src="docs/brand/assets/mocare-preview.png" alt="Logo ngang và icon ứng dụng MoCare" width="100%"></p>
 
-Biểu tượng ghép ba mảng bo góc. Các chấm hồng trong góc quét gợi bố cục mã QR, đúng với tính năng chính là chuyển tiền từ QR ngay trên màn hình.
-
 <table>
   <tr>
     <td align="center" width="25%"><img src="docs/brand/assets/mocare-scan.gif" alt="Nhịp quét MoCare" width="120"><br><sub>Nhịp quét (GIF)</sub></td>
@@ -156,7 +154,7 @@ Mỗi luồng là một pipeline các bước, tô màu theo **ai quyết địn
 
 ## 5. Kiến trúc hệ thống
 
-<p align="center"><img src="docs/images/fig-system-architecture.png" alt="Kiến trúc hệ thống Pay Agent" width="100%"></p>
+<p align="center"><img src="docs/images/fig-system-architecture.png" alt="Kiến trúc hệ thống MoCare" width="100%"></p>
 <p align="center"><b>Hình 4.</b> Kiến trúc hệ thống. Chỉ Agent gửi dữ liệu ra ngoài (Groq), và mọi câu trả lời của AI đi qua bước kiểm tra trước khi hiện.</p>
 
 - **Backend là nơi quyết định.** AI chỉ trả về ý định và tham số có cấu trúc (JSON strict). Mọi số tiền, quyền truy cập và trạng thái giao dịch đều do code kiểm tra.
@@ -178,7 +176,7 @@ AI là thành phần tạo ra giá trị chính: nó biến một câu nói tự
 
 **Các lớp bảo vệ quanh AI:**
 
-1. **Minh bạch:** đầu trang ghi rõ Pay Agent dùng Groq và chỉ được nhập dữ liệu giả. Backend chỉ gửi ra ngoài khi request có header đồng ý, frontend gửi header này khi backend đang bật Groq.
+1. **Minh bạch:** đầu trang ghi rõ MoCare dùng Groq và chỉ được nhập dữ liệu giả. Backend chỉ gửi ra ngoài khi request có header đồng ý, frontend gửi header này khi backend đang bật Groq.
 2. **Phạm vi dữ liệu:** tool không có tham số tài khoản. Tài khoản luôn lấy từ token của máy đang dùng, nên AI không đọc được dữ liệu người khác.
 3. **Thời gian do code hiểu:** "tháng trước", "quý này", "từ 1/12 đến 10/12" được đổi thành ngày cụ thể bằng code. Mốc không rõ thì hỏi lại.
 4. **Code tính toán:** tổng và chênh lệch do code tính, AI chỉ diễn đạt.

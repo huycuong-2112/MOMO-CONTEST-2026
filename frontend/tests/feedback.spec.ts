@@ -131,7 +131,7 @@ test('sharing a bill link opens the real Messages app and reaches the chosen peo
   await input('Lan').fill('Trả giúp mình nhé')
 
   await mai.getByRole('button', { name: 'Về màn hình chính' }).click()
-  await mai.getByRole('button', { name: 'Pay Agent', exact: true }).click()
+  await mai.getByRole('button', { name: 'MoCare', exact: true }).click()
   await mai.getByRole('button', { name: 'Tạo bill', exact: true }).click()
   await mai.getByRole('button', { name: 'Nhập tay', exact: true }).click()
   await mai.getByRole('button', { name: 'Xem cách chia' }).click()
@@ -246,7 +246,7 @@ for (const [width, height] of [[1440, 1000], [320, 844]]) {
     await expect(notice).toHaveCount(0)
     expect(await places()).toEqual(before)
     await lan.getByRole('button', { name: 'Quay lại' }).click() // đóng rồi thì bấm được nút bên dưới
-    await expect(lan.getByRole('heading', { name: 'Pay Agent' })).toBeVisible()
+    await expect(lan.getByRole('heading', { name: 'MoCare' })).toBeVisible()
   })
 }
 
@@ -464,10 +464,10 @@ test('no Linh sample is left, and the debt guide uses the Taxi bill', async ({ p
   const lan = phone(page, 'Lan')
   const seen: string[] = []
   const look = async () => { seen.push(await page.locator('body').innerText()) }
-  for (const app of ['Tin nhắn', 'Thông báo', 'Tiền điện nước', 'Trình duyệt', 'Pay Agent']) {
+  for (const app of ['Tin nhắn', 'Thông báo', 'Tiền điện nước', 'Trình duyệt', 'MoCare']) {
     await lan.getByRole('button', { name: app, exact: true }).click()
     await look()
-    if (app !== 'Pay Agent') await lan.getByRole('button', { name: 'Về màn hình chính' }).click()
+    if (app !== 'MoCare') await lan.getByRole('button', { name: 'Về màn hình chính' }).click()
   }
   await lan.getByRole('button', { name: /^Cần trả/ }).click()
   await expect(lan.locator('.debt-card')).toHaveText([/Taxi.*60\.000 ₫.*Minh nhận/])

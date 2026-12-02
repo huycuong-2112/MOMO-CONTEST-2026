@@ -181,7 +181,7 @@ def answer(db: Database, agent: Agent, account: Account, body: AgentMessageIn, u
             reply = "Mình sẽ lập bản nháp để bạn kiểm tra trước khi tạo bill."
         elif kind == QuestionKind.TRANSFER:
             # Khay có QR tự chuyển câu này sang bước kiểm tra giao dịch. Ở đây không tạo giao dịch nào.
-            reply = "Hãy mở màn hình có mã QR rồi nhắn lại, hoặc mở ví Pay Agent và bấm Chuyển tiền."
+            reply = "Hãy mở màn hình có mã QR rồi nhắn lại, hoặc mở ví MoCare và bấm Chuyển tiền."
         elif kind == QuestionKind.OTHER:
             topic = question.topic
             reply = ANSWERS[topic]

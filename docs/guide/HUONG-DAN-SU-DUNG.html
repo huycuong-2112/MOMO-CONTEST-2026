@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<title>Pay Agent · Hướng dẫn sử dụng</title>
+<title>MoCare · Hướng dẫn sử dụng</title>
 <!-- Nguồn của docs/HUONG-DAN-SU-DUNG.pdf. Sửa LINK bên dưới rồi chạy: node docs/guide/make-pdf.mjs -->
 <style>
   @page { size: A4; margin: 0; }
@@ -10,7 +10,7 @@
   body { margin: 0; font-family: "Inter Variable", Inter, "Segoe UI", Arial, sans-serif; color: #1f1a1d; font-size: 10.4pt; line-height: 1.38; }
   .page { width: 210mm; height: 297mm; padding: 13mm 14mm 11mm; display: flex; flex-direction: column; gap: 3.4mm; overflow: hidden; }
   header { display: flex; align-items: center; gap: 4mm; border-bottom: 2px solid #a50064; padding-bottom: 3mm; }
-  header .logo { width: 12mm; height: 12mm; border-radius: 3mm; background: #a50064; color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 15pt; }
+  header .logo { width: 13mm; height: 13mm; display: block; }
   h1 { font-size: 19pt; margin: 0; letter-spacing: -.3px; }
   header p { margin: .6mm 0 0; color: #6b5d65; font-size: 9.6pt; }
   .link { background: #fbeaf3; border: 1.5px solid #a50064; border-radius: 3mm; padding: 3mm 4mm; display: grid; grid-template-columns: auto 1fr; gap: 1mm 4mm; align-items: baseline; }
@@ -30,9 +30,9 @@
 <body>
 <div class="page">
   <header>
-    <div class="logo">P</div>
+    <img class="logo" src="../brand/assets/mocare-app-icon.svg" alt="MoCare">
     <div>
-      <h1>Pay Agent · Hướng dẫn sử dụng</h1>
+      <h1>MoCare · Hướng dẫn sử dụng</h1>
       <p>Trợ lý AI thanh toán nhóm: đọc QR trên màn hình, chia bill bằng một câu nói, luôn chờ bạn xác nhận. MoMo Tech Contest 2026.</p>
     </div>
   </header>
@@ -46,8 +46,8 @@
     <h2>Bắt đầu trong 30 giây</h2>
     <ol>
       <li>Ở dòng <b>Người dùng</b>, bấm <kbd>Mai</kbd> và <kbd>Lan</kbd> để bật hai điện thoại cạnh nhau. Mỗi máy là một người.</li>
-      <li>Trên một máy, bấm nút tròn <b>Pay Agent</b> ở góc dưới để mở trợ lý. Nhắn, hoặc bấm mic để nói.</li>
-      <li>Pay Agent dùng AI Groq để hiểu câu tự nhiên và trả lời từ dữ liệu ví. Bấm <b>Database</b> để thêm người dùng hoặc nạp tiền.</li>
+      <li>Trên một máy, bấm nút tròn ở góc dưới để mở trợ lý AI <b>Pay Agent</b>. Nhắn, hoặc bấm mic để nói.</li>
+      <li>MoCare dùng AI Groq để hiểu câu tự nhiên và trả lời từ dữ liệu ví. Bấm <b>Database</b> để thêm người dùng hoặc nạp tiền.</li>
       <li>Muốn làm lại từ đầu, bấm <b>Bắt đầu lại</b> ở góc trên. Bấm <b>Cách dùng</b> để xem kịch bản từng bước.</li>
     </ol>
   </section>

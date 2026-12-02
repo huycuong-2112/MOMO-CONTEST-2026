@@ -11,6 +11,7 @@ const images = join(here, '../images')
 const require = createRequire(join(here, '../../frontend/package.json'))
 const { chromium } = require('@playwright/test')
 const font = pathToFileURL(require.resolve('@fontsource-variable/inter/index.css')).href
+const brand = pathToFileURL(join(here, '../brand/assets/mocare-app-icon.svg')).href
 const img = name => pathToFileURL(join(images, name + '.png')).href
 
 const base = `
@@ -23,8 +24,8 @@ const hero = `
 <div class="hero">
   <div class="copy">
     <span class="badge">MoMo Tech Contest 2026</span>
-    <h1>Pay Agent</h1>
-    <p class="lead">Trợ lý AI cho thanh toán nhóm. Nói một câu để chia bill, trả tiền theo mã QR đang hiện trên màn hình, hỏi ai còn nợ mình.</p>
+    <h1><img class="mark" src="${brand}" alt="">MoCare</h1>
+    <p class="lead">Ví có trợ lý AI Pay Agent. Nói một câu để chia bill, trả tiền theo mã QR đang hiện trên màn hình, hỏi ai còn nợ mình.</p>
     <ul>
       <li><b>Trợ lý thanh toán</b> hiểu tiếng Việt và giọng nói</li>
       <li><b>Chống lừa đảo</b> trước khi tiền rời ví</li>
@@ -42,7 +43,8 @@ const hero = `
     background: radial-gradient(900px 600px at 85% 30%, #fbe3ef 0%, rgba(251,227,239,0) 70%), linear-gradient(180deg, #fff8fb, #fff); }
   .copy { width: 600px; flex: none; }
   .badge { display: inline-block; font-size: 15px; font-weight: 700; letter-spacing: .6px; color: #a50064; background: #fbe3ef; border-radius: 99px; padding: 8px 16px; }
-  h1 { font-size: 92px; letter-spacing: -3px; margin: 22px 0 18px; line-height: 1; }
+  h1 { font-size: 92px; letter-spacing: -3px; margin: 22px 0 18px; line-height: 1; display: flex; align-items: center; gap: 22px; }
+  h1 .mark { width: 96px; height: 96px; }
   .lead { font-size: 24px; line-height: 1.45; color: #4b4b52; }
   ul { list-style: none; padding: 0; margin-top: 30px; display: grid; gap: 14px; }
   li { font-size: 19px; color: #4b4b52; padding-left: 34px; position: relative; }

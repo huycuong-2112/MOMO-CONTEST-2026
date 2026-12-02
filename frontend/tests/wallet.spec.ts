@@ -7,7 +7,7 @@ async function openTool(page: Page, name: string, tool: string) {
   const device = phone(page, name)
   if (!await device.isVisible()) await toggleUser(page, name)
   await device.getByRole('button', { name: 'Về màn hình chính' }).click()
-  await device.getByRole('button', { name: 'Pay Agent', exact: true }).click()
+  await device.getByRole('button', { name: 'MoCare', exact: true }).click()
   await device.getByRole('group', { name: 'Tiện ích ví' }).getByRole('button', { name: tool, exact: true }).click()
   await expect(device.getByRole('heading', { name: tool, exact: true })).toBeVisible()
   return device

@@ -39,7 +39,7 @@ test('a user can be added, edited, used on a phone and deleted', async ({ page }
 
   await dialog.getByRole('button', { name: 'Mở máy' }).click()
   const phone = page.getByRole('region', { name: 'Máy Cường', exact: true })
-  await phone.getByRole('button', { name: 'Pay Agent', exact: true }).click()
+  await phone.getByRole('button', { name: 'MoCare', exact: true }).click()
   await expect(phone.getByText('500.000 ₫')).toBeVisible()
 
   await openUsers(page)
@@ -215,7 +215,7 @@ test('a downloaded user QR returns the name and account and pays that user', asy
 
   await toggleUser(page, 'Mai')
   const owner = page.getByRole('region', { name: 'Máy Mai', exact: true })
-  await owner.getByRole('button', { name: 'Pay Agent', exact: true }).click()
+  await owner.getByRole('button', { name: 'MoCare', exact: true }).click()
   await owner.getByRole('button', { name: 'Quét QR' }).click()
   await owner.locator('input[type=file]').setInputFiles(file)
   const card = owner.locator('.receipt')
@@ -232,7 +232,7 @@ test('a downloaded user QR returns the name and account and pays that user', asy
   await expect(dialog.getByRole('list', { name: 'Giao dịch gần đây' })).toContainText('+150.000 ₫')
   await dialog.getByRole('button', { name: 'Mở máy' }).click()
   const hung = page.getByRole('region', { name: 'Máy Hùng', exact: true })
-  await hung.getByRole('button', { name: 'Pay Agent', exact: true }).click()
+  await hung.getByRole('button', { name: 'MoCare', exact: true }).click()
   await expect(hung.getByText('2.650.000 ₫')).toBeVisible()
   await hung.getByRole('button', { name: 'Quét QR' }).click()
   await hung.locator('input[type=file]').setInputFiles(file)

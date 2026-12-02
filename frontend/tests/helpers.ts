@@ -58,7 +58,7 @@ export async function saveShare(page: Page, name: string, link: string) {
 export async function openDraft(page: Page, name = 'Mai') {
   await toggleUser(page, name)
   const phone = page.getByRole('region', { name: 'Máy ' + name, exact: true })
-  await phone.getByRole('button', { name: 'Pay Agent', exact: true }).click()
+  await phone.getByRole('button', { name: 'MoCare', exact: true }).click()
   await phone.getByRole('button', { name: 'Tạo bill', exact: true }).click()
   await phone.getByRole('button', { name: 'Nhập tay', exact: true }).click()
   await expect(phone.getByRole('button', { name: 'Xem cách chia' })).toBeVisible()

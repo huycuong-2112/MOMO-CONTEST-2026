@@ -1,6 +1,6 @@
-# Hướng dẫn chi tiết Pay Agent
+# Hướng dẫn chi tiết MoCare
 
-Pay Agent là demo có máy riêng cho từng người dùng, gồm ba luồng chuyển tiền từ QR trên màn hình, chia hóa đơn nhóm và quản lý khoản cần trả. Cột hướng dẫn của demo theo dõi từng bước để ban giám khảo nhìn được thao tác của người dùng và phản hồi của hệ thống.
+MoCare là demo có máy riêng cho từng người dùng, kèm trợ lý AI **Pay Agent**, gồm ba luồng chuyển tiền từ QR trên màn hình, chia hóa đơn nhóm và quản lý khoản cần trả. Cột hướng dẫn của demo theo dõi từng bước để ban giám khảo nhìn được thao tác của người dùng và phản hồi của hệ thống.
 
 - [Cấu trúc dự án](PROJECT-STRUCTURE.md) ghi nơi đặt mã frontend, backend, AI và bộ đánh giá Agent.
 - [Kế hoạch tích hợp backend](BACKEND-INTEGRATION.md) ghi thứ tự làm, dữ liệu cần thống nhất và tiêu chí nghiệm thu.
@@ -66,7 +66,7 @@ Bấm **Database** ở đầu trang để thêm, sửa hoặc xóa người dùn
 
 ### Tiện ích trong ví
 
-Mở **Pay Agent** trên một máy để dùng bốn nút này. Mọi giao dịch đều là mô phỏng nhưng cập nhật số dư trong database.
+Mở ví **MoCare** trên một máy để dùng bốn nút này. Mọi giao dịch đều là mô phỏng nhưng cập nhật số dư trong database.
 
 - **Chuyển tiền:** có hai chế độ. **Nhập tay** gồm ngân hàng, STK, số tiền và nội dung. Bước xác nhận hiện tên người nhận nếu khớp cả ngân hàng và STK trong database. Nếu không khớp ai, app **từ chối chuyển**. **Quét QR** đọc ảnh như phần dưới. Khi máy khác đang mở **Nhận tiền**, bấm **Quét QR trên máy khác** để quét thẳng.
 - **Nhận tiền:** hiện QR từ ngân hàng và STK của chính người đó. Có thể thêm số tiền và nội dung rồi bấm **Tạo QR**. Người chưa có STK cần thêm trong bảng **Database**. Nếu STK không bắt đầu bằng `DEMO`, app hỏi trước khi tạo QR.

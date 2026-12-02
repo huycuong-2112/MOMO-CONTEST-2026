@@ -34,7 +34,7 @@ export function Launcher({ profile, unread, unreadNotices, wallet, inbox, notice
   return <div className="launcher-content">
     <div className="launcher-clock"><strong>{clock.time}</strong><span>{clock.date}</span></div>
     <div className="launcher-apps">
-      <button onClick={wallet}><span className="app-square launcher-pay"><Icon name="wallet"/></span>Pay Agent</button>
+      <button onClick={wallet}><span className="app-square launcher-pay"><img src="/brand/mocare-app-icon.svg" alt=""/></span>MoCare</button>
       <button onClick={inbox} aria-label={'Tin nhắn' + (unread ? ', ' + unread + ' tin mới' : '')}><span className="app-square"><Icon name="messages"/>{unread > 0 && <span className="badge">{unread}</span>}</span>Tin nhắn</button>
       <button onClick={utilities}><span className="app-square"><Icon name="power"/></span>Tiền điện nước</button>
       <button onClick={browser}><span className="app-square"><Icon name="browser"/></span>Trình duyệt</button>
@@ -52,7 +52,7 @@ export function Wallet({ account, profile, back, scan, ask, openBillTab, openToo
   useLiveData(account, signal => demoApi.walletSummary(signal, account), value => { setSummary(value); setError('') }, setError)
   const amount = (value?: number) => value === undefined ? '…' : money(value)
   return <>
-    <AppHeader title="Pay Agent" subtitle="Ví của tôi" back={back}/>
+    <AppHeader title="MoCare" subtitle="Ví của tôi" back={back}/>
     <div className="stack wallet-content">
       {error && <p className="error" role="alert">{error}</p>}
       <div className="wallet-balance"><div className="split"><small>Số dư ví</small><Icon name="wallet-ink"/></div>
@@ -85,10 +85,10 @@ export function NoticeBanner({ notice, open, close }: { notice?: Notice; open: (
   </div>}</div>
 }
 
-/** Thông báo của app Pay Agent, tách riêng khỏi tin nhắn giữa mọi người. */
+/** Thông báo của app MoCare, tách riêng khỏi tin nhắn giữa mọi người. */
 export function Notices({ back, notices, open }: { back: () => void; notices: Notice[]; open: (notice: Notice) => void }) {
   return <>
-    <AppHeader title="Thông báo" subtitle="Từ app Pay Agent" back={back}/>
+    <AppHeader title="Thông báo" subtitle="Từ app MoCare" back={back}/>
     <div className="stack">{notices.length ? notices.map(notice => <button key={notice.id} className={'conversation app-notice' + (notice.read || notice.paid ? '' : ' highlighted')} onClick={() => open(notice)}>
       <span><Icon name="bell"/></span><span><b>{noticeTitle(notice)}</b><small>{notice.title} · {notice.paid ? '✓ Đã thanh toán' : money(notice.amount)} · Mô phỏng</small></span>
       <time>{new Date(notice.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</time></button>)

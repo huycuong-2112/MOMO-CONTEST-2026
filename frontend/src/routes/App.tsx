@@ -1,5 +1,4 @@
 import { Activity, useEffect, useRef, useState } from 'react'
-import { Icon } from '../components/ui'
 import { DemoPhone, type PhoneCommand } from '../features/Payer'
 import { journeys, type Journey, type Notes } from '../features/journeys'
 import { useDemoRequest } from '../features/useDemoRequest'
@@ -161,14 +160,14 @@ export function App() {
   }
   return <>
     <a className="skip" href="#demo">Đến khu vực dùng thử</a>
-    <header className="site-header"><div className="wrap top"><a className="brand" href="/"><Icon name="brand"/>Pay Agent</a><div className="top-actions">
+    <header className="site-header"><div className="wrap top"><a className="brand" href="/"><img className="brand-logo" src="/brand/mocare-horizontal.svg" alt="MoCare"/></a><div className="top-actions">
       <button onClick={() => setUsersOpen(true)}>Database</button>
       <button aria-expanded={guideOpen} aria-controls={guideOpen ? 'guide' : undefined} onClick={toggleGuide}>Cách dùng</button>
       <button className="reset" onClick={reset}>Bắt đầu lại</button></div></div></header>
     <main className="wrap" id="demo">
       <div className="intro" data-enter><h1>Trợ lý AI cho thanh toán nhóm</h1>
         <p className="desktop-description">Chuyển tiền theo mã QR trên màn hình, tự động tạo bill và hỏi AI về các khoản thu chi.</p><p className="mobile-description">Dữ liệu mô phỏng</p>
-        <p className="ai-note">Pay Agent dùng Groq để hiểu câu nhắn và trả lời từ dữ liệu ví. Mọi dữ liệu ở đây là dữ liệu giả, đừng nhập thông tin thật.</p></div>
+        <p className="ai-note">MoCare dùng Groq để hiểu câu nhắn và trả lời từ dữ liệu ví. Mọi dữ liệu ở đây là dữ liệu giả, đừng nhập thông tin thật.</p></div>
       {request.error && <p className="error page-error" role="alert">{request.error}</p>}
       <div className={'workbench' + (guideOpen ? '' : ' no-guide')}>
         <div className="user-toggles" role="group" aria-label="Bật máy người dùng"><b>Người dùng</b>{users?.map(userToggle)}</div>
@@ -183,7 +182,7 @@ export function App() {
             </Activity>
           })}
         </div>
-        {guideOpen && <aside className="guide" id="guide"><header className="split guide-header"><h2>Dùng thử Pay Agent</h2></header>
+        {guideOpen && <aside className="guide" id="guide"><header className="split guide-header"><h2>Dùng thử MoCare</h2></header>
           <div className="guide-body" ref={guideBody} tabIndex={0} aria-label="Hướng dẫn và tiến trình">
             {(Object.keys(journeys) as Journey[]).map(key => {
               const item = journeys[key]

@@ -197,7 +197,7 @@ def architecture():
     x1, x2, x3, w, h = 44, 394, 744, 260, 134
     rb, s1, s2, ex = 72, 300, 488, 748  # hàng: trình duyệt, máy chủ 1, máy chủ 2, dịch vụ ngoài
     fig.group(24, 40, 1000, 196, "Trình duyệt")
-    fig.group(24, 268, 1000, 388, "Máy chủ Pay Agent · FastAPI", right=True)
+    fig.group(24, 268, 1000, 388, "Máy chủ MoCare · FastAPI", right=True)
     fig.group(24, 716, 1000, 196, "Dịch vụ AI bên ngoài")
 
     fig.box(x1, rb, w, h, "human", "Giao diện React", ["Nhiều điện thoại demo,", "mỗi máy một người dùng"])
