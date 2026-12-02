@@ -1,8 +1,17 @@
 <p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/assets/mocare-symbol-white.svg" width="96">
+    <img src="docs/brand/assets/mocare-horizontal.svg" alt="MoCare" width="300">
+  </picture>
+</p>
+
+<p align="center">
   <img src="docs/images/showcase-hero.png" alt="Pay Agent: trợ lý AI cho thanh toán nhóm" width="100%">
 </p>
 
-<h1 align="center">Pay Agent</h1>
+<h1 align="center">
+  <img src="docs/brand/assets/mocare-scan.gif" alt="" width="44" align="center">&nbsp;Pay Agent
+</h1>
 
 <p align="center">
   <b>Trợ lý AI cho thanh toán nhóm</b>: đọc mã QR đang hiện trên màn hình, chia bill bằng một câu nói<br>
@@ -31,7 +40,7 @@
 | 🔗 **Dùng thử** | **`<<LINK SẢN PHẨM — điền trước khi nộp>>`** · không cần đăng nhập, mỗi trình duyệt có một phiên dữ liệu riêng |
 | 📄 Hướng dẫn 1 trang | [docs/HUONG-DAN-SU-DUNG.pdf](docs/HUONG-DAN-SU-DUNG.pdf) · nguồn ở [docs/guide/](docs/guide/HUONG-DAN-SU-DUNG.html), tạo lại bằng `node docs/guide/make-pdf.mjs` |
 | 📚 Hướng dẫn chi tiết | [docs/HUONG-DAN-CHI-TIET.md](docs/HUONG-DAN-CHI-TIET.md) |
-| 🎨 Thiết kế | [Prototype Figma](https://www.figma.com/proto/60FhU9wo9tetg0vLQuo0x6/Pay-Agent?page-id=0%3A1&node-id=2-374&starting-point-node-id=2%3A374&scaling=contain) |
+| 🎨 Thiết kế | [Bộ nhận diện MoCare](docs/brand/README.md) · [Prototype Figma](https://www.figma.com/proto/60FhU9wo9tetg0vLQuo0x6/Pay-Agent?page-id=0%3A1&node-id=2-374&starting-point-node-id=2%3A374&scaling=contain) |
 
 ## Mục lục
 
@@ -99,6 +108,30 @@ Trang demo đặt nhiều điện thoại cạnh nhau, mỗi máy là một ngư
 ### Agent dừng lại khi có dấu hiệu sai
 
 <p align="center"><img src="docs/images/story-safety.png" alt="Agent từ chối khi số tiền không khớp và khi chủ bill tự trả" width="100%"></p>
+
+### Bộ nhận diện MoCare
+
+<p align="center"><img src="docs/brand/assets/mocare-preview.png" alt="Logo ngang và icon ứng dụng MoCare" width="100%"></p>
+
+Biểu tượng ghép ba mảng bo góc. Các chấm hồng trong góc quét gợi bố cục mã QR, đúng với tính năng chính là chuyển tiền từ QR ngay trên màn hình.
+
+<table>
+  <tr>
+    <td align="center" width="25%"><img src="docs/brand/assets/mocare-scan.gif" alt="Nhịp quét MoCare" width="120"><br><sub>Nhịp quét (GIF)</sub></td>
+    <td align="center" width="25%"><img src="docs/brand/assets/mocare-app-icon.png" alt="Icon ứng dụng MoCare" width="120"><br><sub>Icon ứng dụng</sub></td>
+    <td align="center" width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/brand/assets/mocare-symbol-white.svg"><img src="docs/brand/assets/mocare-stacked.svg" alt="Logo dọc MoCare" width="120"></picture><br><sub>Logo dọc</sub></td>
+    <td align="center" width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/brand/assets/mocare-symbol-white.svg"><img src="docs/brand/assets/mocare-symbol-small.svg" alt="Biểu tượng giản lược MoCare" width="64"></picture><br><sub>Biểu tượng nhỏ</sub></td>
+  </tr>
+</table>
+
+| Màu | HEX | Dùng cho |
+| --- | --- | --- |
+| Tím mận | `#562143` | Hai mảng chính |
+| Hồng mận | `#B83979` | Góc quét và cụm chấm |
+| Than | `#201C25` | Chữ MoCare |
+| Hồng nhạt | `#F8EBF3` | Nền icon ứng dụng |
+
+Đủ các bản logo, favicon và hướng dẫn dùng nằm ở [docs/brand](docs/brand/README.md).
 
 ### Bảng người dùng
 
@@ -239,7 +272,7 @@ Link `trycloudflare.com` chỉ tồn tại khi máy chạy và đổi sau mỗi 
 
 ### Tài sản có sẵn
 
-Nhóm **không dùng sản phẩm hay mã nguồn phát triển trước cuộc thi**. Toàn bộ mã trong repo được viết trong thời gian thi, commit đầu tiên ngày 30/11/2026. Thiết kế giao diện trên Figma và bộ biểu tượng SVG trong `frontend/public/icons/` do nhóm tự làm.
+Nhóm **không dùng sản phẩm hay mã nguồn phát triển trước cuộc thi**. Toàn bộ mã trong repo được viết trong thời gian thi, commit đầu tiên ngày 30/11/2026. Thiết kế giao diện trên Figma, bộ biểu tượng SVG trong `frontend/public/icons/` và bộ nhận diện MoCare trong `docs/brand/` do nhóm tự làm.
 
 Bố cục thư mục tham khảo [FastAPI Full Stack Template](https://github.com/fastapi/full-stack-fastapi-template) (MIT). Nhóm chỉ tham khảo cách đặt thư mục, không sao chép mã.
 
