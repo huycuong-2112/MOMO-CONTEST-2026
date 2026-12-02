@@ -82,15 +82,15 @@ MoCare là trợ lý AI luôn có sẵn trong ví, hiểu tiếng Việt kể c�
 
 ## 3. Giao diện chức năng
 
+Trang demo đặt nhiều điện thoại cạnh nhau, mỗi máy là một người dùng trong database. Nhờ vậy giám khảo xem được **cả hai phía của một giao dịch**, ví dụ Mai tạo bill và Lan trả tiền, trên cùng một màn hình.
+
+<p align="center"><img src="docs/images/overview.png" alt="Hai máy của Mai và Lan chạy cạnh nhau" width="100%"></p>
+
 | | Tính năng | Bạn nói | MoCare làm |
 | :---: | --- | --- | --- |
 | ① | **[Trợ lý thanh toán](#qr)**<br>Trả tiền theo mã QR trên màn hình | "Trả tiền QR trên màn hình" | Quét mã đang hiện, đối chiếu người nhận và số tiền, chờ bạn bấm xác nhận |
 | ② | **[Tự động tạo hóa đơn nhóm](#bill)**<br>Nói một câu, AI chia tiền | "Ăn tối 360 nghìn, chia đều Mai, Lan và Hùng" | Lập bản nháp, chia phần từng người, tạo link và mã QR riêng sau khi bạn xác nhận |
 | ③ | **[Trợ lý quản lý thu chi](#money)**<br>Hỏi ai còn nợ mình, mình còn nợ ai | "Tôi còn nợ ai?" | Đọc đúng dữ liệu ví của bạn, để code tính tổng, kiểm chứng rồi mới trả lời |
-
-Trên trang dùng thử, bảng **Dùng thử MoCare** có một nút cho mỗi tính năng và bảng **Tiến trình kỹ thuật** hiện từng bước hệ thống đã chạy: bước nào do bạn, bước nào do AI, bước nào do code.
-
-<p align="center"><img src="docs/images/overview.png" alt="Trang dùng thử với hai máy của Mai và Lan" width="100%"></p>
 
 <a id="qr"></a>
 
