@@ -167,7 +167,7 @@ export function App() {
     <main className="wrap" id="demo">
       <div className="intro" data-enter><h1>Trợ lý AI cho thanh toán nhóm</h1>
         <p className="desktop-description">Chuyển tiền theo mã QR trên màn hình, tự động tạo bill và hỏi AI về các khoản thu chi.</p><p className="mobile-description">Dữ liệu mô phỏng</p>
-        <p className="ai-note">MoCare dùng Groq để hiểu câu nhắn và trả lời từ dữ liệu ví. Mọi dữ liệu ở đây là dữ liệu giả, đừng nhập thông tin thật.</p></div>
+        <p className="ai-note">MoCare dùng Groq để hiểu câu nhắn và trả lời từ dữ liệu ví. Mic trên Chrome và Edge dùng dịch vụ giọng nói của trình duyệt. Mọi dữ liệu ở đây là dữ liệu giả, đừng nhập thông tin thật.</p></div>
       {request.error && <p className="error page-error" role="alert">{request.error}</p>}
       <div className={'workbench' + (guideOpen ? '' : ' no-guide')}>
         <div className="user-toggles" role="group" aria-label="Bật máy người dùng"><b>Người dùng</b>{users?.map(userToggle)}</div>

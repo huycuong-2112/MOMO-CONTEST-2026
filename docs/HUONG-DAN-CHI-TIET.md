@@ -83,7 +83,7 @@ Mỗi người có một đoạn chat riêng, dùng chung cho mọi khay MoCare 
 
 ### Mic
 
-Khi backend bật Groq, bấm mic để ghi âm tối đa 30 giây, rồi bấm **Xong**. Groq Whisper chuyển giọng nói thành chữ và app điền vào ô nhập để bạn **xem lại trước khi gửi**. App không lưu đoạn ghi âm. Không bật Groq thì app dùng tính năng giọng nói của trình duyệt, tính năng này có thể không chạy trên Brave hoặc Firefox.
+Bấm mic rồi nói. Trên **Chrome và Edge**, app dùng giọng nói có sẵn của trình duyệt: chữ hiện ngay trong lúc nói, không cần key, âm thanh được gửi tới dịch vụ của hãng trình duyệt (Google hoặc Microsoft). Trên Brave, Firefox, trình duyệt không hỗ trợ, hoặc khi dịch vụ đó lỗi mạng, app tự chuyển sang ghi âm tối đa 30 giây rồi nhờ Groq `whisper-large-v3-turbo` chuyển thành chữ. Chữ chỉ được điền vào ô nhập để bạn **xem lại trước khi gửi**. App không lưu đoạn ghi âm.
 
 ### Trình duyệt trong máy demo
 

@@ -3,8 +3,12 @@ import { openDraft, toggleUser } from './helpers'
 
 // Mic và Groq đều là giả: không ghi âm thật, không gọi Groq thật.
 const mai = (page: Page) => page.getByRole('region', { name: 'Máy Mai', exact: true })
-async function setup(page: Page, { provider = 'groq', deny = '' } = {}) {
+async function setup(page: Page, { provider = 'groq', deny = '', native = false } = {}) {
   const sent: { type?: string; consent?: string; size: number }[] = []
+  // Các test Groq tắt giọng nói có sẵn của trình duyệt, vì app ưu tiên nó khi có.
+  if (!native) await page.addInitScript(() => {
+    for (const name of ['SpeechRecognition', 'webkitSpeechRecognition']) Object.defineProperty(window, name, { value: undefined, configurable: true })
+  })
   await page.addInitScript(denied => {
     const log = { opened: 0, stopped: 0 }
     Object.assign(window, { micLog: log })
@@ -92,10 +96,41 @@ test('without Groq the browser is used and Brave-style errors are clear', async 
     class Broken { onerror?: (event: { error: string }) => void; start() { setTimeout(() => this.onerror?.({ error: 'network' })) } stop() {} abort() {} }
     Object.defineProperty(window, 'SpeechRecognition', { value: Broken })
   })
-  const sent = await setup(page, { provider: 'rules' })
+  const sent = await setup(page, { provider: 'rules', native: true })
   await press(page)
   await expect(mai(page).getByRole('alert')).toContainText('Brave thường chặn')
   expect(sent).toEqual([])
+})
+
+// Giọng nói giả của trình duyệt: trả chữ ngay, hoặc báo lỗi mạng như Brave.
+function fakeNative(failure: string) {
+  class Fake {
+    onresult?: (event: { results: { transcript: string }[][] }) => void
+    onerror?: (event: { error: string }) => void
+    onend?: () => void
+    start() { setTimeout(() => failure ? this.onerror?.({ error: failure }) : this.onresult?.({ results: [[{ transcript: 'Chia bill ăn tối cho Lan' }]] })) }
+    stop() { this.onend?.() }
+    abort() {}
+  }
+  for (const name of ['SpeechRecognition', 'webkitSpeechRecognition']) Object.defineProperty(window, name, { value: Fake, configurable: true })
+}
+
+test('Chrome speech is used first, even when Groq is on, and nothing is sent to Groq', async ({ page }) => {
+  await page.addInitScript(fakeNative, '')
+  const sent = await setup(page, { native: true })
+  await press(page)
+  await expect(mai(page).getByRole('textbox', { name: 'Nhắn MoCare' })).toHaveValue('Chia bill ăn tối cho Lan')
+  expect(sent).toEqual([])
+})
+
+test('when Chrome speech has no service, Groq takes over', async ({ page }) => {
+  await page.addInitScript(fakeNative, 'network')
+  const sent = await setup(page, { native: true })
+  await press(page)
+  await expect(mai(page).getByText(/^Đang nghe…/)).toBeVisible()
+  await mai(page).getByRole('button', { name: 'Xong ghi âm' }).click()
+  await expect(mai(page).getByRole('textbox', { name: 'Nhắn MoCare' })).toHaveValue('Chuyển tiền cho Lan')
+  expect(sent).toHaveLength(1)
 })
 
 test('the bill form also uses Groq voice', async ({ page }) => {

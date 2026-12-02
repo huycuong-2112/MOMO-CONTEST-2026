@@ -10,6 +10,8 @@ type Recognition = {
   start(): void; stop(): void; abort(): void
 }
 type SpeechWindow = Window & { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition }
+// Lỗi của dịch vụ giọng nói trong trình duyệt mà Groq làm thay được. Lỗi quyền mic thì Groq cũng không giúp được.
+const serviceErrors = ['network', 'service-not-allowed', 'language-not-supported']
 /** starting: xin quyền. listening: đang nghe. working: Groq đang chuyển thành chữ. */
 export type MicState = 'idle' | 'starting' | 'listening' | 'working'
 type Events = { text: (text: string) => void; error: (message: string) => void; state: (state: MicState) => void }
@@ -29,22 +31,28 @@ const deviceErrors: Record<string, string> = {
   NotReadableError: 'Mic đang được ứng dụng khác dùng. Hãy đóng ứng dụng đó rồi thử lại.',
 }
 
-/** Có Groq thì ghi âm rồi nhờ Groq chuyển thành chữ. Không có thì dùng tính năng của trình duyệt. */
+/** Ưu tiên giọng nói có sẵn của trình duyệt (Chrome, Edge): hiện chữ ngay khi nói, không cần key.
+ * Trình duyệt không hỗ trợ, là Brave, hoặc dịch vụ giọng nói lỗi thì ghi âm rồi nhờ Groq chuyển thành chữ. */
 export function listen(account: string, on: Events) {
   let cancelled = false
   let stop = () => { /* Chưa bắt đầu nghe. */ }
   let abort = () => { /* Chưa có gì để hủy. */ }
   const fail = (message: string) => { if (!cancelled) { on.state('idle'); on.error(message) } }
 
-  function useBrowser() {
+  function useBrowser(fallback?: () => void) {
     const browser = window as SpeechWindow
     const Speech = browser.SpeechRecognition ?? browser.webkitSpeechRecognition
     if (!Speech) return fail('Trình duyệt chưa hỗ trợ mic. Hãy bật Groq để dùng mic.' + typed)
     const mic = new Speech()
+    let heard = false
     mic.lang = 'vi-VN'
     mic.interimResults = true
-    mic.onresult = event => on.text(Array.from(event.results, item => item[0]?.transcript ?? '').join(' ').trim())
-    mic.onerror = event => fail((browserErrors[event?.error ?? ''] ?? 'Không nghe được từ mic.') + typed)
+    mic.onresult = event => { heard = true; on.text(Array.from(event.results, item => item[0]?.transcript ?? '').join(' ').trim()) }
+    mic.onerror = event => {
+      const code = event?.error ?? ''
+      if (fallback && !heard && serviceErrors.includes(code)) { abort(); return fallback() }
+      fail((browserErrors[code] ?? 'Không nghe được từ mic.') + typed)
+    }
     mic.onend = () => on.state('idle')
     stop = () => mic.stop()
     abort = () => { mic.onend = null; mic.onerror = null; mic.onresult = null; mic.abort() }
@@ -93,7 +101,11 @@ export function listen(account: string, on: Events) {
     try {
       const provider = await aiProvider().catch(() => undefined)
       if (cancelled) return
+      const browser = window as SpeechWindow & { navigator: Navigator & { brave?: unknown } }
+      const native = !!(browser.SpeechRecognition ?? browser.webkitSpeechRecognition) && !browser.navigator.brave
       if (provider?.name !== 'groq') return useBrowser()
+      const groq = () => { useGroq(provider.name).catch(error => fail((deviceErrors[(error as Error).name] ?? 'Không mở được mic.') + typed)) }
+      if (native) return useBrowser(groq)
       await useGroq(provider.name)
     } catch (error) { fail((deviceErrors[(error as Error).name] ?? 'Không mở được mic.') + typed) }
   })()
