@@ -123,7 +123,7 @@ Mỗi luồng là một pipeline các bước, tô màu theo **ai quyết địn
 
 ## 5. Kiến trúc hệ thống
 
-<p align="center"><img src="docs/images/fig-architecture.png" alt="Kiến trúc hệ thống Pay Agent" width="100%"></p>
+<p align="center"><img src="docs/images/fig-system-architecture.png" alt="Kiến trúc hệ thống Pay Agent" width="100%"></p>
 <p align="center"><b>Hình 4.</b> Kiến trúc hệ thống. Dữ liệu chỉ ra ngoài (Groq) khi người dùng đã đồng ý, và mọi câu trả lời của AI đi qua bước kiểm tra trước khi hiện.</p>
 
 - **Backend là nơi quyết định.** AI chỉ trả về ý định và tham số có cấu trúc (JSON strict). Mọi số tiền, quyền truy cập và trạng thái giao dịch đều do code kiểm tra.

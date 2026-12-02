@@ -233,7 +233,7 @@ def architecture():
     fig.arrow([(x2 + w - 30, s2 + h), (x2 + w - 30, 674), (mid(x3), 674), (mid(x3), ex - 3)], "giọng nói", (mid(x3) - 12, 698),
               label_anchor="end")
     fig.legend(34, 952, ["human", "llm", "code", "data"], stops=False)
-    fig.save("fig-architecture")
+    fig.save("fig-system-architecture")
 
 
 architecture()
