@@ -19,7 +19,6 @@ type Call = { path: string; text: string; history?: { role: string; text: string
 /** Giả Groq ở hai bước hiểu yêu cầu và lập quy tắc chia. Phần tạo bill vẫn dùng backend thật. */
 async function fakeGroq(page: Page, split: (text: string) => object) {
   const calls: Call[] = []
-  await page.addInitScript(() => localStorage.setItem('pay-agent-ai-consent-v2', 'groq:yes'))
   await page.route('**/api/v1/health', route => route.fulfill({ json: { status: 'ok', agentProvider: 'groq' } }))
   await page.route(/\/agent\/(messages|split)$/, route => {
     const path = route.request().url().split('/').at(-1)!

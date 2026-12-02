@@ -119,8 +119,8 @@ export function UsersDialog({ close, openPhone, removed }: { close: () => void; 
   const existing = users?.find(user => qrResult?.existing && sameName(user.name, qrResult.existing))
   return <dialog ref={dialog} {...handlers} className={'users-dialog' + (dragging ? ' dragging' : '')} aria-labelledby="users-title" onClose={close}
     onCancel={event => { event.preventDefault(); leave(close) }}>
-    <header className="split"><div><h2 id="users-title">Người dùng</h2><small>Dữ liệu demo, được lưu trong database của backend.</small></div>
-      <button className="icon-button" aria-label="Đóng Người dùng" onClick={() => leave(close)}><Icon name="close"/></button></header>
+    <header className="split"><div><h2 id="users-title">Database người dùng</h2><small>Người dùng demo, số dư và tài khoản ngân hàng, lưu trong database của backend.</small></div>
+      <button className="icon-button" aria-label="Đóng Database người dùng" onClick={() => leave(close)}><Icon name="close"/></button></header>
     <div className="users-body">
       <section className="users-list" aria-label="Danh sách người dùng">
         <div className="users-actions"><button className="primary" onClick={() => choose(null)}>Thêm người</button>

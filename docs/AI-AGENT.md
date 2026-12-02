@@ -7,7 +7,7 @@ Pay Agent chạy được ngay với bộ luật trong `backend/src/ai/providers
 1. Tạo API key tại [Groq Console](https://console.groq.com/keys). Không gửi key qua chat và không đưa key lên Git.
 2. Trong thư mục `backend`, cài thư viện: `python -m pip install -r requirements.txt` (dùng Python trong `.venv`).
 3. Chạy `python -m src.ai.setup_groq` rồi dán key. Key không hiện ra màn hình và chỉ được lưu trong `backend/.env`. Trên Linux và macOS, chỉ chủ máy đọc được file này. Lệnh sẽ gọi thử Groq bằng 15 câu giả và một giây im lặng (để kiểm tra quyền dùng Whisper, chưa kiểm tra giọng thật). Muốn thử lại với key đã lưu, chạy lại lệnh rồi bấm Enter.
-4. Khởi động lại backend và tải lại trang. Khi gửi câu đầu tiên, chọn **Đồng ý dùng Groq**.
+4. Khởi động lại backend và tải lại trang. App dùng Groq ngay, không hỏi lại.
 
 Mặc định dùng `openai/gpt-oss-120b`. Có thể đặt `AGENT_MODEL=openai/gpt-oss-20b` để chạy nhanh và rẻ hơn. Code dùng [Structured Outputs](https://console.groq.com/docs/structured-outputs) ở chế độ strict, hiện chỉ hai model này hỗ trợ. Xem [lịch ngừng model](https://console.groq.com/docs/deprecations) trước khi đổi. Địa chỉ Groq được cố định trong code để key không bị gửi nhầm sang nơi khác, nên `AGENT_API_URL` không có tác dụng với Groq.
 
@@ -91,12 +91,10 @@ Log chỉ ghi tên provider, tên hàm và loại lỗi (Groq có thêm mã HTTP
 
 ## An toàn và riêng tư
 
-- **Chưa đồng ý gửi dữ liệu:** API AI chỉ nhận prompt, câu của người dùng và các lượt trò chuyện nêu trên. **Đã đồng ý:** Groq nhận thêm dữ liệu cần để trả lời: số dư, giao dịch, bill, khoản nợ, thông báo, hồ sơ và tin nhắn của người dùng máy, gồm cả tin người khác gửi cho họ. Backend không bao giờ gửi token, API key trong nội dung, mã nội bộ của tài khoản hay bill, ảnh màn hình hoặc dữ liệu QR. Đây là app demo nên **chỉ dùng dữ liệu giả**.
-- Lựa chọn được lưu ở `pay-agent-ai-consent-v2`. Người đã đồng ý ở bản v1 chỉ đồng ý gửi câu chữ, nên được hỏi lại.
-- Giao diện hỏi trước khi gửi câu đầu tiên. Lựa chọn áp dụng cho mọi máy demo trong cùng hồ sơ trình duyệt và đổi được ở nút **AI** đầu trang. Đổi provider thì app hỏi lại.
-- Backend cũng kiểm tra. Request phải có header `X-AI-Consent` đúng tên provider đang chạy (`groq` hoặc `external`), nếu không thì chỉ dùng bộ luật. Dữ liệu ví chỉ được gửi khi có thêm `X-AI-Data-Consent: groq`.
+- **Bản demo luôn dùng AI mà backend đang bật, không hỏi từng người.** Đầu trang ghi rõ app dùng Groq và chỉ được nhập dữ liệu giả. API AI của nhóm (`external`) chỉ nhận prompt, câu của người dùng và các lượt trò chuyện nêu trên. Groq nhận thêm dữ liệu cần để trả lời: số dư, giao dịch, bill, khoản nợ, thông báo, hồ sơ và tin nhắn của người dùng máy, gồm cả tin người khác gửi cho họ. Backend không bao giờ gửi token, API key trong nội dung, mã nội bộ của tài khoản hay bill, ảnh màn hình hoặc dữ liệu QR. Đây là app demo nên **chỉ dùng dữ liệu giả**.
+- Frontend luôn gửi các header đồng ý khi backend báo đang dùng Groq hoặc `external`. Backend vẫn kiểm tra: request phải có header `X-AI-Consent` đúng tên provider đang chạy (`groq` hoặc `external`), nếu không thì chỉ dùng bộ luật. Dữ liệu ví chỉ được gửi khi có thêm `X-AI-Data-Consent: groq`.
 - Mặc định Groq không lưu câu được gửi. Groq có thể tạm ghi lại tối đa 30 ngày, hoặc lâu hơn nếu luật yêu cầu, để xử lý sự cố hay điều tra lạm dụng. Có thể bật Zero Data Retention trong phần quản lý dữ liệu của Groq. Xem [chính sách dữ liệu](https://console.groq.com/docs/your-data).
-- Khi bật Groq, mic dùng `whisper-large-v3`. Giọng nói cần **đồng ý riêng** (`X-AI-Voice-Consent: groq`), đồng ý gửi chữ không bao gồm giọng nói. Backend kiểm tra đồng ý trước khi đọc đoạn ghi âm, không lưu và không ghi nội dung vào log. Backend không gửi kèm tên người dùng trong database. Đoạn Whisper cho là không có tiếng nói bị bỏ, để giảm câu tự nghĩ ra khi im lặng. Chữ nhận được chỉ điền vào ô nhập, không tự gửi. [Mỗi lần được tính ít nhất 10 giây](https://console.groq.com/docs/speech-to-text).
+- Khi bật Groq, mic dùng `whisper-large-v3`. Frontend gửi header riêng cho giọng nói (`X-AI-Voice-Consent: groq`), và backend kiểm tra header này trước khi đọc đoạn ghi âm, không lưu và không ghi nội dung vào log. Backend không gửi kèm tên người dùng trong database. Đoạn Whisper cho là không có tiếng nói bị bỏ, để giảm câu tự nghĩ ra khi im lặng. Chữ nhận được chỉ điền vào ô nhập, không tự gửi. [Mỗi lần được tính ít nhất 10 giây](https://console.groq.com/docs/speech-to-text).
 - Không bật Groq thì mic dùng tính năng của trình duyệt. Tùy trình duyệt, giọng nói có thể được gửi tới dịch vụ của hãng trình duyệt.
 - AI không tính tiền từng người, không xác nhận giao dịch và không thay đổi dữ liệu. Câu từ chối và số tiền lệch với QR luôn được code kiểm tra lại.
 - Code chỉ đọc số tiền viết bằng **chữ số**. Nếu người dùng nói "tám mươi lăm nghìn" và trình duyệt ghi lại bằng chữ, code chỉ đối chiếu được khi AI trả về `amount`. Người dùng luôn xem số tiền trên thẻ trước khi xác nhận.

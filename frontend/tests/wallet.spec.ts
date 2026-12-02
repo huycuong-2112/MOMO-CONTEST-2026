@@ -14,10 +14,10 @@ async function openTool(page: Page, name: string, tool: string) {
 }
 async function fillSamples(page: Page) {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Người dùng', exact: true }).click()
+  await page.getByRole('button', { name: 'Database', exact: true }).click()
   await page.getByRole('button', { name: 'Điền dữ liệu mẫu' }).click()
   await expect(page.locator('.user-row')).toHaveCount(7)
-  await page.getByRole('button', { name: 'Đóng Người dùng' }).click()
+  await page.getByRole('button', { name: 'Đóng Database người dùng' }).click()
 }
 
 test('top up changes the database balance once even when the reply is lost', async ({ page }) => {
@@ -40,9 +40,9 @@ test('top up changes the database balance once even when the reply is lost', asy
   await expect(mai.getByRole('status')).toContainText('1.751.000 ₫')
   await mai.getByRole('button', { name: 'Quay lại' }).click()
   await expect(mai.locator('.wallet-balance')).toContainText('1.751.000 ₫')
-  await page.getByRole('button', { name: 'Người dùng', exact: true }).click()
+  await page.getByRole('button', { name: 'Database', exact: true }).click()
   await expect(page.locator('.user-row').first()).toContainText('1.751.000 ₫')
-  await page.getByRole('button', { name: 'Đóng Người dùng' }).click()
+  await page.getByRole('button', { name: 'Đóng Database người dùng' }).click()
   await page.getByRole('button', { name: 'Bắt đầu lại' }).click()
   await toggleUser(page, 'Mai')
   await expect(mai.locator('.launcher-profile')).toContainText('1.751.000 ₫')
@@ -151,14 +151,14 @@ test('receive needs a bank account and warns before making a QR of a real-lookin
   await page.goto('/')
   const mai = await openTool(page, 'Mai', 'Nhận tiền')
   await expect(mai.getByText('Chưa có tài khoản ngân hàng')).toBeVisible()
-  await page.getByRole('button', { name: 'Người dùng', exact: true }).click()
+  await page.getByRole('button', { name: 'Database', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('button', { name: /^Mai/ }).click()
   await dialog.getByLabel('Ngân hàng').fill('ACB')
   await dialog.getByLabel('Số tài khoản').fill('123456')
   await dialog.getByRole('button', { name: 'Lưu thay đổi' }).click()
   await expect(dialog.getByText('✓ Đã lưu Mai')).toBeVisible() // đóng sớm hơn thì app hỏi bỏ thay đổi
-  await dialog.getByRole('button', { name: 'Đóng Người dùng' }).click()
+  await dialog.getByRole('button', { name: 'Đóng Database người dùng' }).click()
   const create = mai.getByRole('button', { name: 'Tạo QR' })
   await expect(create).toBeDisabled()
   await expect(mai.getByAltText('QR nhận tiền của Mai')).toHaveCount(0)

@@ -36,54 +36,23 @@ async function setup(page: Page, { provider = 'groq', deny = '' } = {}) {
 }
 const micLog = (page: Page) => page.evaluate(() => (window as unknown as { micLog: { opened: number; stopped: number } }).micLog)
 const press = (page: Page) => mai(page).getByRole('button', { name: 'Nói với Pay Agent' }).click()
-const agree = (page: Page) => page.getByRole('button', { name: 'Đồng ý gửi giọng nói' }).click()
-
-test('voice needs its own consent, then fills the box without sending', async ({ page }, info) => {
-  await page.addInitScript(() => localStorage.setItem('pay-agent-ai-consent-v2', 'groq:yes'))
+test('Groq voice starts without a question and fills the box without sending', async ({ page }) => {
   const sent = await setup(page)
   const messages: string[] = []
   page.on('request', request => { if (request.url().endsWith('/agent/messages')) messages.push(request.url()) })
   await press(page)
-  const dialog = page.getByRole('dialog', { name: 'Gửi giọng nói cho Groq?' })
-  await expect(dialog).toBeVisible() // đồng ý gửi chữ chưa đủ
-  expect((await micLog(page)).opened).toBe(0)
-  await page.screenshot({ path: info.outputPath('voice-consent.png'), animations: 'disabled' })
-  await agree(page)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(mai(page).getByText(/^Đang nghe…/)).toBeVisible()
   await mai(page).getByRole('button', { name: 'Xong ghi âm' }).click()
   await expect(mai(page).getByRole('textbox', { name: 'Nhắn Pay Agent' })).toHaveValue('Chuyển tiền cho Lan')
   expect(sent).toEqual([{ type: 'audio/webm;codecs=opus', consent: 'groq', size: 8 }])
   expect(await micLog(page)).toEqual({ opened: 1, stopped: 1 }) // mic đã tắt
   expect(messages).toEqual([])
-  await page.reload()
-  await toggleUser(page, 'Mai')
-  await mai(page).getByRole('button', { name: 'Mở Pay Agent' }).click()
-  await press(page)
-  await expect(mai(page).getByText(/^Đang nghe…/)).toBeVisible() // đã nhớ lựa chọn
-  // Chọn bộ luật thì rút luôn đồng ý gửi giọng nói.
-  await mai(page).getByRole('button', { name: 'Xong ghi âm' }).click()
-  await page.getByRole('button', { name: 'AI: Groq' }).click()
-  await page.getByRole('button', { name: 'Chỉ dùng bộ luật' }).click()
-  await press(page)
-  await expect(dialog).toBeVisible()
-})
-
-test('refusing or closing the question never opens the microphone', async ({ page }) => {
-  const sent = await setup(page)
-  for (const refuse of [() => page.getByRole('button', { name: 'Không, tôi sẽ nhập tay' }).click(), () => page.keyboard.press('Escape')]) {
-    await press(page)
-    await expect(page.getByRole('dialog')).toBeVisible()
-    await refuse()
-    await expect(mai(page).getByRole('alert')).toContainText('Mic cần bạn đồng ý')
-  }
-  expect(sent).toEqual([])
-  expect((await micLog(page)).opened).toBe(0)
 })
 
 test('closing the tray or hiding the phone drops the recording', async ({ page }) => {
   const sent = await setup(page)
   await press(page)
-  await agree(page)
   await expect(mai(page).getByText(/^Đang nghe…/)).toBeVisible()
   await mai(page).getByRole('button', { name: 'Đóng Pay Agent' }).click()
   await mai(page).getByRole('button', { name: 'Mở Pay Agent' }).click()
@@ -101,7 +70,6 @@ for (const [name, message] of [['NotAllowedError', 'Quyền mic đang bị chặ
   test('explains ' + name, async ({ page }) => {
     await setup(page, { deny: name })
     await press(page)
-    await agree(page)
     await expect(mai(page).getByRole('alert')).toContainText(message)
     await expect(mai(page).getByRole('button', { name: 'Nói với Pay Agent' })).toBeEnabled()
   })
@@ -113,9 +81,7 @@ test('a backend error is shown and the mic can be used again', async ({ page }) 
   for (const check of [() => expect(mai(page).getByRole('alert')).toContainText('Không nghe rõ.'),
     () => expect(mai(page).getByRole('textbox', { name: 'Nhắn Pay Agent' })).toHaveValue('Chuyển tiền cho Lan')]) {
     await press(page)
-    const question = page.getByRole('button', { name: 'Đồng ý gửi giọng nói' })
-    await expect(question.or(mai(page).getByText(/^Đang nghe…/))).toBeVisible()
-    if (await question.isVisible()) await question.click()
+    await expect(mai(page).getByText(/^Đang nghe…/)).toBeVisible()
     await mai(page).getByRole('button', { name: 'Xong ghi âm' }).click()
     await check()
   }
@@ -139,7 +105,6 @@ test('the bill form also uses Groq voice', async ({ page }) => {
   const phone = await openDraft(page)
   await phone.getByRole('button', { name: 'Dùng giọng nói' }).click()
   await phone.getByRole('button', { name: 'Bấm mic' }).click()
-  await agree(page)
   await phone.getByRole('button', { name: 'Xong ghi âm' }).click()
   await expect(phone.getByRole('textbox', { name: 'Yêu cầu chia tiền' })).toHaveValue('Chuyển tiền cho Lan')
   expect(sent).toHaveLength(1)

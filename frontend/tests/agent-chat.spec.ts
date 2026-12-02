@@ -4,9 +4,8 @@ import { chooseQr, toggleUser } from './helpers'
 type Body = { text: string; history: { role: string; text: string }[] }
 const mai = (page: Page) => page.getByRole('region', { name: 'Máy Mai', exact: true })
 /** Giả Groq bằng câu trả lời cố định, không gọi AI thật. */
-async function fakeGroq(page: Page, consent = true) {
+async function fakeGroq(page: Page) {
   const bodies: Body[] = []
-  if (consent) await page.addInitScript(() => localStorage.setItem('pay-agent-ai-consent-v2', 'groq:yes'))
   await page.route('**/api/v1/health', route => route.fulfill({ json: { status: 'ok', agentProvider: 'groq' } }))
   await page.route('**/agent/messages', route => {
     const body = route.request().postDataJSON() as Body
@@ -82,24 +81,15 @@ test('the tray on a QR screen can chat and still prepares a transfer', async ({ 
   expect(bodies).toHaveLength(5)
 })
 
-test('rules keep the transfer hint and earlier rules turns are not sent after consent', async ({ page }) => {
-  const bodies = await fakeGroq(page, false)
-  await mai(page).getByRole('button', { name: 'Tiền điện nước' }).click()
+test('turns answered by rules are not sent back to Groq', async ({ page }) => {
+  const bodies = await fakeGroq(page)
+  // Groq lỗi ở câu đầu nên app trả lời bằng bộ luật. Câu này không được gửi lại cho Groq.
+  await page.route('**/agent/messages', route => route.fulfill({ json: { kind: 'other', topic: 'features', reply: 'Trả lời: chào', provider: 'rules' } }), { times: 1 })
   await mai(page).getByRole('button', { name: 'Mở Pay Agent' }).click()
   await say(page, 'chào')
-  await expect(page.getByRole('dialog')).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(mai(page).locator('.agent-reply').last()).toContainText('Trả lời: chào')
-  await expect(page.getByRole('dialog')).toHaveCount(0) // mỗi câu chỉ hỏi một lần
-  await mai(page).getByRole('button', { name: 'Về màn hình chính' }).click()
-  await mai(page).getByRole('button', { name: 'Mở Pay Agent' }).click()
-  await say(page, 'Bí mật trước khi đồng ý')
-  await page.getByRole('button', { name: 'Chỉ dùng bộ luật' }).click()
-  await expect(reply(page, 'Trả lời: Bí mật trước khi đồng ý')).toBeVisible()
-  await page.getByRole('button', { name: 'AI: Bộ luật' }).click()
-  await page.getByRole('button', { name: 'Đồng ý dùng Groq' }).click()
-  await say(page, 'Sau khi đồng ý')
-  await expect(reply(page, 'Trả lời: Sau khi đồng ý')).toBeVisible()
+  await expect(reply(page, 'Trả lời: chào')).toBeVisible()
+  await say(page, 'Sau đó')
+  await expect(reply(page, 'Trả lời: Sau đó')).toBeVisible()
   expect(bodies.at(-1)!.history).toEqual([])
 })
 

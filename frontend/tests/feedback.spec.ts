@@ -448,7 +448,7 @@ test('Messages has no sample chat and the guide offers only Tiền điện nư�
   await page.mouse.move(0, 0)
   await page.screenshot({ path: info.outputPath('empty-inbox.png'), animations: 'disabled' })
   await page.getByRole('button', { name: 'Cách dùng' }).click()
-  const journey = page.getByRole('button', { name: /^Chuyển tiền từ QR trên màn hình/ })
+  const journey = page.getByRole('button', { name: /^Chuyển tiền QR ngay trên màn hình/ })
   await journey.click()
   await expect(page.getByRole('button', { name: 'Thử với Tin nhắn' })).toHaveCount(0)
   await page.screenshot({ path: info.outputPath('guide-qr.png'), animations: 'disabled' })
@@ -480,9 +480,9 @@ test('no Linh sample is left, and the debt guide uses the Taxi bill', async ({ p
   }
 
   await page.getByRole('button', { name: 'Cách dùng' }).click()
-  await page.getByRole('button', { name: /^Quản lý hóa đơn nợ/ }).click()
+  await page.getByRole('button', { name: /^AI quản lý các khoản thu chi/ }).click()
   await look()
-  await page.getByRole('button', { name: 'Thử ghi nợ' }).click()
+  await page.getByRole('button', { name: 'Thử với bill Taxi' }).click()
   await expect(lan.getByRole('region', { name: 'Trang web' })).toContainText('Minh nhận tiền')
   await lan.getByRole('button', { name: /^Lan 60/ }).click()
   await look()

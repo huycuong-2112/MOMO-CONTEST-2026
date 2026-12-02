@@ -3,8 +3,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { addUser as declareUser, saveShare, expectClearIcon, openDraft, png, toggleUser, upload, userToggles, vietQr } from './helpers'
 
 async function openUsers(page: Page) {
-  await page.getByRole('button', { name: 'Người dùng', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Người dùng' })
+  await page.getByRole('button', { name: 'Database', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Database người dùng' })
   await expect(dialog.getByRole('button', { name: /^Mai/ })).toBeVisible()
   return dialog
 }
@@ -47,7 +47,7 @@ test('a user can be added, edited, used on a phone and deleted', async ({ page }
   await dialog.getByRole('button', { name: 'Xóa', exact: true }).click()
   await dialog.getByRole('button', { name: 'Xóa hẳn Cường' }).click()
   await expect(dialog.getByRole('button', { name: /^Cường/ })).toHaveCount(0)
-  await dialog.getByRole('button', { name: 'Đóng Người dùng' }).click()
+  await dialog.getByRole('button', { name: 'Đóng Database người dùng' }).click()
   await expect(phone).toHaveCount(0)
 })
 test('samples fill once and users survive reload and restart', async ({ page }, info) => {
@@ -66,7 +66,7 @@ test('samples fill once and users survive reload and restart', async ({ page }, 
   await page.reload()
   await openUsers(page)
   await expect(dialog.locator('.user-row')).toHaveCount(7)
-  await dialog.getByRole('button', { name: 'Đóng Người dùng' }).click()
+  await dialog.getByRole('button', { name: 'Đóng Database người dùng' }).click()
   await page.getByRole('button', { name: 'Bắt đầu lại' }).click()
   await openUsers(page)
   await expect(dialog.locator('.user-row')).toHaveCount(7)
@@ -76,7 +76,7 @@ test('users survive a restart whose response was lost', async ({ page }) => {
   await page.goto('/')
   const dialog = await openUsers(page)
   await addUser(page, 'Quỳnh', '1000')
-  await dialog.getByRole('button', { name: 'Đóng Người dùng' }).click()
+  await dialog.getByRole('button', { name: 'Đóng Database người dùng' }).click()
   let lost = 0
   await page.route('**/api/v1/demo/sessions', async route => {
     if (lost++) return route.continue()
@@ -92,7 +92,7 @@ test('a slower second tab cannot replace restarted users with an empty session',
   await page.goto('/')
   const dialog = await openUsers(page)
   await addUser(page, 'Quỳnh', '1000')
-  await dialog.getByRole('button', { name: 'Đóng Người dùng' }).click()
+  await dialog.getByRole('button', { name: 'Đóng Database người dùng' }).click()
   const second = await context.newPage()
   let waiting = false
   let release = () => {}
@@ -153,7 +153,7 @@ test('renaming the owner is used for new bills and people in bills are listed', 
   await dialog.getByLabel('Tên *').fill('Nguyên')
   await dialog.getByRole('button', { name: 'Lưu thay đổi' }).click()
   await expect(dialog.getByRole('heading', { name: 'Nguyên' })).toBeVisible()
-  await dialog.getByRole('button', { name: 'Đóng Người dùng' }).click()
+  await dialog.getByRole('button', { name: 'Đóng Database người dùng' }).click()
   const owner = await openDraft(page, 'Nguyên')
   await expect(owner.getByText(/^Chủ bill: Nguyên/)).toBeVisible()
   await owner.getByRole('textbox', { name: 'Người chia' }).fill('Nguyên, Cường')
@@ -170,7 +170,7 @@ test('renaming the owner is used for new bills and people in bills are listed', 
   await expect(dialog.locator('.users-stats')).toContainText('180.000 ₫')
 })
 async function openOwnerless(page: Page) {
-  await page.getByRole('button', { name: 'Người dùng', exact: true }).click()
+  await page.getByRole('button', { name: 'Database', exact: true }).click()
   await expect(page.getByRole('dialog').getByRole('button', { name: /^Cường/ })).toBeVisible()
 }
 for (const width of [1024, 390, 320]) {
@@ -211,7 +211,7 @@ test('a downloaded user QR returns the name and account and pays that user', asy
   const file = await downloadQr(page, dialog)
   await qr.getByLabel('Số tiền trên QR (₫)').fill('1')
   await expect(qr.getByRole('img')).toHaveCount(0)
-  await dialog.getByRole('button', { name: 'Đóng Người dùng' }).click()
+  await dialog.getByRole('button', { name: 'Đóng Database người dùng' }).click()
 
   await toggleUser(page, 'Mai')
   const owner = page.getByRole('region', { name: 'Máy Mai', exact: true })
@@ -273,7 +273,7 @@ test('custom information can be added, kept after restart and removed', async ({
   await dialog.getByRole('button', { name: 'Bỏ thông tin 1' }).click()
   await dialog.getByRole('button', { name: 'Lưu thay đổi' }).click()
   await expect(dialog.getByText('✓ Đã lưu Cường')).toBeVisible()
-  await dialog.getByRole('button', { name: 'Đóng Người dùng' }).click()
+  await dialog.getByRole('button', { name: 'Đóng Database người dùng' }).click()
   await page.getByRole('button', { name: 'Bắt đầu lại' }).click()
   await openUsers(page)
   await dialog.getByRole('button', { name: /^Cường/ }).click()
@@ -449,7 +449,7 @@ test('several users can be turned on and each phone shows its own saved informat
   await dialog.getByLabel('Nội dung thông tin 1').fill('A1')
   await dialog.getByRole('button', { name: 'Thêm vào database' }).click()
   await expect(dialog.getByText('✓ Đã lưu Cường')).toBeVisible()
-  await dialog.getByRole('button', { name: 'Đóng Người dùng' }).click()
+  await dialog.getByRole('button', { name: 'Đóng Database người dùng' }).click()
   await expect(page.locator('section.device')).toHaveCount(0)
 
   for (const name of ['Cường', 'Lan', 'Mai']) await toggleUser(page, name)
@@ -473,7 +473,7 @@ test('several users can be turned on and each phone shows its own saved informat
   await dialog.getByLabel('Nội dung thông tin 1').fill('B2')
   await dialog.getByRole('button', { name: 'Lưu thay đổi' }).click()
   await expect(dialog.getByText('✓ Đã lưu Cường')).toBeVisible()
-  await dialog.getByRole('button', { name: 'Đóng Người dùng' }).click()
+  await dialog.getByRole('button', { name: 'Đóng Database người dùng' }).click()
   await expect(details).toContainText('B2')
   for (const name of ['Cường', 'Lan', 'Mai']) await toggleUser(page, name)
   await expect(page.getByText('Chọn người dùng ở trên để bật máy của họ.')).toBeVisible()
@@ -482,7 +482,7 @@ test('a database user listed first in a bill is only a recorded name, not its ow
   await page.goto('/')
   const dialog = await openUsers(page)
   await addUser(page, 'Nguyên', '1000000')
-  await dialog.getByRole('button', { name: 'Đóng Người dùng' }).click()
+  await dialog.getByRole('button', { name: 'Đóng Database người dùng' }).click()
   const owner = await openDraft(page)
   await expect(owner.getByText('Chủ bill: Mai · Người trả: Lan, Nguyên')).toBeVisible()
   await owner.getByRole('textbox', { name: 'Người chia' }).fill('Nguyên, Cường')
@@ -504,7 +504,7 @@ for (const width of [1440, 1000, 390, 320]) {
     await dialog.getByRole('button', { name: 'Điền dữ liệu mẫu' }).click()
     await expect(dialog.locator('.user-row')).toHaveCount(7)
     for (const name of ['Cường 1', 'Nguyên', 'Nguyên 2']) await addUser(page, name, '1250000')
-    await dialog.getByRole('button', { name: 'Đóng Người dùng' }).click()
+    await dialog.getByRole('button', { name: 'Đóng Database người dùng' }).click()
     await expect(userToggles(page).getByRole('button')).toHaveCount(10)
     await toggleUser(page, 'Hùng')
     await toggleUser(page, 'Nguyên 2')

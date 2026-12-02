@@ -35,6 +35,7 @@ a { color: var(--deep); text-underline-offset: 3px; }
 @keyframes enter { from { opacity: .6; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 h1 { font-size: clamp(30px, 3.4vw, 48px); letter-spacing: -.042em; line-height: 1.1; font-weight: 760; }
 .intro p { color: var(--muted); margin-top: 7px; }
+.intro .ai-note { font-size: 13px; }
 .workbench { display: grid; grid-template-columns: minmax(0,1fr) minmax(284px,365px); gap: 16px; align-items: start; padding: 24px 22px 26px; border-radius: 23px; background: var(--stage); margin-bottom: 24px; }
 .device { width: min(100%,283px); min-width: 0; }
 .device-label { display: flex; align-items: center; gap: 9px; font-size: 16px; font-weight: 750; height: 23px; margin: 0 4px calc(var(--device-caption) - 23px); }
@@ -328,13 +329,7 @@ button.homebar:focus-visible { outline-offset: -2px; }
 .chat-bottom { position: sticky; bottom: 0; margin-top: auto; padding-top: 6px; background: #fff; }
 .chat-bottom > .error { padding: 0 15px 6px; }
 .screen-content.in-chat > .app-header { position: sticky; top: 0; z-index: 1; background: #fff; }
-.consent-dialog { width: min(480px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: 20px; border: 1px solid var(--line); border-radius: 18px; color: var(--ink); overflow: auto; font-size: 14px; line-height: 1.5; }
-.consent-dialog::backdrop { background: #241d2280; }
-.consent-dialog h2 { margin: 0 0 10px; font-size: 19px; line-height: 1.25; }
-.consent-dialog ul { display: grid; gap: 6px; margin: 12px 0 16px; padding-left: 20px; }
-.consent-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-@media (max-width: 430px) { .top-actions { flex-wrap: wrap; } .consent-actions button { flex: 1 1 100%; } }
-.consent-dialog a { padding: 0; color: var(--deep); text-decoration: underline; }
+@media (max-width: 430px) { .top-actions { flex-wrap: wrap; } }
 .agent-turns { max-height: 250px; overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; }
 .agent-data summary { cursor: pointer; font-weight: 600; color: var(--deep); }
 .agent-data .agent-source { margin: 6px 0 0; padding-top: 6px; border-top: 1px solid var(--line); }

@@ -68,6 +68,13 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
   const [message, setMessage] = useState('')
   const [sent, setSent] = useState('')
   const { turns, setTurns, error: chatError } = useAgentChat(account)
+  /** Thêm lượt chat. Câu trả lời về dữ liệu ví hoàn tất bước cuối của kịch bản thu chi trong bảng hướng dẫn. */
+  const addTurns = (change: (items: AgentTurn[]) => AgentTurn[]) => setTurns(items => {
+    const next = change(items)
+    const kind = next.length > items.length ? next.at(-1)?.answer.kind : undefined
+    if (kind && ['receivables', 'debts', 'stats', 'balance'].includes(kind)) queueMicrotask(() => update('debt', 6, 'Pay Agent đã trả lời từ dữ liệu của bạn.'))
+    return next
+  })
   const [address, setAddress] = useState('')
   const [screenQrs, setScreenQrs] = useState<ScreenQr[]>([])
   const [pickedQr, setPickedQr] = useState<ScreenQr>()
@@ -114,7 +121,7 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
   function openRecentBill() {
     request.clear()
     void request.run(signal => demoApi.receivedBills(signal, account), items => manage(items.at(-1), true),
-      () => update('group', 0, 'Bấm Thử tạo và chia bill để mở lại.', true))
+      () => update('group', 0, 'Bấm Thử tạo bill để mở lại.', true))
   }
   /** Link bill luôn mở bằng app Trình duyệt trong máy. Bấm Quay lại thì về đúng chỗ vừa mở link. */
   function openLink(link: string, from: Place = here()) {
@@ -147,7 +154,7 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
       return { saved, items: await demoApi.debts('recent', signal, account) }
     }, ({ saved, items }) => {
       setHighlight(saved.id); setDebts(items); setSort('recent'); setView('debts')
-      update('debt', 5, 'Đã lưu khoản. Bấm Sắp xếp để thử đổi thứ tự.')
+      update('debt', 5, 'Đã lưu khoản. Mở Pay Agent rồi hỏi "Tôi nợ ai?" hoặc "Thống kê tháng này".')
     }, () => update('debt', 3, 'Thử lưu lại khoản này.', true))
   }
   function openDebt(debt: Debt) {
@@ -300,7 +307,7 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
       if (found && found !== screenQrs) { setScreenQrs(found); setPickedQr(undefined) }
       if (prepared) { setTransfer(prepared); update('qr', 4, 'Kiểm tra thông tin rồi bấm Xác nhận chuyển.') }
       else if (answer) {
-        setTurns(items => [...items, turn ?? { text, answer }]); setSent(''); setWaiting(wait)
+        addTurns(items => [...items, turn ?? { text, answer }]); setSent(''); setWaiting(wait)
         update('qr', wait ? 2 : 1, wait?.for === 'qr' ? 'Chọn mã QR muốn dùng.' : wait ? 'Nhập số tiền cần chuyển.' : 'Bấm mic hoặc nhập yêu cầu chuyển tiền.')
       }
     },
@@ -409,7 +416,7 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
       {(view === 'utilities' || view === 'share') && !drawer && !context && !importing && <button className="agent-float" aria-label="Mở Pay Agent" onClick={openAgent}><Icon name="wallet" /></button>}
       <div className={view === 'chat' ? 'sheet-layer' : 'sheet-plain'}>
       {importing && <QrImport key={messageQr} account={account} initial={messageQr} close={() => setImporting(false)}/>}
-      {context && !importing && <ContextAgent account={account} name={name} bills={bills} turns={turns} setTurns={setTurns} chatError={chatError} question={context.question} initialRequest={context.initialRequest} hints={hints} asked={() => setAsked(true)} close={() => setContext(undefined)} openBillTab={openBillTab} importQr={importQr}/>}
+      {context && !importing && <ContextAgent account={account} name={name} bills={bills} turns={turns} setTurns={addTurns} chatError={chatError} question={context.question} initialRequest={context.initialRequest} hints={hints} asked={() => setAsked(true)} close={() => setContext(undefined)} openBillTab={openBillTab} importQr={importQr}/>}
       {drawer && !context && <AgentSheet close={() => { mic.cancel(); setDrawer(false) }} busy={request.busy}
         clear={turns.length > 0 && !transfer ? () => { setTurns(() => []); setSent(''); resetTransfer(); setScreenQrs([]) } : undefined}>
         {!sent && !turns.length && <p className="bubble">{view === 'chat' ? 'Chào bạn, mình có thể giúp gì? Nhắn "Quét mã QR trên màn hình" để mình quét mã đang hiện.'

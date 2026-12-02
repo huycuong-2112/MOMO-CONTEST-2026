@@ -12,13 +12,13 @@ ANSWERS: dict[Topic, str] = {
                     "tin nhắn, thông báo hoặc hồ sơ của mình. "
                     "Bạn cũng có thể nhờ mình tạo bill, lấy link bill, hoặc đọc mã QR đang hiện để chuyển tiền.",
     Topic.SOURCE: "Số liệu lấy từ database của app, theo tài khoản đang dùng trên máy này. Phần hướng dẫn được viết sẵn trong app. "
-                  "Nếu bạn đồng ý dùng Groq, app gửi các số liệu cần thiết cho Groq để viết câu trả lời, rồi đối chiếu lại. "
+                  "Khi bật Groq, app gửi các số liệu cần thiết cho Groq để viết câu trả lời, rồi đối chiếu lại. "
                   "Groq không truy cập được database và không xem được dữ liệu của người khác.",
     Topic.TRANSFER: "Mở ví Pay Agent rồi bấm Chuyển tiền, sau đó chọn Nhập tay hoặc Quét QR. "
                     "Kiểm tra thông tin rồi bấm xác nhận thì tiền mô phỏng mới được chuyển.",
     Topic.SCAN_QR: "Mở màn hình có mã QR, mở Pay Agent rồi nhắn \"Quét mã QR trên màn hình\" và bấm chọn mã. Nếu có ảnh QR, hãy mở ví Pay Agent rồi bấm Quét QR ở cuối màn hình.",
     Topic.RECEIVE: "Mở ví Pay Agent rồi bấm Nhận tiền để xem mã QR của bạn. "
-                   "Nếu chưa có tài khoản ngân hàng, hãy bấm Người dùng ở đầu trang để thêm.",
+                   "Nếu chưa có tài khoản ngân hàng, hãy bấm Database ở đầu trang để thêm.",
     Topic.TOP_UP: "Mở ví Pay Agent rồi bấm Nạp tiền. Đây là tiền mô phỏng.",
     Topic.HISTORY: "Mở ví Pay Agent rồi bấm Lịch sử, chọn Từ lúc mở web hoặc Tất cả. Bạn cũng có thể hỏi mình \"Giao dịch gần đây\".",
     Topic.CREATE_BILL: "Nhắn cho mình tổng tiền, người trả và cách chia, ví dụ \"Ăn tối 360.000 đồng, chia đều Mai, Lan và Minh\". "
@@ -29,7 +29,7 @@ ANSWERS: dict[Topic, str] = {
     Topic.REMIND: "Mở bill trong Cần thu rồi bấm Nhắc trả cạnh tên người cần nhắc. Nút này chỉ hiện khi phần chưa trả đã gắn với tài khoản, "
                   "thường là sau khi người đó bấm Ghi nợ.",
     Topic.MESSAGES: "Mở Tin nhắn, bấm dấu + rồi chọn người nhận. Bạn có thể kéo thả hoặc dán ảnh QR vào đoạn chat.",
-    Topic.USERS: "Bấm Người dùng ở đầu trang để xem, thêm hoặc sửa người dùng. Bấm tên một người ở phía trên các máy để bật hoặc tắt máy của họ.",
+    Topic.USERS: "Bấm Database ở đầu trang để xem, thêm hoặc sửa người dùng. Bấm tên một người ở phía trên các máy để bật hoặc tắt máy của họ.",
     Topic.SAFETY: "Đừng đưa mật khẩu, PIN hay OTP cho ai. Nếu nghi bị lừa, hãy dừng lại và đừng bấm xác nhận. "
                   "Hãy gọi lại người gửi bằng số bạn đã biết. App này chỉ dùng tiền mô phỏng.",
     Topic.OTHER_ACCOUNT: "Mình chỉ xem được dữ liệu của người dùng máy này, không xem được dữ liệu riêng của người khác.",

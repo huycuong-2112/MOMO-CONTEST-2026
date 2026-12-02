@@ -146,7 +146,7 @@ def pipeline(name, steps, stops, extra=None):
 
 pipeline("fig-qr-transfer", [
     ("human", "Yêu cầu", ["Nhắn hoặc nói:", "“Trả tiền QR trên màn hình”", "Mỗi lệnh mới đều quét lại"]),
-    ("llm", "Hiểu ý định", ["gpt-oss-120b, JSON strict", "→ muốn chuyển? số tiền?", "Không đồng ý Groq: bộ luật"]),
+    ("llm", "Hiểu ý định", ["gpt-oss-120b, JSON strict", "→ muốn chuyển? số tiền?", "Groq lỗi: dùng bộ luật"]),
     ("code", "Quét màn hình", ["jsQR đọc ảnh đang hiển thị", "Bỏ khay Agent khỏi ảnh", "Ảnh không rời trình duyệt"]),
     ("human", "Chọn mã QR", ["Luôn phải bấm chọn,", "kể cả khi chỉ có một mã", ""]),
     ("code", "Kiểm tra chính sách", ["Người nhận đã khai báo", "Số tiền nói = số trong QR", "Đủ số dư · không tự trả"]),
@@ -186,7 +186,7 @@ pipeline("fig-grounded-qa", [
     ("human", "Hiển thị", ["Câu trả lời + nhãn Groq viết", "Nút “Xem số liệu từ app”", "để tự đối chiếu"]),
 ], [
     (2, "Hỏi lại mốc thời gian", "không rõ"),
-    (3, "Dùng bộ luật", "không đồng ý / lỗi"),
+    (3, "Dùng bộ luật", "Groq lỗi, hết lượt"),
     (7, "Dùng câu do code viết", "không đạt"),
 ])
 
@@ -198,11 +198,11 @@ def architecture():
     rb, s1, s2, ex = 72, 300, 488, 748  # hàng: trình duyệt, máy chủ 1, máy chủ 2, dịch vụ ngoài
     fig.group(24, 40, 1000, 196, "Trình duyệt")
     fig.group(24, 268, 1000, 388, "Máy chủ Pay Agent · FastAPI", right=True)
-    fig.group(24, 716, 1000, 196, "Dịch vụ ngoài · chỉ khi người dùng đồng ý")
+    fig.group(24, 716, 1000, 196, "Dịch vụ AI bên ngoài")
 
     fig.box(x1, rb, w, h, "human", "Giao diện React", ["Nhiều điện thoại demo,", "mỗi máy một người dùng"])
     fig.box(x2, rb, w, h, "code", "Đọc QR (jsQR)", ["Đọc ảnh đang hiển thị", "ngay trong trình duyệt"])
-    fig.box(x3, rb, w, h, "human", "Đồng ý gửi dữ liệu", ["chữ · dữ liệu ví · giọng nói", "Mặc định: chỉ dùng bộ luật"])
+    fig.box(x3, rb, w, h, "human", "Database người dùng", ["Thêm người dùng, số dư,", "kéo ảnh QR để lấy tài khoản"])
 
     fig.box(x1, s1, w, h, "code", "REST API /api/v1", ["Token phiên xác định", "tài khoản của từng máy"])
     fig.box(x2, s1, w, h, "code", "Nghiệp vụ", ["Bill, ghi nợ, giao dịch,", "tin nhắn, thông báo"])

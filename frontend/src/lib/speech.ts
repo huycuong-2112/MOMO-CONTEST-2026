@@ -1,4 +1,4 @@
-import { aiProvider, askVoiceConsent } from './consent'
+import { aiProvider } from './consent'
 import { api } from './api'
 
 type SpeechResult = { results: ArrayLike<ArrayLike<{ transcript: string }>> }
@@ -94,9 +94,6 @@ export function listen(account: string, on: Events) {
       const provider = await aiProvider().catch(() => undefined)
       if (cancelled) return
       if (provider?.name !== 'groq') return useBrowser()
-      const allowed = await askVoiceConsent(provider)
-      if (cancelled) return
-      if (!allowed) return fail('Mic cần bạn đồng ý gửi giọng nói cho Groq.' + typed)
       await useGroq(provider.name)
     } catch (error) { fail((deviceErrors[(error as Error).name] ?? 'Không mở được mic.') + typed) }
   })()

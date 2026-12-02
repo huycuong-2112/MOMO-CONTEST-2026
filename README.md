@@ -124,7 +124,7 @@ Mỗi luồng là một pipeline các bước, tô màu theo **ai quyết địn
 ## 5. Kiến trúc hệ thống
 
 <p align="center"><img src="docs/images/fig-system-architecture.png" alt="Kiến trúc hệ thống Pay Agent" width="100%"></p>
-<p align="center"><b>Hình 4.</b> Kiến trúc hệ thống. Dữ liệu chỉ ra ngoài (Groq) khi người dùng đã đồng ý, và mọi câu trả lời của AI đi qua bước kiểm tra trước khi hiện.</p>
+<p align="center"><b>Hình 4.</b> Kiến trúc hệ thống. Chỉ Agent gửi dữ liệu ra ngoài (Groq), và mọi câu trả lời của AI đi qua bước kiểm tra trước khi hiện.</p>
 
 - **Backend là nơi quyết định.** AI chỉ trả về ý định và tham số có cấu trúc (JSON strict). Mọi số tiền, quyền truy cập và trạng thái giao dịch đều do code kiểm tra.
 - **Luôn có đường dự phòng.** Nếu Groq lỗi, hết lượt hoặc quá 12 giây, Agent chuyển sang bộ luật tiếng Việt có sẵn nên app vẫn dùng được.
@@ -145,7 +145,7 @@ AI là thành phần tạo ra giá trị chính: nó biến một câu nói tự
 
 **Các lớp bảo vệ quanh AI:**
 
-1. **Đồng ý rõ ràng:** app hỏi trước khi gửi chữ, dữ liệu ví hoặc giọng nói cho Groq. Ba loại đồng ý tách riêng.
+1. **Minh bạch:** đầu trang ghi rõ Pay Agent dùng Groq và chỉ được nhập dữ liệu giả. Backend chỉ gửi ra ngoài khi request có header đồng ý, frontend gửi header này khi backend đang bật Groq.
 2. **Phạm vi dữ liệu:** tool không có tham số tài khoản. Tài khoản luôn lấy từ token của máy đang dùng, nên AI không đọc được dữ liệu người khác.
 3. **Thời gian do code hiểu:** "tháng trước", "quý này", "từ 1/12 đến 10/12" được đổi thành ngày cụ thể bằng code. Mốc không rõ thì hỏi lại.
 4. **Code tính toán:** tổng và chênh lệch do code tính, AI chỉ diễn đạt.
@@ -289,8 +289,8 @@ Mọi mã do AI hỗ trợ đều được thành viên đọc lại, chạy tes
 | Nguồn | **Toàn bộ là dữ liệu giả** do nhóm tạo: người dùng mẫu (Mai, Lan, Minh…), bill mẫu Taxi, người nhận mẫu "Điện nước An Bình". Số tài khoản mẫu bắt đầu bằng `DEMO` |
 | Dữ liệu cá nhân thật | **Không thu thập.** App nhắc người dùng chỉ nhập dữ liệu giả, và cảnh báo khi số tài khoản trông như thật |
 | Lưu ở đâu | SQLite trên máy chủ chạy backend, tách theo từng phiên trình duyệt. Phiên cũ hơn 7 ngày tự được dọn, trừ phiên có người dùng được nhập hoặc sửa |
-| Gửi cho bên thứ ba | Chỉ gửi cho Groq **khi người dùng bấm đồng ý**: câu nhắn, và nếu đồng ý thêm thì dữ liệu ví liên quan tới câu hỏi. Không gửi token, khóa API, mã nội bộ, ảnh màn hình hay nội dung QR |
-| Giọng nói | Cần đồng ý riêng. Không lưu đoạn ghi âm |
+| Gửi cho bên thứ ba | Khi backend bật Groq: câu nhắn và dữ liệu ví liên quan tới câu hỏi, của đúng người đang dùng máy. Đầu trang ghi rõ điều này. Không gửi token, khóa API, mã nội bộ, ảnh màn hình hay nội dung QR |
+| Giọng nói | Chỉ gửi khi bấm mic. Không lưu đoạn ghi âm |
 | Tiền | **Mô phỏng.** App không kết nối ngân hàng hay ví thật |
 
 ## 11. Giới hạn hiện tại

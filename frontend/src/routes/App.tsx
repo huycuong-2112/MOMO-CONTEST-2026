@@ -1,6 +1,5 @@
 import { Activity, useEffect, useRef, useState } from 'react'
 import { Icon } from '../components/ui'
-import { AiConsent } from '../features/AiConsent'
 import { DemoPhone, type PhoneCommand } from '../features/Payer'
 import { journeys, type Journey } from '../features/journeys'
 import { useDemoRequest } from '../features/useDemoRequest'
@@ -38,7 +37,11 @@ export function App() {
   const [pulses, setPulses] = useState(initial)
   const guideBody = useRef<HTMLDivElement>(null)
   const update: UpdateGuide = (journey, step, hint, error) => {
-    setPulses(previous => ({ ...previous, [journey]: { step, hint, error } }))
+    setPulses(previous => {
+      // Câu hỏi Pay Agent chỉ hoàn tất kịch bản thu chi khi đã ghi nợ xong, không đánh dấu các bước trước là xong.
+      if (journey === 'debt' && step === 6 && previous.debt.step < 5) return previous
+      return { ...previous, [journey]: { step, hint, error } }
+    })
   }
   useLiveData('phones' + epoch, signal => demoApi.phones(signal), items => { setUsers(items); setUsersError('') }, setUsersError)
   function turnOn(user: PhoneUser, command?: Omit<PhoneCommand, 'serial'>) {
@@ -151,13 +154,13 @@ export function App() {
   return <>
     <a className="skip" href="#demo">Đến khu vực dùng thử</a>
     <header className="site-header"><div className="wrap top"><a className="brand" href="/"><Icon name="brand"/>Pay Agent</a><div className="top-actions">
-      <button onClick={() => setUsersOpen(true)}>Người dùng</button>
-      <AiConsent/>
+      <button onClick={() => setUsersOpen(true)}>Database</button>
       <button aria-expanded={guideOpen} aria-controls={guideOpen ? 'guide' : undefined} onClick={toggleGuide}>Cách dùng</button>
       <button className="reset" onClick={reset}>Bắt đầu lại</button></div></div></header>
     <main className="wrap" id="demo">
-      <div className="intro" data-enter><h1>Chuyển tiền từ QR ngay trên màn hình</h1>
-        <p className="desktop-description">Đọc QR đang mở, kiểm tra giao dịch và chia bill trong cùng một trợ lý.</p><p className="mobile-description">Dữ liệu mô phỏng</p></div>
+      <div className="intro" data-enter><h1>Trợ lý AI cho thanh toán nhóm</h1>
+        <p className="desktop-description">Chuyển tiền theo mã QR trên màn hình, tự động tạo bill và hỏi AI về các khoản thu chi.</p><p className="mobile-description">Dữ liệu mô phỏng</p>
+        <p className="ai-note">Pay Agent dùng Groq để hiểu câu nhắn và trả lời từ dữ liệu ví. Mọi dữ liệu ở đây là dữ liệu giả, đừng nhập thông tin thật.</p></div>
       {request.error && <p className="error page-error" role="alert">{request.error}</p>}
       <div className={'workbench' + (guideOpen ? '' : ' no-guide')}>
         <div className="user-toggles" role="group" aria-label="Bật máy người dùng"><b>Người dùng</b>{users?.map(userToggle)}</div>
@@ -182,7 +185,7 @@ export function App() {
                   <span><b>{item.title}</b><small>{item.description}</small></span><span className="journey-role">{item.role}{!expanded && ' ›'}</span>
                 </button>
                 {expanded && <div className="journey-detail">
-                  <button className="primary" onClick={() => start(key)}>{key === 'qr' ? 'Thử với Tiền điện nước' : key === 'debt' ? 'Thử ghi nợ' : 'Thử tạo và chia bill'}</button>
+                  <button className="primary" onClick={() => start(key)}>{journeys[key].button}</button>
                   <div className="hint" aria-live="polite"><b>Hướng dẫn thao tác</b><p>{progress.hint}</p></div>
                 </div>}
               </section>
