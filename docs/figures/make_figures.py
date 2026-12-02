@@ -190,10 +190,10 @@ pipeline("fig-grounded-qa", [
 
 
 def architecture():
-    fig = Fig(1340, 720)
+    fig = Fig(1380, 720)
     fig.group(24, 40, 300, 580, "Trình duyệt")
     fig.group(356, 40, 660, 580, "Máy chủ Pay Agent · FastAPI")
-    fig.group(1080, 40, 236, 580, "Dịch vụ ngoài")
+    fig.group(1120, 40, 236, 580, "Dịch vụ ngoài")
     c1, c2, w = 380, 726, 266
     ra, rb, rc = 74, 252, 430
     gap = (c1 + w + c2) / 2
@@ -209,8 +209,8 @@ def architecture():
     fig.box(c2, rb, w, 128, "llm", "Agent điều phối", ["Tool calling, tối đa 3 lượt", "Hết giờ hoặc lỗi: bộ luật"])
     fig.box(c2, rc, w, 148, "code", "Kiểm tra câu trả lời", ["reply_check: chặn số tiền,", "ngày, tên không có trong", "dữ liệu, link và thao tác bịa"])
 
-    fig.box(1096, rb, 204, 128, "llm", "Groq", ["openai/gpt-oss-120b", "JSON strict, tools"])
-    fig.box(1096, rc, 204, 128, "llm", "Groq Whisper", ["whisper-large-v3", "giọng nói → chữ"])
+    fig.box(1136, rb, 204, 128, "llm", "Groq", ["openai/gpt-oss-120b", "JSON strict, tools"])
+    fig.box(1136, rc, 204, 128, "llm", "Groq Whisper", ["whisper-large-v3", "giọng nói → chữ"])
 
     # Trình duyệt → API
     fig.arrow([(174, ra + 128), (174, rb - 3)], "ảnh màn hình", (184, ra + 153), label_anchor="start")
@@ -226,8 +226,11 @@ def architecture():
     fig.arrow([(c2 + w / 2, rb), (c2 + w / 2, ra + 131)], "dự phòng", (c2 + w / 2 + 10, rb - 22), label_anchor="start")
     fig.arrow([(c2 + w / 2, rb + 128), (c2 + w / 2, rc - 3)], "trước khi hiện", (c2 + w / 2 + 10, rb + 154), label_anchor="start")
     # Ra ngoài, chỉ khi người dùng đồng ý
-    fig.arrow([(c2 + w, rb + 50), (1093, rb + 50)], "chỉ khi đồng ý", (1044, rb + 30))
-    fig.arrow([(c2 + w, rb + 100), (1044, rb + 100), (1044, rc + 64), (1093, rc + 64)], "giọng nói", (1044, rc + 20))
+    fig.arrow([(c2 + w, rb + 50), (1133, rb + 50)], "chỉ khi đồng ý", (1066, rb + 30))
+    fig.arrow([(c2 + w, rb + 100), (1068, rb + 100), (1068, rc + 64), (1133, rc + 64)])
+    mid = (rb + 100 + rc + 64) / 2  # nhãn xoay dọc theo đường, không đè lên khung
+    fig.add(f'<text x="1060" y="{mid}" font-size="12.5" font-weight="500" fill="{MUTED}" font-style="italic" '
+            f'text-anchor="middle" transform="rotate(-90 1060 {mid})">giọng nói</text>')
     fig.legend(34, 672, ["human", "llm", "code", "data"], stops=False)
     fig.save("fig-architecture")
 
