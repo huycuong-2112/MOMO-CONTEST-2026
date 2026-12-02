@@ -1,31 +1,53 @@
+import type { TraceStep } from '../lib/demo'
+
 export type Journey = 'qr' | 'group' | 'debt'
-export type Step = [title: string, description: string, source: 'UI' | 'Dịch vụ']
-export const journeys: Record<Journey, { title: string; description: string; role: 'Owner' | 'Payer'; start: string; steps: Step[] }> = {
-  qr: { title: 'Chuyển tiền từ QR trên màn hình', description: 'Dùng giọng nói để chuyển tiền từ QR đang mở.', role: 'Payer',
-    start: 'Chọn Tin nhắn hoặc Tiền điện nước để bắt đầu.', steps: [
-      ['Mở màn hình có QR','Tin nhắn hoặc hóa đơn Tiền điện nước.','UI'],
-      ['Nhận yêu cầu chuyển tiền','Nói hoặc nhập yêu cầu trong khay Agent.','UI'],
-      ['Đọc QR và hiểu lệnh','Lấy người nhận, số tiền và nội dung.','Dịch vụ'],
-      ['Hiện thẻ kiểm tra','Đối chiếu thông tin ngay trong chat.','UI'],
-      ['Xác nhận chuyển','Bấm Xác nhận chuyển trên thẻ.','UI'],
-      ['Trả kết quả chuyển tiền','Xem biên lai trong đoạn chat.','Dịch vụ'],
+export type Step = [title: string, description: string, source: 'UI' | 'AI' | 'Dịch vụ']
+/** Dòng chi tiết của một bước, lấy từ các bước backend đã chạy. `ok: false` là dừng ở bước đó. */
+export type Note = { text: string; ok: boolean }
+export type Notes = Record<number, Note>
+// Chỉ số bước khớp với các lệnh update(...) trong Payer.tsx và Owner.tsx. Đổi thứ tự bước thì sửa cả hai nơi đó.
+export const journeys: Record<Journey, { title: string; description: string; role: string; button: string; questions?: string[]; start: string; steps: Step[] }> = {
+  qr: { title: 'Chuyển tiền QR ngay trên màn hình', description: 'MoCare quét mã đang hiện, bạn xác nhận.', role: 'Mọi máy',
+    button: 'Thử với Tiền điện nước', start: 'Nhắn "Trả tiền QR trên màn hình".', steps: [
+      ['Nhắn yêu cầu','"Trả tiền QR trên màn hình".','UI'],
+      ['Quét màn hình','Tìm mã QR đang hiện, bạn chọn mã.','UI'],
+      ['AI hiểu câu','Có phải lệnh chuyển, số tiền nào.','AI'],
+      ['Code kiểm tra','Đối chiếu QR, người nhận, số tiền.','Dịch vụ'],
+      ['Bạn xác nhận','Bấm Xác nhận chuyển.','UI'],
+      ['Chuyển tiền','Trừ ví, ghi biên lai.','Dịch vụ'],
     ] },
-  group: { title: 'Quản lý hóa đơn nhóm', description: 'Chia tiền, gửi link và theo dõi ai đã trả.', role: 'Owner',
-    start: 'Bấm Xem cách chia trên máy Owner.', steps: [
-      ['Nhập yêu cầu chia tiền','Nhập tay hoặc dùng giọng nói.','UI'],
-      ['Tính và kiểm tra cách chia','Kiểm tra phần tiền của từng người.','UI'],
-      ['Duyệt và tạo hóa đơn','Chỉnh các phần tiền rồi xác nhận.','UI'],
-      ['Lưu hóa đơn','Tạo hóa đơn cùng các phần phải trả.','Dịch vụ'],
-      ['Lấy link hóa đơn','Agent trả đường dẫn để sao chép.','Dịch vụ'],
-      ['Gửi lời nhắc','Chọn một thành viên còn nợ.','Dịch vụ'],
+  group: { title: 'Tự động tạo bill', description: 'Nói một câu, AI chia tiền.', role: 'Người tạo bill',
+    button: 'Thử tạo bill', start: 'Bấm mic rồi nói, hoặc Dùng câu mẫu.', steps: [
+      ['Nhận câu nói','Bạn nói hoặc dùng câu mẫu.','UI'],
+      ['AI trích xuất','Tên bill, tổng tiền, người trả.','AI'],
+      ['Code chia tiền','Tính phần từng người, ghi vào nháp.','Dịch vụ'],
+      ['Bạn xác nhận','Sửa nếu cần.','UI'],
+      ['Lưu bill','Mỗi người một mã QR.','Dịch vụ'],
+      ['Gửi link','Bấm Hỏi AI lấy link.','Dịch vụ'],
     ] },
-  debt: { title: 'Quản lý hóa đơn nợ', description: 'Lưu khoản trả sau và tìm khoản cần ưu tiên.', role: 'Payer',
-    start: 'Chọn Thử ghi nợ để mở bill Cà phê.', steps: [
-      ['Mở link hóa đơn chung','Payer mở bill Cà phê.','Dịch vụ'],
-      ['Chọn phần của mình','Hiện số tiền, cách chia và QR riêng.','UI'],
-      ['Chọn Ghi nợ','Lưu phần tiền để trả sau.','UI'],
-      ['Gắn khoản vào tài khoản','Lưu khoản theo phần của Payer.','Dịch vụ'],
-      ['Hiện khoản trong Cần trả','Hiện thẻ Cà phê · 85.000 ₫.','UI'],
-      ['Sắp xếp khoản cần trả','Theo thời gian, số tiền hoặc số lần nhắc.','UI'],
+  debt: { title: 'AI quản lý các khoản thu chi', description: 'Hỏi AI còn nợ ai, còn thu ai.', role: 'Mọi máy',
+    button: '', questions: ['Tôi còn nợ ai?', 'Ai còn nợ tôi?'], start: 'Chọn một câu hỏi để gửi cho MoCare.', steps: [
+      ['Nhận câu hỏi','Ví dụ "Tôi còn nợ ai?".','UI'],
+      ['Xét quyền','Chỉ dữ liệu của máy này.','Dịch vụ'],
+      ['AI hiểu câu hỏi','Chọn tool cần gọi.','AI'],
+      ['Gọi tool','get_data đọc database.','Dịch vụ'],
+      ['Nhận dữ liệu','Code tính tổng tiền.','Dịch vụ'],
+      ['Kiểm chứng','Đối chiếu rồi trả lời.','Dịch vụ'],
     ] },
 }
+
+/** Đổi các bước backend đã chạy thành dòng chi tiết cho từng bước. Trả bước hiện tại và có dừng giữa chừng không. */
+export function fromTrace(trace: TraceStep[], stages: Partial<Record<TraceStep['stage'], number>>, first: string, done: number) {
+  const notes: Notes = first ? { 0: { text: '“' + first + '”', ok: true } } : {}
+  let stop: number | undefined
+  for (const step of trace) {
+    const index = stages[step.stage]
+    if (index === undefined) continue
+    notes[index] = { text: step.text, ok: step.ok }
+    if (!step.ok && stop === undefined) stop = index
+  }
+  return { notes, step: stop ?? done, stop: stop !== undefined }
+}
+export const moneyStages = { auth: 1, understand: 2, tool: 3, data: 4, check: 5 } as const
+export const billStages = { extract: 1, split: 2 } as const
+export const qrStages = { understand: 2, check: 3, pay: 5 } as const

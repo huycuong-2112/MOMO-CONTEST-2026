@@ -1,0 +1,162 @@
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { drag, openDraft, png, saveShare, toggleUser, userToggles, vietQr } from './helpers'
+
+const phone = (page: Page, name: string) => page.getByRole('region', { name: 'Máy ' + name, exact: true })
+const web = (device: Locator) => device.getByRole('region', { name: 'Trang web' })
+const box = (device: Locator, other: string) => device.getByRole('textbox', { name: 'Nhắn cho ' + other })
+async function openChat(page: Page, name: string, other: string) {
+  const device = phone(page, name)
+  if (!await device.isVisible()) await toggleUser(page, name)
+  await device.getByRole('button', { name: 'Về màn hình chính' }).click()
+  await device.getByRole('button', { name: /^Tin nhắn/ }).click()
+  await device.getByRole('button', { name: 'Tin nhắn mới' }).click()
+  await device.getByRole('button', { name: other, exact: true }).click()
+  await expect(box(device, other)).toBeVisible()
+  return device
+}
+async function send(device: Locator, other: string, text: string) {
+  await box(device, other).fill(text)
+  await box(device, other).press('Enter')
+  await expect(box(device, other)).toHaveValue('')
+}
+async function createBill(page: Page) {
+  const mai = await openDraft(page)
+  await mai.getByRole('button', { name: 'Xem cách chia' }).click()
+  await mai.getByRole('button', { name: 'Xác nhận tạo bill' }).click()
+  await mai.getByRole('button', { name: 'Hỏi AI lấy link' }).click()
+  return mai.getByRole('textbox', { name: 'Link hóa đơn' }).inputValue()
+}
+
+test('a bill link opens on the web and going back keeps the whole chat', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto('/')
+  const link = await createBill(page)
+  const mai = await openChat(page, 'Mai', 'Lan')
+  await send(mai, 'Lan', 'hello')
+  await send(mai, 'Lan', link)
+  for (let number = 1; number <= 9; number++) await send(mai, 'Lan', number + ' ' + 'tin nhắn dài '.repeat(4).trim())
+  const lan = await openChat(page, 'Lan', 'Mai')
+  await box(lan, 'Mai').fill('Đang gõ dở')
+  await lan.getByRole('button', { name: 'Mở hóa đơn' }).scrollIntoViewIfNeeded()
+  const top = () => lan.locator('.phone-screen').evaluate(element => element.scrollTop)
+  const before = await top()
+  await lan.getByRole('button', { name: 'Mở hóa đơn' }).click()
+
+  await expect(lan.getByRole('heading', { name: 'Trình duyệt' })).toBeVisible()
+  await expect(lan.getByRole('textbox', { name: 'Địa chỉ trang web' })).toHaveValue(link)
+  await expect(web(lan)).toContainText('Chọn phần của bạn')
+  await expect(web(lan)).not.toContainText('Bạn là')
+  await page.mouse.move(0, 0)
+  await page.screenshot({ path: info.outputPath('web-bill.png'), animations: 'disabled' })
+  await web(lan).getByRole('button', { name: /^Lan 120/ }).click()
+  await expect(web(lan).locator('[data-payment-qr]')).toBeVisible()
+  await page.screenshot({ path: info.outputPath('web-share.png'), animations: 'disabled' })
+  await lan.getByRole('button', { name: 'Quay lại' }).click()
+  await expect(web(lan)).toContainText('Chọn phần của bạn')
+  await lan.getByRole('button', { name: 'Quay lại' }).click()
+
+  await expect(box(lan, 'Mai')).toHaveValue('Đang gõ dở')
+  await expect(lan.getByRole('log')).toContainText('hello')
+  expect(Math.abs(await top() - before)).toBeLessThan(5) // đúng chỗ đang đọc
+  // Sang đoạn chat khác hoặc về màn hình chính cũng không mất tin đang soạn.
+  await lan.getByRole('button', { name: 'Về màn hình chính' }).click()
+  await openChat(page, 'Lan', 'Mai')
+  await expect(box(lan, 'Mai')).toHaveValue('Đang gõ dở')
+  expect(page.url()).toBe('http://127.0.0.1:4173/')
+})
+
+test('an attached QR is kept while a bill is open', async ({ page }) => {
+  await page.goto('/')
+  const link = await createBill(page)
+  const mai = await openChat(page, 'Mai', 'Lan')
+  await send(mai, 'Lan', link)
+  await drag(mai.locator('.chat-area:visible'), ['drop'], await png(vietQr({ number: 'DEMO000001' })))
+  await expect(mai.getByRole('group', { name: 'Mã QR sắp gửi' })).toBeVisible()
+  await mai.getByRole('button', { name: 'Mở hóa đơn' }).click()
+  await expect(web(mai)).toContainText('Bạn là Owner của bill này')
+  await expect(mai.getByRole('group', { name: 'Mã QR sắp gửi' })).toHaveCount(0)
+  await mai.getByRole('button', { name: 'Quay lại' }).click()
+  await expect(mai.getByRole('group', { name: 'Mã QR sắp gửi' })).toBeVisible()
+})
+
+test('viewing a bill made in the chat tray returns to the same chat and tray', async ({ page }) => {
+  await page.goto('/')
+  const mai = await openChat(page, 'Mai', 'Lan')
+  await box(mai, 'Lan').fill('Chưa gửi')
+  await mai.getByRole('button', { name: 'Mở MoCare' }).click()
+  await mai.getByRole('textbox', { name: 'Nhắn MoCare' }).fill('Tạo bill ăn trưa 100k cho Lan')
+  await mai.getByRole('region', { name: 'Khay MoCare' }).getByRole('button', { name: 'Gửi tin nhắn' }).click()
+  await mai.getByRole('button', { name: 'Xác nhận tạo bill' }).click()
+  await mai.getByRole('textbox', { name: 'Nhắn MoCare' }).fill('Câu đang gõ')
+  await mai.getByRole('button', { name: 'Xem bill' }).click()
+  await expect(mai.getByRole('heading', { name: 'Chi tiết bill' })).toBeVisible()
+  await mai.getByRole('button', { name: 'Quay lại' }).click()
+  await expect(mai.getByRole('heading', { name: 'Lan', exact: true })).toBeVisible()
+  await expect(mai.locator('.bill-draft')).toContainText('✓ Đã tạo bill')
+  await expect(mai.getByRole('textbox', { name: 'Nhắn MoCare' })).toHaveValue('Câu đang gõ')
+  await mai.getByRole('button', { name: 'Đóng MoCare' }).click()
+  await expect(box(mai, 'Lan')).toHaveValue('Chưa gửi')
+})
+
+test('app notices are separate from messages and opening one returns to the chat', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto('/')
+  const link = await createBill(page)
+  const lan = await saveShare(page, 'Lan', link)
+  await openChat(page, 'Lan', 'Mai')
+  await box(lan, 'Mai').fill('Trả lời sau')
+  const mai = phone(page, 'Mai')
+  await mai.getByRole('button', { name: 'Đóng MoCare' }).click()
+  const remind = async () => {
+    await mai.getByRole('button', { name: 'Nhắc trả Lan' }).click()
+    await mai.getByRole('button', { name: 'Gửi nhắc trả' }).click()
+    await mai.getByRole('button', { name: 'Xong', exact: true }).click()
+  }
+  await remind()
+  await lan.locator('.notice-open').click()
+  await expect(lan.getByRole('heading', { name: 'Phần của Lan' })).toBeVisible()
+  await lan.getByRole('button', { name: 'Quay lại' }).click()
+  await expect(box(lan, 'Mai')).toHaveValue('Trả lời sau')
+
+  await remind()
+  await openChat(page, 'Mai', 'Lan')
+  await send(mai, 'Lan', 'Bạn ơi')
+  // Lan đang mở đoạn chat nên tin này được đọc. Chờ đọc xong rồi mới rời đi, chỉ còn một thông báo.
+  await expect(lan.getByRole('log')).toContainText('Bạn ơi')
+  await expect(userToggles(page).getByRole('button')).toHaveText(['Mai', 'Lan1'])
+  await lan.getByRole('button', { name: 'Về màn hình chính' }).click()
+  await send(mai, 'Lan', 'Nhớ trả nhé')
+  // Mỗi app có số riêng. Nút bật máy hiện tổng.
+  await expect(lan.getByRole('button', { name: 'Thông báo, 1 thông báo mới' })).toBeVisible()
+  await expect(lan.getByRole('button', { name: /^Tin nhắn, 1 tin mới/ })).toBeVisible()
+  await expect(userToggles(page).getByRole('button')).toHaveText(['Mai', 'Lan2'])
+  await page.mouse.move(0, 0)
+  await page.screenshot({ path: info.outputPath('launcher.png'), animations: 'disabled' })
+  await lan.getByRole('button', { name: /^Tin nhắn, 1 tin mới/ }).click()
+  await expect(lan.locator('.conversation:visible')).toHaveCount(1) // chỉ có Mai
+  await expect(lan.getByRole('button', { name: /nhắc bạn trả tiền Ăn tối/ })).toHaveCount(1) // chỉ còn thanh báo phía trên
+  await lan.getByRole('button', { name: 'Đóng thông báo' }).click()
+  await expect(lan.getByText('nhắc bạn trả tiền')).toHaveCount(0)
+  await page.screenshot({ path: info.outputPath('inbox.png'), animations: 'disabled' })
+  await lan.getByRole('button', { name: 'Về màn hình chính' }).click()
+  await lan.getByRole('button', { name: 'Thông báo', exact: true }).click()
+  await expect(lan.locator('.app-notice')).toHaveCount(2)
+  await expect(lan.getByText('Nhớ trả nhé')).toHaveCount(0)
+  await page.screenshot({ path: info.outputPath('notices.png'), animations: 'disabled' })
+  await lan.locator('.app-notice').first().click()
+  await expect(lan.getByRole('heading', { name: 'Phần của Lan' })).toBeVisible()
+  await lan.getByRole('button', { name: 'Quay lại' }).click()
+  await expect(lan.getByRole('heading', { name: 'Thông báo' })).toBeVisible()
+})
+
+test('a phone without notices says so, and five apps fit 320px', async ({ page }, info) => {
+  await page.setViewportSize({ width: 320, height: 844 })
+  await page.goto('/')
+  await toggleUser(page, 'Mai')
+  const mai = phone(page, 'Mai')
+  await expect(mai.locator('.launcher-apps button')).toHaveCount(5)
+  expect(await mai.locator('.phone-screen').evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
+  await mai.screenshot({ path: info.outputPath('small.png'), animations: 'disabled' })
+  await mai.getByRole('button', { name: 'Thông báo', exact: true }).click()
+  await expect(mai.getByText('Chưa có thông báo')).toBeVisible()
+})

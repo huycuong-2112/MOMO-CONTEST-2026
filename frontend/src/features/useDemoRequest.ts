@@ -8,7 +8,8 @@ export function useDemoRequest() {
     current.current?.abort()
     current.current = null
   }
-  useEffect(() => cancel, [])
+  // Cũng chạy khi máy bị ẩn, nên phải bỏ trạng thái đang tải.
+  useEffect(() => () => { cancel(); setBusy(false) }, [])
   function clear() { cancel(); setBusy(false); setError('') }
   async function run<T>(request: (signal: AbortSignal) => Promise<T>, success: (value: T) => void, fail?: () => void) {
     if (current.current) return

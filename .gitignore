@@ -24,3 +24,7 @@ Thumbs.db
 /frontend/dist/
 /frontend/test-results/
 /frontend/playwright-report/
+
+# Backend demo database
+/backend/data/
+*.tsbuildinfo
