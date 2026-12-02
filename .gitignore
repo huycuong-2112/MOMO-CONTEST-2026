@@ -27,3 +27,4 @@ Thumbs.db
 
 # Backend demo database
 /backend/data/
+*.tsbuildinfo
