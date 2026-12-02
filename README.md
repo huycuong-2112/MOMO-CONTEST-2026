@@ -20,15 +20,15 @@
 
 <p align="center">
   <img alt="MoMo Tech Contest 2026" src="https://img.shields.io/badge/MoMo%20Tech%20Contest-2026-a50064?style=flat-square">
-  <img alt="Trợ lý AI" src="https://img.shields.io/badge/ch%E1%BB%A7%20%C4%91%E1%BB%81-Tr%E1%BB%A3%20l%C3%BD%20AI-1d1d1f?style=flat-square">
-  <img alt="Chống lừa đảo" src="https://img.shields.io/badge/ch%E1%BB%A7%20%C4%91%E1%BB%81-Ch%E1%BB%91ng%20l%E1%BB%ABa%20%C4%91%E1%BA%A3o-1d1d1f?style=flat-square">
+  <img alt="Chủ đề: Imagine the Future Workspace" src="https://img.shields.io/badge/ch%E1%BB%A7%20%C4%91%E1%BB%81-Imagine%20the%20Future%20Workspace-1d1d1f?style=flat-square">
+  <img alt="Human Centered, AI Powered" src="https://img.shields.io/badge/Human%20Centered-AI%20Powered-1d1d1f?style=flat-square">
   <br>
   <img alt="React 19" src="https://img.shields.io/badge/React-19-149eca?style=flat-square&logo=react&logoColor=white">
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178c6?style=flat-square&logo=typescript&logoColor=white">
   <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-009485?style=flat-square&logo=fastapi&logoColor=white">
   <img alt="SQLite" src="https://img.shields.io/badge/SQLite-003b57?style=flat-square&logo=sqlite&logoColor=white">
   <img alt="Groq gpt-oss-120b" src="https://img.shields.io/badge/Groq-gpt--oss--120b-f55036?style=flat-square">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-636%20backend%20%C2%B7%20187%20browser-2e7d32?style=flat-square">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-642%20backend%20%C2%B7%20189%20browser-2e7d32?style=flat-square">
 </p>
 
 <p align="center">
@@ -197,7 +197,7 @@ Prompt có phiên bản trong `backend/src/ai/prompts/`. Chi tiết xem [hướn
 | Kiểm thử | pytest (backend), Playwright (giao diện, chạy trên Chromium) |
 | Đưa ra Internet khi demo | Cloudflare Tunnel |
 
-**Kiểm thử:** 636 test backend và 187 test trình duyệt, đều qua ở lần chạy gần nhất. Test dùng Groq giả lập, không gọi API thật.
+**Kiểm thử:** 642 test backend và 189 test trình duyệt, đều qua ở lần chạy gần nhất. Test dùng Groq giả lập, không gọi API thật.
 
 ## 8. Cách chạy
 
