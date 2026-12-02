@@ -65,7 +65,6 @@
 - **Chuyển tiền theo QR phải làm tay nhiều bước:** chụp màn hình mã bạn gửi, mở app ngân hàng, chọn ảnh, gõ lại số tiền, rồi tự kiểm tra người nhận.
 - **Chia bill rời rạc:** một người tính tiền, nhắn từng người, rồi nhớ xem ai đã trả và ai chưa.
 - **Khó nắm tình hình tiền nong:** muốn biết "tháng này mình còn nợ ai" phải lục lại lịch sử giao dịch và tin nhắn.
-- **Dễ bị lừa:** mã QR lạ, số tiền bị sửa, hoặc một tin nhắn giục "chuyển ngay" đều có thể khiến người dùng chuyển nhầm.
 
 ## 2. Giải pháp và người dùng
 
