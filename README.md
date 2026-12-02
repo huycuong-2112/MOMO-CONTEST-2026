@@ -306,9 +306,9 @@ Trạng thái từng tiêu chí nghiệm thu xem [báo cáo nhánh LamNguyen](do
 
 | | Họ tên | Vai trò | Phụ trách chính |
 | :---: | --- | --- | --- |
-| 👤 | **Đỗ Huy Cường** `<<xác nhận họ tên>>` | Trưởng nhóm `<<xác nhận>>` | Ý tưởng, thiết kế Figma, frontend ban đầu, tiêu chí nghiệm thu |
-| 👤 | `<<Họ tên>>` (nhánh `LamNguyen`) | Backend & AI `<<xác nhận>>` | Backend FastAPI, Agent và Groq, database, kiểm thử |
-| 👤 | `<<Họ tên>>` | `<<Vai trò>>` | `<<Phụ trách>>` |
+| 👤 | **Đỗ Huy Cường** | **PM** (Product Manager) | Ý tưởng và định hướng sản phẩm, điều phối nhóm, thiết kế Figma, frontend ban đầu, tiêu chí nghiệm thu |
+| 👤 | **Trần Lâm Nguyên** | **Dev** (Developer) | Backend FastAPI, AI Agent và Groq, database, kết nối frontend, kiểm thử tự động |
+| 👤 | **Nguyễn Ngọc Quỳnh** | **BA** (Business Analyst) | Phân tích nghiệp vụ, luồng người dùng, yêu cầu và kịch bản kiểm thử |
 
 ## Tài liệu khác
 
