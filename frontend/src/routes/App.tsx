@@ -161,7 +161,7 @@ export function App() {
   return <>
     <a className="skip" href="#demo">Đến khu vực dùng thử</a>
     <header className="site-header"><div className="wrap top"><a className="brand" href="/"><img className="brand-logo" src="/brand/mocare-horizontal.svg" alt="MoCare"/></a><div className="top-actions">
-      <button onClick={() => setUsersOpen(true)}>Database</button>
+      <button onClick={() => setUsersOpen(true)}>Dữ liệu người dùng</button>
       <button aria-expanded={guideOpen} aria-controls={guideOpen ? 'guide' : undefined} onClick={toggleGuide}>Cách dùng</button>
       <button className="reset" onClick={reset}>Bắt đầu lại</button></div></div></header>
     <main className="wrap" id="demo">

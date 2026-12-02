@@ -196,7 +196,7 @@ export function BillManager({ account, name, others, bill, prepared, empty, voic
           <button onClick={() => { setField(undefined); setView('edit') }}>Sửa thông tin bill</button>
         </> : <div className="bill-share-actions">
           <button disabled={request.busy} onClick={() => void request.run(signal => demoApi.link(draft.id, signal, account), url => { void copyLink(url) })}>Sao chép link</button>
-          <button className="icon-button" aria-label="Hỏi AI lấy link" disabled={request.busy} onClick={getLink}><Icon name="wallet-ink"/></button>
+          <button className="icon-button" aria-label="Hỏi AI lấy link" disabled={request.busy} onClick={getLink}><Icon name="mocare"/></button>
         </div>}
       </div>}
       {view === 'review' && adjustedPerson && <section className="agent-sheet" aria-label={'Sửa phần của ' + adjustedPerson.name}>

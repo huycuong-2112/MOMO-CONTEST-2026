@@ -54,7 +54,7 @@ Bảng hướng dẫn và **Tiến trình kỹ thuật** mặc định ẩn. B�
 
 ### Quản lý người dùng
 
-Bấm **Database** ở đầu trang để thêm, sửa hoặc xóa người dùng demo. Mỗi người có tên, số dư, số điện thoại, email, ngân hàng, số tài khoản và ghi chú. Bấm **+ Thêm thông tin** để tự đặt thêm ô, ví dụ Lớp hoặc Địa chỉ (tối đa 10 ô). Chọn một người để xem khoản phải thu, khoản chưa trả, số bill và 10 giao dịch gần nhất. Bấm **Mở máy** để dùng máy của người đó. Bill không tự tạo thêm người dùng.
+Bấm **Dữ liệu người dùng** ở đầu trang để thêm, sửa hoặc xóa người dùng demo. Mỗi người có tên, số dư, số điện thoại, email, ngân hàng, số tài khoản và ghi chú. Bấm **+ Thêm thông tin** để tự đặt thêm ô, ví dụ Lớp hoặc Địa chỉ (tối đa 10 ô). Chọn một người để xem khoản phải thu, khoản chưa trả, số bill và 10 giao dịch gần nhất. Bấm **Mở máy** để dùng máy của người đó. Bill không tự tạo thêm người dùng.
 
 - **Lấy thông tin từ QR:** kéo thả ảnh vào bất cứ đâu trong bảng, dán ảnh hoặc bấm ô QR để chọn. App điền ngân hàng, STK và điền tên nếu QR có tên mà ô Tên đang trống. Dữ liệu chỉ được lưu khi bạn bấm lưu. Nếu tài khoản đã thuộc về người khác, app có nút mở người đó. App không lấy số tiền, nội dung hay số thẻ.
 - **Điền dữ liệu mẫu** tạo đủ 7 người mẫu, điền ô trống của người trùng tên và của những người chưa từng được sửa. Nút này không đổi số dư của người đã có. Toàn bộ thông tin mẫu là giả, STK bắt đầu bằng `DEMO`.
@@ -69,9 +69,9 @@ Bấm **Database** ở đầu trang để thêm, sửa hoặc xóa người dùn
 Mở ví **MoCare** trên một máy để dùng bốn nút này. Mọi giao dịch đều là mô phỏng nhưng cập nhật số dư trong database.
 
 - **Chuyển tiền:** có hai chế độ. **Nhập tay** gồm ngân hàng, STK, số tiền và nội dung. Bước xác nhận hiện tên người nhận nếu khớp cả ngân hàng và STK trong database. Nếu không khớp ai, app **từ chối chuyển**. **Quét QR** đọc ảnh như phần dưới. Khi máy khác đang mở **Nhận tiền**, bấm **Quét QR trên máy khác** để quét thẳng.
-- **Nhận tiền:** hiện QR từ ngân hàng và STK của chính người đó. Có thể thêm số tiền và nội dung rồi bấm **Tạo QR**. Người chưa có STK cần thêm trong bảng **Database**. Nếu STK không bắt đầu bằng `DEMO`, app hỏi trước khi tạo QR.
-- **Nạp tiền:** cộng thẳng vào số dư, cũng được giữ khi **Bắt đầu lại** như khi sửa số dư trong bảng **Database**. Gửi lại vì lỗi mạng không bị cộng hai lần.
-- **Lịch sử:** mặc định chỉ hiện giao dịch **từ lúc mở web**, nên tải lại trang thì danh sách trống. **Tất cả** hiện 100 giao dịch mới nhất đã lưu. Chỉ **Bắt đầu lại** mới xóa giao dịch. Sửa số dư trong bảng **Database** không tạo giao dịch.
+- **Nhận tiền:** hiện QR từ ngân hàng và STK của chính người đó. Có thể thêm số tiền và nội dung rồi bấm **Tạo QR**. Người chưa có STK cần thêm trong bảng **Dữ liệu người dùng**. Nếu STK không bắt đầu bằng `DEMO`, app hỏi trước khi tạo QR.
+- **Nạp tiền:** cộng thẳng vào số dư, cũng được giữ khi **Bắt đầu lại** như khi sửa số dư trong bảng **Dữ liệu người dùng**. Gửi lại vì lỗi mạng không bị cộng hai lần.
+- **Lịch sử:** mặc định chỉ hiện giao dịch **từ lúc mở web**, nên tải lại trang thì danh sách trống. **Tất cả** hiện 100 giao dịch mới nhất đã lưu. Chỉ **Bắt đầu lại** mới xóa giao dịch. Sửa số dư trong bảng **Dữ liệu người dùng** không tạo giao dịch.
 
 ### Tạo bill bằng MoCare
 

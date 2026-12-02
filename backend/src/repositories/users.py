@@ -51,7 +51,7 @@ def set_balance(conn: Connection, user_id: str, balance: int) -> None:
 
 
 def top_up(conn: Connection, user_id: str, amount: int, limit: int) -> bool:
-    """Cộng cả số dư khi Bắt đầu lại và đánh dấu đã sửa, giống sửa số dư trong bảng Database người dùng."""
+    """Cộng cả số dư khi Bắt đầu lại và đánh dấu đã sửa, giống sửa số dư trong bảng Dữ liệu người dùng."""
     return conn.execute(
         "UPDATE accounts SET balance = balance + ?, initial_balance = initial_balance + ?, managed = 1"
         " WHERE id = ? AND balance + ? <= ? AND initial_balance + ? <= ?",

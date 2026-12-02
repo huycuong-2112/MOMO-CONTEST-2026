@@ -6,10 +6,10 @@ const phone = (page: Page, name: string) => page.getByRole('region', { name: 'M�
 const preview = (device: Locator) => device.getByRole('group', { name: 'Mã QR sắp gửi' })
 async function setup(page: Page) {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Database', exact: true }).click()
+  await page.getByRole('button', { name: 'Dữ liệu người dùng', exact: true }).click()
   await page.getByRole('button', { name: 'Điền dữ liệu mẫu' }).click()
   await expect(page.locator('.user-row')).toHaveCount(7)
-  await page.getByRole('button', { name: 'Đóng Database người dùng' }).click()
+  await page.getByRole('button', { name: 'Đóng Dữ liệu người dùng' }).click()
 }
 async function openChat(page: Page, name: string, other: string) {
   const device = phone(page, name)

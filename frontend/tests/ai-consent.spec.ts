@@ -68,7 +68,7 @@ for (const width of [390, 320]) {
   test('the header and the Groq note fit ' + width + 'px', async ({ page }, info) => {
     await page.setViewportSize({ width, height: 700 })
     await setup(page)
-    await expect(page.getByRole('button', { name: 'Database', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Dữ liệu người dùng', exact: true })).toBeVisible()
     await expect(page.getByText('MoCare dùng Groq để hiểu câu nhắn')).toBeVisible()
     await page.screenshot({ path: info.outputPath('top.png'), animations: 'disabled' })
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)

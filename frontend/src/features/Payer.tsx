@@ -421,7 +421,7 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
       {(view === 'debts' || view === 'receivables') && <WalletTabs active="bills" home={() => navigate('wallet')} scan={importQr} bills={() => {}}/>}
       {request.error && !drawer && <p className="error screen-error" role="alert">{request.error}</p>}
       {/* Trả xong không còn mã QR thì vẫn giữ bong bóng để hỏi tiếp. */}
-      {(view === 'utilities' || view === 'share') && !drawer && !context && !importing && <button className="agent-float" aria-label="Mở MoCare" onClick={openAgent}><Icon name="wallet" /></button>}
+      {(view === 'utilities' || view === 'share') && !drawer && !context && !importing && <button className="agent-float" aria-label="Mở MoCare" onClick={openAgent}><Icon name="mocare-white"/></button>}
       <div className={view === 'chat' ? 'sheet-layer' : 'sheet-plain'}>
       {importing && <QrImport key={messageQr} account={account} initial={messageQr} close={() => setImporting(false)}/>}
       {context && !importing && <ContextAgent key={context.serial ?? 0} account={account} name={name} bills={bills} turns={turns} setTurns={addTurns} chatError={chatError} question={context.question} initialRequest={context.initialRequest} hints={hints} asked={() => setAsked(true)} close={() => setContext(undefined)} openBillTab={openBillTab} importQr={importQr}/>}

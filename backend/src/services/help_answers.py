@@ -18,7 +18,7 @@ ANSWERS: dict[Topic, str] = {
                     "Kiểm tra thông tin rồi bấm xác nhận thì tiền mô phỏng mới được chuyển.",
     Topic.SCAN_QR: "Mở màn hình có mã QR, mở MoCare rồi nhắn \"Quét mã QR trên màn hình\" và bấm chọn mã. Nếu có ảnh QR, hãy mở ví MoCare rồi bấm Quét QR ở cuối màn hình.",
     Topic.RECEIVE: "Mở ví MoCare rồi bấm Nhận tiền để xem mã QR của bạn. "
-                   "Nếu chưa có tài khoản ngân hàng, hãy bấm Database ở đầu trang để thêm.",
+                   "Nếu chưa có tài khoản ngân hàng, hãy bấm Dữ liệu người dùng ở đầu trang để thêm.",
     Topic.TOP_UP: "Mở ví MoCare rồi bấm Nạp tiền. Đây là tiền mô phỏng.",
     Topic.HISTORY: "Mở ví MoCare rồi bấm Lịch sử, chọn Từ lúc mở web hoặc Tất cả. Bạn cũng có thể hỏi mình \"Giao dịch gần đây\".",
     Topic.CREATE_BILL: "Nhắn cho mình tổng tiền, người trả và cách chia, ví dụ \"Ăn tối 360.000 đồng, chia đều Mai, Lan và Minh\". "
@@ -29,7 +29,7 @@ ANSWERS: dict[Topic, str] = {
     Topic.REMIND: "Mở bill trong Cần thu rồi bấm Nhắc trả cạnh tên người cần nhắc. Nút này chỉ hiện khi phần chưa trả đã gắn với tài khoản, "
                   "thường là sau khi người đó bấm Ghi nợ.",
     Topic.MESSAGES: "Mở Tin nhắn, bấm dấu + rồi chọn người nhận. Bạn có thể kéo thả hoặc dán ảnh QR vào đoạn chat.",
-    Topic.USERS: "Bấm Database ở đầu trang để xem, thêm hoặc sửa người dùng. Bấm tên một người ở phía trên các máy để bật hoặc tắt máy của họ.",
+    Topic.USERS: "Bấm Dữ liệu người dùng ở đầu trang để xem, thêm hoặc sửa người dùng. Bấm tên một người ở phía trên các máy để bật hoặc tắt máy của họ.",
     Topic.SAFETY: "Đừng đưa mật khẩu, PIN hay OTP cho ai. Nếu nghi bị lừa, hãy dừng lại và đừng bấm xác nhận. "
                   "Hãy gọi lại người gửi bằng số bạn đã biết. App này chỉ dùng tiền mô phỏng.",
     Topic.OTHER_ACCOUNT: "Mình chỉ xem được dữ liệu của người dùng máy này, không xem được dữ liệu riêng của người khác.",

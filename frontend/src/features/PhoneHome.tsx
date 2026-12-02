@@ -42,7 +42,7 @@ export function Launcher({ profile, unread, unreadNotices, wallet, inbox, notice
     </div>
     {profile && <button className="launcher-profile" aria-label={'Thông tin của ' + profile.name} onClick={wallet}><span><b>{profile.name}</b>
       <small>{profile.bankAccount ? profile.bankName + ' · ' + profile.bankAccount : 'Chưa có tài khoản ngân hàng'}</small></span><strong>{money(profile.balance)}</strong></button>}
-    <button className="agent-float launcher-float" aria-label="Mở MoCare" onClick={agent}><Icon name="wallet"/></button>
+    <button className="agent-float launcher-float" aria-label="Mở MoCare" onClick={agent}><Icon name="mocare-white"/></button>
   </div>
 }
 
@@ -55,13 +55,13 @@ export function Wallet({ account, profile, back, scan, ask, openBillTab, openToo
     <AppHeader title="MoCare" subtitle="Ví của tôi" back={back}/>
     <div className="stack wallet-content">
       {error && <p className="error" role="alert">{error}</p>}
-      <div className="wallet-balance"><div className="split"><small>Số dư ví</small><Icon name="wallet-ink"/></div>
+      <div className="wallet-balance"><div className="split"><small>Số dư ví</small><Icon name="mocare"/></div>
         <strong>{amount(summary?.balance)}</strong><small>VND · Ví cá nhân</small></div>
       <div className="wallet-shortcuts" role="group" aria-label="Tiện ích ví">
         {(Object.keys(walletTools) as WalletTool[]).map(tool =>
           <button key={tool} onClick={() => openTool(tool)}><span><Icon name={tool}/></span>{walletTools[tool]}</button>)}
       </div>
-      <button className="wallet-ask" onClick={() => ask()}><span><Icon name="wallet-ink"/></span><span><b>Hỏi MoCare</b><small>Nhắn hoặc nói với trợ lý</small></span><Icon name="mic"/></button>
+      <button className="wallet-ask" onClick={() => ask()}><span><Icon name="mocare"/></span><span><b>Hỏi MoCare</b><small>Nhắn hoặc nói với trợ lý</small></span><Icon name="mic"/></button>
       <div className="wallet-questions">{questions.map(question => <button key={question} onClick={() => ask(question)}>{question}</button>)}</div>
       <h4>Hóa đơn</h4>
       <div className="segments wallet-totals">
@@ -79,7 +79,7 @@ export const noticeTitle = (notice: Notice) => notice.sender + (notice.kind === 
 
 export function NoticeBanner({ notice, open, close }: { notice?: Notice; open: (notice: Notice) => void; close: (notice: Notice) => void }) {
   return <div className="notice-area" aria-live="polite">{notice && <div className="notice">
-    <button className="notice-open" onClick={() => open(notice)}><Icon name="wallet-ink"/><span><b>{noticeTitle(notice)}</b>
+    <button className="notice-open" onClick={() => open(notice)}><Icon name="mocare"/><span><b>{noticeTitle(notice)}</b>
       <span>{notice.title} · {money(notice.amount)}</span><small>Thông báo mô phỏng · Bấm để xem</small></span></button>
     <button className="icon-button" aria-label="Đóng thông báo" onClick={() => close(notice)}><Icon name="close"/></button>
   </div>}</div>
@@ -111,14 +111,14 @@ export function Inbox({ back, agent, conversations, openChat, compose, sharing }
         <span className="conversation-side"><time>{new Date(item.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</time>
           {item.unread > 0 && <span className="badge" aria-label={item.unread + ' tin mới'}>{item.unread}</span>}</span></button>)}
       {!conversations.length && sharing === undefined && <div className="card soft"><b>Chưa có tin nhắn</b><p>Bấm dấu + để nhắn tin cho một người trong database.</p></div>}</div>
-    <button className="agent-float" aria-label="Mở MoCare" onClick={agent}><Icon name="wallet"/></button>
+    <button className="agent-float" aria-label="Mở MoCare" onClick={agent}><Icon name="mocare-white"/></button>
   </>
 }
 
 /** Có `clear` thì hiện nút xóa đoạn chat cạnh nút đóng. */
 export function AgentSheet({ close, clear, busy, children }: { close: () => void; clear?: () => void; busy?: boolean; children: React.ReactNode }) {
   return <section className="agent-sheet" aria-label="Khay MoCare">
-    <div className="handle"/><div className="split"><h4><Icon name="wallet-ink"/> MoCare</h4>
+    <div className="handle"/><div className="split"><h4><Icon name="mocare"/> MoCare</h4>
       {clear && <button type="button" className="clear-chat" disabled={busy} onClick={clear}>Xóa đoạn chat</button>}
       <button className="icon-button" aria-label="Đóng MoCare" onClick={close}><Icon name="close"/></button></div>
     {children}
@@ -150,7 +150,7 @@ export function ContextAgent({ account, name, bills, turns, setTurns, chatError,
     {!turns.length && !pending && <div className="card soft"><b>Chào bạn, mình có thể giúp gì?</b><p>Dùng ô chat hoặc mic để trò chuyện, hỏi về ví hoặc tạo bill.</p></div>}
     <AgentTurns turns={turns} pending={pending} change={setTurns} bills={bills} openBillTab={openBillTab}/>
     {request.busy && <p role="status">Đang trả lời…</p>}
-    {hints && !pending && <div className="stack context-actions"><button onClick={() => send('Thử QR trên màn hình này')}><Icon name="scan"/>Thử QR trên màn hình này</button><button onClick={() => send('Lấy link bill vừa tạo')}><Icon name="wallet-ink"/>Lấy link bill vừa tạo</button><button className="dark-icon" onClick={importQr}><Icon name="scan"/>Đưa ảnh QR vào</button></div>}
+    {hints && !pending && <div className="stack context-actions"><button onClick={() => send('Thử QR trên màn hình này')}><Icon name="scan"/>Thử QR trên màn hình này</button><button onClick={() => send('Lấy link bill vừa tạo')}><Icon name="mocare"/>Lấy link bill vừa tạo</button><button className="dark-icon" onClick={importQr}><Icon name="scan"/>Đưa ảnh QR vào</button></div>}
     <MicNote mic={mic}/>
     {(request.error || chatError) && <p role="alert" className="error">{request.error || chatError}</p>}
     <form className="compose" onSubmit={event => { event.preventDefault(); send(input) }}>
