@@ -31,6 +31,7 @@ MOMO-CONTEST-2026/
 ├── evals/
 │   └── datasets/             Ca đánh giá Agent bằng dữ liệu mẫu
 └── docs/
+    ├── brand/                Bộ nhận diện và tài nguyên MoCare
     ├── PROJECT-STRUCTURE.md
     └── BACKEND-INTEGRATION.md
 ```
