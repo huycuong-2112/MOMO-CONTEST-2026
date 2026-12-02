@@ -4,6 +4,7 @@ Riêng chat() gửi thêm kết quả tool, gồm dữ liệu ví của người
 Tài liệu: https://console.groq.com/docs/structured-outputs
 """
 import json
+import re
 from collections.abc import Iterable, Sequence
 from typing import Any
 
@@ -16,7 +17,9 @@ from .base import ProviderError, load_prompt
 # Địa chỉ cố định để API key không bị gửi nhầm sang máy chủ khác.
 URL = "https://api.groq.com/openai/v1/chat/completions"
 AUDIO_URL = "https://api.groq.com/openai/v1/audio/transcriptions"
-AUDIO_MODEL = "whisper-large-v3"  # Groq khuyên dùng khi cần ít lỗi, ví dụ tên người và số tiền
+# Whisper hay tự nghĩ ra câu kết video YouTube khi chỉ có tiếng ồn hoặc im lặng, nhất là bản turbo.
+_MADE_UP = re.compile(r"subscribe|đăng\s*ký\s*kênh|ghiền\s*mì\s*gõ|like\s*(?:và|,)\s*share|bỏ\s*lỡ\s*những\s*video", re.IGNORECASE)
+AUDIO_MODEL = "whisper-large-v3-turbo"  # nhanh và rẻ hơn large-v3, đổi lại có thể nghe sai tên hoặc số tiền nhiều hơn
 AUDIO_TYPES = {"audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/wav": "wav"}
 DEFAULT_MODEL = "openai/gpt-oss-120b"  # chế độ strict chỉ có ở GPT-OSS 20B và 120B
 
@@ -118,8 +121,9 @@ class GroqProvider:
         # Khi im lặng, Whisper có thể tự nghĩ ra câu. Bỏ các đoạn nhiều khả năng không có tiếng nói.
         segments = result.get("segments")
         if segments:
-            return " ".join(part["text"].strip() for part in segments if part.get("no_speech_prob", 0) < 0.6).strip()
-        return result["text"].strip()
+            return " ".join(part["text"].strip() for part in segments
+                            if part.get("no_speech_prob", 0) < 0.6 and not _MADE_UP.search(part["text"])).strip()
+        return "" if _MADE_UP.search(result["text"]) else result["text"].strip()
 
     def parse_payment(self, text: str) -> dict[str, Any]:
         return self._complete("payment.v1", PAYMENT, text)

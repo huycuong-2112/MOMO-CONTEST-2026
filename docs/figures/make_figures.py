@@ -212,7 +212,7 @@ def architecture():
     fig.box(x3, s2, w, h, "code", "Kiểm tra câu trả lời", ["reply_check: chặn số tiền,", "ngày, tên không có thật"])
 
     fig.box(x2, ex, w, h, "llm", "Groq", ["openai/gpt-oss-120b", "JSON strict, tools"])
-    fig.box(x3, ex, w, h, "llm", "Groq Whisper", ["whisper-large-v3", "giọng nói → chữ"])
+    fig.box(x3, ex, w, h, "llm", "Groq Whisper", ["whisper-large-v3-turbo", "giọng nói → chữ"])
 
     mid = lambda x: x + w / 2
     # Trong trình duyệt

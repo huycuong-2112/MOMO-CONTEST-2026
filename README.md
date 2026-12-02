@@ -171,7 +171,7 @@ AI là thành phần tạo ra giá trị chính: nó biến một câu nói tự
 | Hiểu ý định | Phân loại câu thành chuyển tiền, tạo bill, đọc QR, hỏi dữ liệu hoặc câu khác | `openai/gpt-oss-120b` qua Groq |
 | Tách bill | Tách tên bill, tổng tiền, người trả, phần cố định, "còn lại của tôi", "không có tôi" | `openai/gpt-oss-120b` |
 | Trả lời về dữ liệu | **Tool calling:** `get_data` (chỉ đọc), `start_action`, `show_help` | `openai/gpt-oss-120b` |
-| Giọng nói | Chuyển giọng nói thành chữ, điền vào ô nhập để người dùng xem lại | `whisper-large-v3` |
+| Giọng nói | Chuyển giọng nói thành chữ, điền vào ô nhập để người dùng xem lại | `whisper-large-v3-turbo` |
 | Dự phòng | Bộ luật tiếng Việt viết tay, chạy không cần mạng | Không dùng model |
 
 **Các lớp bảo vệ quanh AI:**
@@ -192,7 +192,7 @@ Prompt có phiên bản trong `backend/src/ai/prompts/`. Chi tiết xem [hướn
 | Frontend | React 19, TypeScript, Vite, jsQR (đọc QR), qrcode (tạo VietQR), font Inter |
 | Backend | Python, FastAPI, Pydantic, Uvicorn, httpx |
 | Cơ sở dữ liệu | SQLite (chế độ WAL, migration SQL có phiên bản) |
-| AI | Groq API: `openai/gpt-oss-120b` (Structured Outputs strict, tool calling), `whisper-large-v3` |
+| AI | Groq API: `openai/gpt-oss-120b` (Structured Outputs strict, tool calling), `whisper-large-v3-turbo` |
 | Chuẩn thanh toán | VietQR (EMVCo) cho QR nhận và chuyển tiền mô phỏng |
 | Kiểm thử | pytest (backend), Playwright (giao diện, chạy trên Chromium) |
 | Đưa ra Internet khi demo | Cloudflare Tunnel |
@@ -300,7 +300,7 @@ Phiên bản chính xác nằm trong `frontend/package.json`, `frontend/package-
 | Mô hình | Nhà cung cấp | Giấy phép mô hình |
 | --- | --- | --- |
 | `openai/gpt-oss-120b` | Chạy qua [Groq](https://groq.com) | Apache-2.0 |
-| `whisper-large-v3` | Chạy qua Groq | MIT |
+| `whisper-large-v3-turbo` | Chạy qua Groq | MIT |
 
 Dùng theo điều khoản dịch vụ của Groq. Nhóm không huấn luyện hay tinh chỉnh mô hình.
 

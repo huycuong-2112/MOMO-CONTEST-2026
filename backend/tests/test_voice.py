@@ -38,7 +38,7 @@ def test_audio_becomes_text_and_nothing_is_stored(make_client, settings):
     assert speak(owner).json() == {"text": "Chuyển tiền cho Lan."}
     url, authorization, body = seen[0]
     assert (url, authorization) == (AUDIO_URL, f"Bearer {KEY}")
-    for part in (AUDIO, b"whisper-large-v3", b'name="language"\r\n\r\nvi', b"audio/webm"):
+    for part in (AUDIO, b"whisper-large-v3-turbo", b'name="language"\r\n\r\nvi', b"audio/webm"):
         assert part in body
     assert owner.session.encode() not in body and b"Mai" not in body and b"1250000" not in body
     stored = b"".join(path.read_bytes() for path in settings.db_path.parent.glob("*"))
@@ -112,3 +112,10 @@ def test_agent_chat_size_is_limited(owner):
     assert owner.call("PUT", "/agent/chat", json={"turns": [{}] * 41}).json()["code"] == "VALIDATION_ERROR"
     assert owner.call("PUT", "/agent/chat", json={"turns": [{"text": "x" * 300_001}]}).json()["code"] == "CHAT_TOO_LARGE"
     assert owner.get("/agent/chat").json() == {"turns": []}
+
+
+def test_made_up_video_outros_are_dropped():
+    """Bản turbo từng trả câu này cho một đoạn chỉ có tiếng bíp."""
+    from src.ai.providers.groq import _MADE_UP
+    assert _MADE_UP.search("Hãy subscribe cho kênh Ghiền Mì Gõ Để không bỏ lỡ những video hấp dẫn")
+    assert not _MADE_UP.search("Chuyển 200 nghìn cho Lan theo QR")
