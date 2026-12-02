@@ -34,7 +34,7 @@ export function Launcher({ profile, unread, unreadNotices, wallet, inbox, notice
   return <div className="launcher-content">
     <div className="launcher-clock"><strong>{clock.time}</strong><span>{clock.date}</span></div>
     <div className="launcher-apps">
-      <button onClick={wallet}><span className="app-square launcher-pay"><img src="/brand/mocare-app-icon.svg" alt=""/></span>MoCare</button>
+      <button onClick={wallet}><span className="app-square"><Icon name="mocare"/></span>MoCare</button>
       <button onClick={inbox} aria-label={'Tin nhắn' + (unread ? ', ' + unread + ' tin mới' : '')}><span className="app-square"><Icon name="messages"/>{unread > 0 && <span className="badge">{unread}</span>}</span>Tin nhắn</button>
       <button onClick={utilities}><span className="app-square"><Icon name="power"/></span>Tiền điện nước</button>
       <button onClick={browser}><span className="app-square"><Icon name="browser"/></span>Trình duyệt</button>
