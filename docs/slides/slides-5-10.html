@@ -2,8 +2,8 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<title>MoCare · Slide 5–9</title>
-<!-- Nguồn của docs/slides/slide-*.png và MOCARE-SLIDES-5-9.pdf. Tạo lại: node docs/slides/render.mjs -->
+<title>MoCare · Slide 5–10</title>
+<!-- Nguồn của docs/slides/slide-*.png và MOCARE-SLIDES-5-10.pdf. Tạo lại: node docs/slides/render.mjs -->
 <link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/inter/index.css">
 <style>
   :root {
@@ -131,6 +131,25 @@
   .col9.val li span { color: #E9D3DF; }
   .col9 .next { margin-top: 26px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.25); font-size: 19.5px; color: #F6D8E6; line-height: 1.4; }
   .col9 .next b { color: #fff; }
+  /* slide 10 */
+  .cmp { position: absolute; left: var(--edge); top: 352px; width: 1060px; display: grid; grid-template-columns: 252px 1fr 1fr; gap: 0; }
+  .cmp .h { font-size: 17px; font-weight: 750; letter-spacing: 1.2px; text-transform: uppercase; padding: 0 22px 14px; color: #6A4A5E; }
+  .cmp .h.new { color: var(--mag); }
+  .cmp .task { padding: 24px 0; border-top: 1px solid var(--line); }
+  .cmp .task b { font-size: 27px; color: var(--plum); display: block; line-height: 1.2; }
+  .cmp .task span { font-size: 18px; color: var(--gray); display: block; margin-top: 6px; }
+  .cmp .old, .cmp .now { padding: 24px 24px; border-top: 1px solid var(--line); font-size: 21px; line-height: 1.45; }
+  .cmp .old { color: var(--gray); }
+  .cmp .now { background: #fff; color: var(--ink); border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+  .cmp .now.first { border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; }
+  .cmp .now.last { border-bottom: 1px solid var(--line); border-radius: 0 0 16px 16px; }
+  .cmp .pill { display: inline-block; margin-top: 12px; font-size: 16px; font-weight: 750; border-radius: 99px; padding: 6px 14px; }
+  .cmp .old .pill { background: #EFE6EA; color: #6A4A5E; }
+  .cmp .now .pill { background: var(--mag); color: #fff; }
+  .who-list { display: grid; gap: 30px; margin-top: 34px; }
+  .who-list div b { font-size: 26px; display: block; }
+  .who-list div span { font-size: 20px; color: #E9D3DF; display: block; margin-top: 6px; line-height: 1.45; }
+  .who-list div .lab { display: inline-block; font-size: 14px; font-weight: 750; letter-spacing: 1.2px; text-transform: uppercase; color: var(--dark); background: #F2A5C8; border-radius: 99px; padding: 4px 12px; margin-bottom: 10px; }
 </style>
 </head>
 <body>
@@ -323,6 +342,43 @@
       <div class="next"><b>Bước tiếp theo:</b> cho nhóm sinh viên dùng thử, đo số bước và thời gian so với cách cũ.</div>
     </div>
   </div>
+</section>
+
+<!-- SLIDE 10 · Giá trị mang về -->
+<section class="slide" id="slide-10">
+  <img class="logo" src="../brand/assets/mocare-horizontal.svg" alt="MoCare">
+  <div class="event">MoMo Tech Contest 2026</div>
+  <div class="abs" style="left:106px; top:182px; width:1700px">
+    <span class="eyebrow">Giá trị mang về</span>
+    <h1>Bớt thao tác. <em>Bớt nhầm. Bớt ngại nhắc nợ.</em></h1>
+  </div>
+
+  <div class="cmp">
+    <div></div><div class="h">Hôm nay</div><div class="h new">Với MoCare</div>
+
+    <div class="task"><b>Trả tiền theo QR</b><span>Mã nằm trong chat, trên hóa đơn</span></div>
+    <div class="old">Chụp màn hình, lưu album, mở app ngân hàng, chọn ảnh, nhập lại số tiền, xác nhận.<br><span class="pill">6 thao tác · 3 app</span></div>
+    <div class="now first">Nhắn một câu, bấm vào mã MoCare vừa quét, xác nhận.<br><span class="pill">3 thao tác · 1 app</span></div>
+
+    <div class="task"><b>Chia hóa đơn<br>nhóm</b><span>Một người ứng tiền trước</span></div>
+    <div class="old">Tự tính phần từng người, soạn tin dài, gửi một mã QR chung cho cả nhóm.<br><span class="pill">Tính tay, dễ lệch</span></div>
+    <div class="now">Nói một câu, kiểm tra bản nháp, gửi link. Mỗi người một mã QR đúng phần của mình.<br><span class="pill">Code tính đúng từng đồng</span></div>
+
+    <div class="task"><b>Theo dõi ai<br>còn nợ</b><span>Vài ngày sau buổi đi chơi</span></div>
+    <div class="old">Lục lịch sử ngân hàng và tin nhắn, tự đối chiếu từng người, ngại nhắn đòi.<br><span class="pill">Tự đối chiếu</span></div>
+    <div class="now last">Hỏi “Ai còn nợ tôi?”. Trả lời từ dữ liệu ví, bấm nhắc nợ ngay trong bill.<br><span class="pill">Một câu hỏi</span></div>
+  </div>
+
+  <div class="dark" style="left:1206px; top:352px; width:608px; height:642px; padding:40px 42px">
+    <div style="font-size:36px; font-weight:750; letter-spacing:-.5px; line-height:1.15">Thay đổi cho từng người</div>
+    <div class="who-list">
+      <div><span class="lab">Người ứng tiền</span><b>Lấy lại tiền dễ hơn</b><span>Biết ngay ai đã trả, ai chưa. Nhắc nợ mà không phải soạn tin.</span></div>
+      <div><span class="lab">Bạn bè cần trả</span><b>Trả đúng phần trong vài giây</b><span>Không lưu ảnh QR vào album, không gõ lại số tiền.</span></div>
+      <div><span class="lab">Ví điện tử</span><b>Giao dịch nhóm ở lại trong ví</b><span>AI có kiểm chứng và người dùng luôn xác nhận, nên giữ được niềm tin.</span></div>
+    </div>
+  </div>
+
+  <div class="footnote">Số thao tác đếm theo luồng trên bản demo. Thời gian tiết kiệm thực tế sẽ đo khi cho người dùng thử.</div>
 </section>
 
 </body>
