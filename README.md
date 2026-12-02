@@ -156,6 +156,36 @@ Hỏi số dư của người khác thì MoCare **dừng ngay ở bước xét q
 
 Sơ đồ chi tiết: Hình 3 ở [mục 4](#4-luồng-sản-phẩm).
 
+### Bộ nhận diện MoCare
+
+<p align="center"><img src="docs/brand/assets/mocare-preview.png" alt="Logo ngang và icon ứng dụng MoCare" width="100%"></p>
+
+<table>
+  <tr>
+    <td align="center" width="25%"><img src="docs/brand/assets/mocare-scan.gif" alt="Nhịp quét MoCare" width="120"><br><sub>Nhịp quét (GIF)</sub></td>
+    <td align="center" width="25%"><img src="docs/brand/assets/mocare-app-icon.png" alt="Icon ứng dụng MoCare" width="120"><br><sub>Icon ứng dụng</sub></td>
+    <td align="center" width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/brand/assets/mocare-symbol-white.svg"><img src="docs/brand/assets/mocare-stacked.svg" alt="Logo dọc MoCare" width="120"></picture><br><sub>Logo dọc</sub></td>
+    <td align="center" width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/brand/assets/mocare-symbol-white.svg"><img src="docs/brand/assets/mocare-symbol-small.svg" alt="Biểu tượng giản lược MoCare" width="64"></picture><br><sub>Biểu tượng nhỏ</sub></td>
+  </tr>
+</table>
+
+| Màu | HEX | Dùng cho |
+| --- | --- | --- |
+| Tím mận | `#562143` | Hai mảng chính |
+| Hồng mận | `#B83979` | Góc quét và cụm chấm |
+| Than | `#201C25` | Chữ MoCare |
+| Hồng nhạt | `#F8EBF3` | Nền icon ứng dụng |
+
+Đủ các bản logo, favicon và hướng dẫn dùng nằm ở [docs/brand](docs/brand/README.md).
+
+### Bảng người dùng
+
+Thêm, sửa người dùng demo, nạp tiền, hoặc kéo ảnh QR vào để lấy ngân hàng và số tài khoản.
+
+<p align="center"><img src="docs/images/users.png" alt="Bảng quản lý người dùng" width="100%"></p>
+
+<sub>Mọi ảnh được chụp tự động từ app đang chạy, dùng dữ liệu giả và bộ luật có sẵn (không bật Groq). Tạo lại bằng các script trong <code>docs/figures/</code>.</sub>
+
 ## 4. Luồng sản phẩm
 
 Mỗi luồng là một pipeline các bước, tô màu theo **ai quyết định ở bước đó**: người dùng (cam), mô hình AI (hồng) hay code xác định (xám). Nhánh nét đứt màu đỏ là chỗ pipeline dừng mà không thực hiện hành động nào.
