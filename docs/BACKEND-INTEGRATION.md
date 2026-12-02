@@ -122,6 +122,12 @@ PIN, tạo VietQR cho bill, tra cứu chủ tài khoản ở ngân hàng, QR c�
 
 ## Hiện trạng demo trước khi nối backend
 
+Dùng [Tiêu chí nghiệm thu bản demo](ACCEPTANCE-CRITERIA.md) để đối chiếu kết quả tích hợp và chạy thử hai máy với dữ liệu do ban giám khảo nhập.
+
+## Hiện trạng demo
+
+
+
 Prototype Figma mô phỏng tương tác giữa hai máy và cập nhật bảng **Tiến trình kỹ thuật** theo thao tác. Bản web hiện giữ trạng thái màn hình riêng cho hai máy, lưu hóa đơn và khoản nợ bằng localStorage. Trình duyệt đọc QR từ ảnh mẫu bằng jsQR, xử lý câu lệnh bằng quy tắc cục bộ và nhận giọng nói khi trình duyệt hỗ trợ. Kết quả chuyển khoản là giả lập. Việc lưu lâu dài, đối soát và đồng bộ kết quả giữa hai tài khoản cần backend.
 
 Luồng đề xuất tham chiếu tài liệu `flow.html` nội bộ của nhóm và [prototype Figma](https://www.figma.com/proto/60FhU9wo9tetg0vLQuo0x6/Pay-Agent?page-id=0%3A1&node-id=2-374&starting-point-node-id=2%3A374&scaling=contain). Demo tích hợp dùng danh tính Owner và Payer đã có sẵn. Hai nguồn QR là **Tin nhắn** và **Tiền điện nước**.
@@ -149,6 +155,8 @@ Luồng đề xuất tham chiếu tài liệu `flow.html` nội bộ của nhóm
 | Nghiệm thu | Sau khi chọn **Ghi nợ** cho **Taxi · 60.000 ₫**, Payer thấy đúng một thẻ trong **Cần trả**. Tải lại danh sách vẫn thấy khoản. Khoản này đã được ghi nợ sẵn cho Lan, nên lưu lại không tạo thẻ thứ hai. Để thử sắp xếp, hãy tạo thêm bill cho Lan rồi ghi nợ. |
 
 ### Đọc QR và xác nhận chuyển khoản giả lập
+
+Xem [luồng kỹ thuật chuyển khoản QR](QR-TRANSFER-FLOW.md) để đối chiếu cách hiểu lệnh, kiểm tra tài khoản, tạo draft và ghi giao dịch sau khi duyệt.
 
 | Mục | Yêu cầu |
 | --- | --- |
