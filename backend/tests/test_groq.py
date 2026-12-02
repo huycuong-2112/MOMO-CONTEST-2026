@@ -156,7 +156,9 @@ def test_every_topic_has_a_fixed_answer(make_client):
     assert set(ANSWERS) == set(Topic)
     for topic in Topic:
         answer, _ = talk(make_client, {"kind": "other", "topic": topic})
+        steps = answer.pop("trace")  # các bước cho bảng tiến trình
         assert answer == {"kind": "other", "topic": topic, "reply": ANSWERS[topic], "provider": "groq"}
+        assert steps[0]["stage"] == "auth"
 
 
 @pytest.mark.parametrize("made_up", [

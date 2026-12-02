@@ -35,9 +35,11 @@ export type UserDetail = User & { transactions: { id: string; direction: 'in' | 
 /** Các loại câu hỏi được trả lời bằng dữ liệu của người dùng máy. */
 const dataKinds = ['receivables', 'debts', 'stats', 'balance', 'history', 'cashflow', 'bills', 'joined', 'messages', 'notices', 'profile'] as const
 /** `topic` là chủ đề của câu trả lời viết sẵn trong app. Lượt `other` cũ không có `topic`, vì do AI viết hoặc do giao diện tạo. */
+/** Một bước Agent đã chạy, để bảng hướng dẫn cho thấy luồng kỹ thuật. `ok: false` là dừng ở bước này. */
+export type TraceStep = { stage: 'auth' | 'understand' | 'tool' | 'data' | 'check' | 'extract' | 'split'; text: string; ok: boolean }
 export type AgentAnswer = { kind: typeof dataKinds[number] | 'create_bill' | 'bill_link' | 'read_qr' | 'transfer' | 'other'; topic?: string; reply: string; link?: string; provider: string
   /** AI viết câu này từ dữ liệu của app. `data` là số liệu do app viết, để đối chiếu. */
-  aiWritten?: true; data?: string }
+  aiWritten?: true; data?: string; trace?: TraceStep[] }
 /** Bản nháp bill trong chat. `key` giữ nguyên để một bản nháp chỉ tạo được một bill. */
 export type BillDraft = { bill: Bill; key: string; status: 'draft' | 'cancelled' | 'created'; link?: string }
 /** `unfinished` là yêu cầu tạo bill còn thiếu thông tin, chờ câu sau bổ sung. */
@@ -200,7 +202,7 @@ export const demoApi = {
     return (await api<{ amounts: number[] }>(account, 'POST', '/bills/split', { body, signal })).amounts
   },
   splitFromText(text: string, owner: string, signal: AbortSignal, account: string, headers: Record<string, string>) {
-    return api<Pick<Bill, 'title' | 'owner' | 'total' | 'people'> & { note?: string; provider: string }>(
+    return api<Pick<Bill, 'title' | 'owner' | 'total' | 'people'> & { note?: string; provider: string; trace?: TraceStep[] }>(
       account, 'POST', '/agent/split', { body: { text, owner }, headers, signal })
   },
   /** Hỏi Agent. Nếu là yêu cầu tạo bill thì lập luôn bản nháp, hoặc hỏi thông tin còn thiếu. Chưa lưu gì. */
@@ -212,8 +214,8 @@ export const demoApi = {
     const unfinished = turns.at(-1)?.unfinished
     const command = unfinished && !/(tạo|lập)\s.*(bill|hóa đơn)/i.test(text.normalize('NFC')) ? unfinished + '. ' + text : text
     try {
-      const { provider, note = '', ...split } = await demoApi.splitFromText(command, owner, signal, account, headers)
-      return { text, answer: { ...answer, provider, reply: 'Mình đã lập bản nháp. Bạn kiểm tra rồi xác nhận thì bill mới được tạo.' },
+      const { provider, note = '', trace, ...split } = await demoApi.splitFromText(command, owner, signal, account, headers)
+      return { text, answer: { ...answer, provider, trace, reply: 'Mình đã lập bản nháp. Bạn kiểm tra rồi xác nhận thì bill mới được tạo.' },
         draft: { bill: { ...split, note, id: '' }, key: newRequestKey(), status: 'draft' } }
     } catch (reason) {
       if (!(reason instanceof ApiError) || reason.code !== 'INTENT_UNCLEAR') throw reason
@@ -221,10 +223,10 @@ export const demoApi = {
       return { text, answer: { ...answer, reply }, unfinished: command }
     }
   },
-  async draftFromText(text: string, previous: Bill, signal: AbortSignal, account: string): Promise<Bill> {
-    const { title, owner, total, people, note } = await demoApi.splitFromText(text, previous.owner, signal, account, await aiHeaders())
+  async draftFromText(text: string, previous: Bill, signal: AbortSignal, account: string): Promise<{ bill: Bill; trace: TraceStep[] }> {
+    const { title, owner, total, people, note, trace = [] } = await demoApi.splitFromText(text, previous.owner, signal, account, await aiHeaders())
     const known = [previous, newDraft()].find(item => item.note && item.title === title && item.total === total)
-    return { ...previous, title, owner, total, people, note: note ?? known?.note ?? '' }
+    return { bill: { ...previous, title, owner, total, people, note: note ?? known?.note ?? '' }, trace }
   },
   async createBill(draft: Bill, key: string, signal: AbortSignal, account: string) {
     const { title, owner, note, total, occurredAt } = draft

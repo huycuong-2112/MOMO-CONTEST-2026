@@ -19,9 +19,9 @@ from ..ai.types import Missing, Question, QuestionKind, Topic
 from ..db import Database, now_ms
 from ..repositories import accounts
 from ..repositories.accounts import Account
-from ..schemas.api import AgentMessageIn
+from ..schemas.api import AgentMessageIn, TraceStep
 from ..textutil import fold, is_self, mentions, money, nfc, same_name
-from . import periods, reply_check, wallet_answers
+from . import periods, reply_check, trace, wallet_answers
 from .periods import VIETNAM, Span, UnclearPeriod
 from .wallet_answers import Filter
 
@@ -44,6 +44,7 @@ class Written:
     reply: str
     data: str | None = None
     by_ai: bool = False
+    trace: tuple[TraceStep, ...] = ()  # các bước sau bước xét quyền
 
 
 class _Stop(Exception):
@@ -65,6 +66,7 @@ class _Session:
         self.totals: list[tuple[str, int]] = []
         self.evidence: list[str] = []
         self.unclear_period = False
+        self.calls: list[str] = []  # từng truy vấn get_data, để hiện trong bảng tiến trình
 
     def get_data(self, queries: list[Query]) -> str:
         with self.db.read() as conn:
@@ -97,7 +99,8 @@ class _Session:
         except UnclearPeriod:
             # Câu như "đầu tháng 12" hoặc so sánh nhiều tháng. Groq phải nêu rõ từng khoảng, không được bỏ bộ lọc.
             if dated and any(spans[index] is None for index in dated):
-                raise _Stop(Written(QuestionKind.STATS, wallet_answers.UNCLEAR_PERIOD)) from None
+                raise _Stop(Written(QuestionKind.STATS, wallet_answers.UNCLEAR_PERIOD,
+                                    trace=self.trace("Chưa rõ khoảng thời gian, nên hỏi lại thay vì đoán", ok=False))) from None
             return spans
         # "Thống kê tháng 12" mà Groq chỉ ghi tháng cho một truy vấn thì thêm cho các truy vấn còn lại.
         if said and said is not periods.EVERYTHING and not _NOW.search(nfc(self.text).lower()):
@@ -110,16 +113,21 @@ class _Session:
         if people and query.source in _CURRENT:
             raise _Stop(Question(kind=QuestionKind.OTHER, topic=Topic.OTHER_ACCOUNT))
         titles = [title for title in query.titles if not wallet_answers.is_time(title) or self._known(title)]
+        source = trace.SOURCES[query.source]
         if isinstance(span, UnclearPeriod):
             self.unclear_period = True
+            self.calls.append(f"{source}: chưa rõ thời gian")
             return {"source": query.source, "error": "Chưa rõ khoảng thời gian. Hãy hỏi lại người dùng."}
         if not all(self._known(value) for value in (*people, *titles)):
+            self.calls.append(f"{source}: có tên người dùng chưa nhắc tới")
             return {"source": query.source, "error": "Có tên mà người dùng chưa nhắc tới. Hãy hỏi lại người dùng."}
         limit = min(query.limit, MAX_ITEMS) if query.limit and query.limit > 0 else MAX_ITEMS
         missing = {Missing.DUE_DATE} if wallet_answers.asks_due_date(self.text) and query.source in ("debts", "receivables") else set()
         wanted = Filter(people, titles, None if span is periods.EVERYTHING else span, False, query.order, limit, missing, full=True)
         self.done.append((kind, wanted))
         label = wanted.span.label if wanted.span and query.source not in _CURRENT else ""
+        scope = ", ".join([*(f"người: {name}" for name in people), *(f"bill: {title}" for title in titles)])
+        self.calls.append(f"{source} ({label or ('hiện tại' if query.source in _CURRENT else 'mọi lúc')}{', ' + scope if scope else ''})")
         for name, value in wallet_answers.totals(conn, self.account, kind, wanted):
             who = f" của {', '.join(people)}" if people else ""
             what = f" ({', '.join(titles)})" if titles else ""
@@ -166,6 +174,15 @@ class _Session:
         """Chỉ tự thêm câu so sánh khi cùng một loại số liệu ở hai khoảng khác nhau."""
         return len(self.done) == 2 and self.done[0][0] == self.done[1][0]
 
+    def trace(self, check: str, ok: bool = True) -> tuple[TraceStep, ...]:
+        """Các bước đã chạy. `check` là kết quả bước cuối, hoặc lý do dừng."""
+        steps = [TraceStep(stage="understand", text=f"Groq gọi tool get_data với {len(self.calls)} truy vấn"),
+                 TraceStep(stage="tool", text="get_data: " + "; ".join(self.calls) if self.calls else "Chưa gọi tool", ok=ok or bool(self.done))]
+        if self.done:
+            steps.append(trace.data(self.totals, len(self.done)))
+        steps.append(TraceStep(stage="check", text=check, ok=ok))
+        return tuple(steps) if self.done or not ok else tuple(steps[:1])
+
     def kind(self) -> QuestionKind:
         kinds = {kind for kind, _ in self.done}
         return kinds.pop() if len(kinds) == 1 else QuestionKind.STATS
@@ -200,7 +217,8 @@ def answer(db: Database, agent: Agent, account: Account, body: AgentMessageIn) -
         return result, agent.provider.name
     if not session.done:  # mọi truy vấn đều báo lỗi nên chưa có dữ liệu nào
         if session.unclear_period:
-            return Written(QuestionKind.STATS, wallet_answers.UNCLEAR_PERIOD)
+            return Written(QuestionKind.STATS, wallet_answers.UNCLEAR_PERIOD,
+                           trace=session.trace("Chưa rõ khoảng thời gian, nên hỏi lại thay vì đoán", ok=False))
         return Question(kind=QuestionKind.OTHER, topic=Topic.UNCLEAR), agent.provider.name
     reply = reply_check.clean(result)
     with db.read() as conn:
@@ -209,10 +227,12 @@ def answer(db: Database, agent: Agent, account: Account, body: AgentMessageIn) -
         data = session.written_by_code(conn)
     if reason:
         log.warning("Không dùng câu Groq viết (%s)", reason)
-        return Written(session.kind(), data)
-    return Written(session.kind(), reply, data, by_ai=True)
+        return Written(session.kind(), data, trace=session.trace(f"Câu của Groq chưa khớp dữ liệu ({reason}), nên app dùng câu do code viết"))
+    return Written(session.kind(), reply, data, by_ai=True,
+                   trace=session.trace("Đạt: số tiền, ngày và tên đều có trong dữ liệu. Hiện câu Groq viết kèm số liệu gốc"))
 
 
 def _code_only(db: Database, session: _Session) -> Written:
     with db.read() as conn:
-        return Written(session.kind(), session.written_by_code(conn))
+        return Written(session.kind(), session.written_by_code(conn),
+                       trace=session.trace("Groq lỗi giữa chừng, nên app dùng câu do code viết từ dữ liệu đã đọc"))

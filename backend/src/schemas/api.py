@@ -375,6 +375,13 @@ class DraftPerson(Schema):
     reminders: int = 0
 
 
+class TraceStep(Schema):
+    """Một bước Agent đã chạy, để giao diện cho thấy luồng kỹ thuật. Không chứa token, khóa API hay mã nội bộ."""
+    stage: Literal["auth", "understand", "tool", "data", "check", "extract", "split"]
+    text: str
+    ok: bool = True  # False: dừng ở bước này, không làm các bước sau
+
+
 class AgentSplitOut(Schema):
     title: str
     owner: str
@@ -382,6 +389,7 @@ class AgentSplitOut(Schema):
     people: list[DraftPerson]
     note: str | None = None  # chỉ có khi câu nói nêu nhiều khoản chi
     provider: str
+    trace: list[TraceStep] | None = None
 
 
 class AgentChat(Schema):
@@ -408,3 +416,4 @@ class AgentMessageOut(Schema):
     # Chỉ có khi AI viết câu trả lời từ dữ liệu. data là số liệu do code viết để đối chiếu.
     ai_written: Literal[True] | None = None
     data: str | None = None
+    trace: list[TraceStep] | None = None

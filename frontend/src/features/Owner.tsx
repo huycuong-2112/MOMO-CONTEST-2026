@@ -6,6 +6,7 @@ import { useDemoRequest } from './useDemoRequest'
 import { useLiveData } from './useLiveData'
 import { MicNote, useMic } from './useMic'
 import type { UpdateGuide } from '../routes/App'
+import { billStages, fromTrace, type Notes } from './journeys'
 
 type ManagerView = 'draft' | 'review' | 'bill' | 'edit' | 'copied' | 'remind' | 'sent'
 type EditField = 'total' | 'title' | 'note' | 'owner' | 'occurredAt'
@@ -17,9 +18,9 @@ function paymentStatus(person: Person, owner: string) {
   if (person.status === 'overpaid') return '✓ Đã trả · Dư ' + money((person.paidAmount ?? person.amount) - person.amount)
   return '✓ Đã trả' + (person.name === owner ? ' · Phần của bạn' : '')
 }
-export function BillManager({ account, name, others, bill, prepared, empty, back, openLink, openMessages, update }: { account: string; name: string; others: string[]; bill?: Bill; prepared?: BillDraft; empty: boolean; back: () => void; openLink: (link: string) => void; openMessages: (bill: Bill, link: string) => void; update: UpdateGuide }) {
+export function BillManager({ account, name, others, bill, prepared, empty, voice: startVoice = false, back, openLink, openMessages, update }: { account: string; name: string; others: string[]; bill?: Bill; prepared?: BillDraft; empty: boolean; voice?: boolean; back: () => void; openLink: (link: string) => void; openMessages: (bill: Bill, link: string) => void; update: UpdateGuide }) {
   const [view, setView] = useState<ManagerView>(bill ? 'bill' : prepared ? 'review' : 'draft')
-  const [draft, setDraft] = useState<Bill>(() => bill ?? prepared?.bill ?? { ...newDraft(name, others), ...(empty ? { title: '', note: '' } : {}) })
+  const [draft, setDraft] = useState<Bill>(() => bill ?? prepared?.bill ?? { ...newDraft(name, others), ...(empty || startVoice ? { title: '', note: '' } : {}) })
   const [field, setField] = useState<EditField>()
   const [editedValue, setEditedValue] = useState('')
   const [recipient, setRecipient] = useState('')
@@ -28,7 +29,7 @@ export function BillManager({ account, name, others, bill, prepared, empty, back
   const [link, setLink] = useState('')
   const [linkOpen, setLinkOpen] = useState(false)
   const [copied, setCopied] = useState(false)
-  const [voice, setVoice] = useState(false)
+  const [voice, setVoice] = useState(startVoice && !bill && !prepared)
   const [choosingInput, setChoosingInput] = useState(empty && !bill && !prepared)
   const [said, setSaid] = useState('')
   const [message, setMessage] = useState('')
@@ -68,27 +69,29 @@ export function BillManager({ account, name, others, bill, prepared, empty, back
       showReview()
     })
   }
-  function showReview() {
+  // Nhập tay thì không qua AI, nên bước trích xuất ghi rõ là bỏ qua.
+  function showReview(notes: Notes = { 0: { text: 'Bạn nhập tay trong form', ok: true }, 1: { text: 'Bỏ qua: không dùng AI khi nhập tay', ok: true } }) {
     setView('review'); setVoice(false); setChoosingInput(false); setMessage(''); request.setError('')
-    update('group', 2, 'Kiểm tra từng phần tiền rồi xác nhận tạo bill.')
+    update('group', 3, 'Kiểm tra từng phần tiền rồi bấm Xác nhận tạo bill.', false, { notes })
   }
   function applyVoice() {
-    void request.run(signal => demoApi.draftFromText(said, draft, signal, account), parsed => {
-      mic.cancel(); setDraft(parsed); showReview()
-    })
+    update('group', 1, 'AI đang trích xuất…', false, { notes: { 0: { text: '“' + said + '”', ok: true } } })
+    void request.run(signal => demoApi.draftFromText(said, draft, signal, account), ({ bill: parsed, trace }) => {
+      mic.cancel(); setDraft(parsed); showReview(fromTrace(trace, billStages, said, 3).notes)
+    }, () => update('group', 1, 'Nói rõ tên bill, tổng tiền và người trả rồi thử lại.', true))
   }
   function createBill() {
-    update('group', 3, 'Đang lưu hóa đơn…')
+    update('group', 4, 'Đang lưu bill…')
     void request.run(signal => demoApi.createBill(draft, requestKey, signal, account), item => {
       setDraft(item); setView('bill')
-      update('group', 4, 'Bấm Hỏi AI lấy link rồi gửi link cho người trả.')
-    }, () => update('group', 3, 'Kiểm tra bản nháp rồi thử tạo lại.', true))
+      update('group', 5, 'Bấm Hỏi AI lấy link rồi gửi cho người trả.')
+    }, () => update('group', 4, 'Kiểm tra bản nháp rồi thử tạo lại.', true))
   }
   function getLink() {
     setLinkOpen(true); setCopied(false); setLink('')
     void request.run(signal => demoApi.link(draft.id, signal, account), url => {
-      setLink(url); update('group', 5, 'Gửi link cho người trả. Khi họ ghi nợ thì bạn nhắc được.')
-    }, () => update('group', 4, 'Thử lấy link lại.', true))
+      setLink(url); update('group', 6, 'Xong. Gửi link cho người trả. Khi họ ghi nợ thì bạn nhắc được.')
+    }, () => update('group', 5, 'Thử lấy link lại.', true))
   }
   async function copyLink(url = link) {
     try {
@@ -103,8 +106,8 @@ export function BillManager({ account, name, others, bill, prepared, empty, back
     setMessage('')
     void request.run(signal => demoApi.remind(draft.id, personId, signal, account), item => {
       setDraft(item); setView('sent')
-      setMessage('Đã nhắc trả · Mô phỏng'); update('group', 6, 'Đã gửi thông báo mô phỏng. Chọn ' + (reminding?.name ?? 'người trả') + ' để xem trên máy của họ.')
-    }, () => update('group', 5, 'Thử nhắc lại.', true))
+      setMessage('Đã nhắc trả · Mô phỏng'); update('group', 6, 'Đã gửi lời nhắc. Chọn ' + (reminding?.name ?? 'người trả') + ' để xem trên máy của họ.')
+    }, () => update('group', 6, 'Thử nhắc lại.', true))
   }
   const screenTitle: Record<ManagerView,string> = { draft: 'Tạo bill', review: 'Kiểm tra cách chia', bill: 'Chi tiết bill', edit: 'Sửa bản nháp', copied: 'Chia sẻ link', remind: 'Nhắc trả', sent: 'Đã gửi lời nhắc' }
   return <>

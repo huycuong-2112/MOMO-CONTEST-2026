@@ -10,6 +10,7 @@ import { inspectCodes, isUnknown, QrImport, type Code } from './QrImport'
 import { demoApi, money, paymentFor, payments, remaining, roleText, sameName, sampleBill, type AgentAnswer, type AgentTurn, type Bill, type BillDraft, type Contact, type Conversation, type Debt, type Notice, type PreparedPayment, type Profile, type Sort, type Source } from '../lib/demo'
 import { ApiError } from '../lib/api'
 import { aiHeaders } from '../lib/consent'
+import { billStages, fromTrace, journeys, moneyStages } from './journeys'
 import { readQrFile } from '../lib/qr'
 import { billIdIn } from '../lib/links'
 import { captureScreen } from '../lib/screen'
@@ -25,7 +26,7 @@ import type { UpdateGuide } from '../routes/App'
 type View = 'utilities' | 'share' | 'debts' | 'wallet' | 'launcher' | 'inbox' | 'notices' | 'receivables' | 'manage' | 'compose' | 'chat' | 'browser' | WalletTool
 /** Chỗ để quay lại, gồm cả khay Agent đang mở và câu đang gõ dở. */
 type Place = { view: View; agent?: 'screen' | 'general'; typed?: string; contact?: Contact }
-export type PhoneCommand = { serial: number; target: Source | 'debt' | 'shared' | 'group'; billId?: string }
+export type PhoneCommand = { serial: number; target: Source | 'debt' | 'shared' | 'group' | 'home' | 'ask'; billId?: string; question?: string }
 /** Mã QR chuyển tiền đọc được ở lần quét màn hình gần nhất. */
 type ScreenQr = Code & { label: string }
 /** Giao dịch bị từ chối vì các lý do này thì Agent giải thích ngay trong chat. Lỗi mạng hay lỗi khác vẫn báo đỏ để gửi lại. */
@@ -41,6 +42,7 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
   const [managedBill, setManagedBill] = useState<Bill>()
   const [managerKey, setManagerKey] = useState(0)
   const [emptyDraft, setEmptyDraft] = useState(false)
+  const [voiceStart, setVoiceStart] = useState(false)
   const [shareBack, setShareBack] = useState<Place>({ view: 'launcher' })
   const [browserBack, setBrowserBack] = useState<Place>({ view: 'launcher' })
   const [manageBack, setManageBack] = useState<Place>({ view: 'receivables' })
@@ -48,7 +50,8 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
   // Link bill đang chờ gửi. `offered` là những người đã được điền sẵn link, để không điền lại sau khi gửi.
   const [sharing, setSharing] = useState<{ link: string; title: string; offered: string[] }>()
   const [prefill, setPrefill] = useState<{ id: string; link: string }>()
-  const [context, setContext] = useState<{ question?: WalletQuestion; initialRequest?: string }>()
+  // `serial` đổi mỗi lần bảng hướng dẫn gửi câu hỏi, để gửi lại được cùng một câu.
+  const [context, setContext] = useState<{ question?: WalletQuestion; initialRequest?: string; serial?: number }>()
   const [bill, setBill] = useState<Bill>(sampleBill)
   const [notices, setNotices] = useState<Notice[]>([])
   const [conversations, setConversations] = useState<Conversation[]>([])
@@ -68,13 +71,25 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
   const [message, setMessage] = useState('')
   const [sent, setSent] = useState('')
   const { turns, setTurns, error: chatError } = useAgentChat(account)
-  /** Thêm lượt chat. Câu trả lời về dữ liệu ví hoàn tất bước cuối của kịch bản thu chi trong bảng hướng dẫn. */
+  /** Thêm lượt chat, rồi cho bảng hướng dẫn thấy các bước backend đã chạy cho câu đó. */
   const addTurns = (change: (items: AgentTurn[]) => AgentTurn[]) => setTurns(items => {
     const next = change(items)
-    const kind = next.length > items.length ? next.at(-1)?.answer.kind : undefined
-    if (kind && ['receivables', 'debts', 'stats', 'balance'].includes(kind)) queueMicrotask(() => update('debt', 6, 'Pay Agent đã trả lời.'))
+    const turn = next.length > items.length ? next.at(-1) : undefined
+    if (turn) queueMicrotask(() => showTrace(turn))
     return next
   })
+  function showTrace({ text, answer, draft }: AgentTurn) {
+    const trace = answer.trace ?? []
+    if (draft && trace.some(step => step.stage === 'extract')) {
+      const { notes } = fromTrace(trace, billStages, text, 3)
+      return update('group', 3, 'Kiểm tra bản nháp rồi bấm Xác nhận tạo bill.', false, { notes })
+    }
+    // Câu hỏi về dữ liệu, hoặc câu bị dừng ở bước xét quyền.
+    if (!trace.some(step => step.stage === 'data' || !step.ok)) return
+    const { notes, step, stop } = fromTrace(trace, moneyStages, text, 6)
+    update('debt', step, stop ? 'Agent dừng ở bước ' + journeys.debt.steps[step][0] + '. Không có dữ liệu nào bị lộ.'
+      : 'Xong. Thử câu còn lại, hoặc hỏi "So sánh tháng 11 với tháng 12".', false, { notes, stop })
+  }
   const [address, setAddress] = useState('')
   const [screenQrs, setScreenQrs] = useState<ScreenQr[]>([])
   const [pickedQr, setPickedQr] = useState<ScreenQr>()
@@ -117,22 +132,20 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
   function openContext(value: { question?: WalletQuestion }) { setImporting(false); setContext(value) }
   function importQr() { request.clear(); clearAgent(); setDrawer(false); setContext(undefined); setMessageQr(undefined); setImporting(true) }
   function payFromMessage(payload: string) { importQr(); setMessageQr(payload) }
-  function manage(item?: Bill, sample = false, prepared?: BillDraft, from: Place = { view: 'receivables' }) { setManageBack(from); setManagedBill(item); setPreparedBill(prepared); setEmptyDraft(!item && !sample); setManagerKey(value => value + 1); navigate('manage') }
-  function openRecentBill() {
-    request.clear()
-    void request.run(signal => demoApi.receivedBills(signal, account), items => manage(items.at(-1), true),
-      () => update('group', 0, 'Bấm Thử tạo bill để mở lại.', true))
-  }
+  function manage(item?: Bill, sample = false, prepared?: BillDraft, from: Place = { view: 'receivables' }, voice = false) { setVoiceStart(voice); setManageBack(from); setManagedBill(item); setPreparedBill(prepared); setEmptyDraft(!item && !sample); setManagerKey(value => value + 1); navigate('manage') }
+
   /** Link bill luôn mở bằng app Trình duyệt trong máy. Bấm Quay lại thì về đúng chỗ vừa mở link. */
   function openLink(link: string, from: Place = here()) {
     setBrowserBack(from); setAddress(link); navigate('browser')
-    update('debt', 0, 'Đang mở hóa đơn…')
   }
   useEffect(() => {
     // Hiện lại máy sau khi chuyển tab cũng chạy effect này, nên mỗi lệnh chỉ xử lý một lần.
     if (!command || command.serial === handledCommand.current) return
     handledCommand.current = command.serial
-    if (command.target === 'group') openRecentBill()
+    // Bảng hướng dẫn mở form trống ở chế độ giọng nói, để người thử tự nói hoặc dùng câu mẫu.
+    if (command.target === 'group') manage(undefined, false, undefined, { view: 'launcher' }, true)
+    else if (command.target === 'home') navigate('launcher')
+    else if (command.target === 'ask') { setImporting(false); setContext({ initialRequest: command.question, serial: command.serial }) }
     else if (command.target === 'debt' || command.target === 'shared') openLink(billLink(command.billId ?? sampleBill.id), { view: 'launcher' })
     else {
       navigate(command.target); setDrawer(true)
@@ -143,19 +156,16 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
     setSort(nextSort); setSortOpen(false)
     void request.run(signal => demoApi.debts(nextSort, signal, account), items => {
       setDebts(items); setView('debts')
-      if (nextSort !== 'recent') update('debt', 6, 'Đã đổi thứ tự các khoản cần trả.')
     })
   }
   function save() {
     if (!share || request.busy) return
-    update('debt', 3, 'Đang lưu khoản vào Cần trả…')
     void request.run(async signal => {
       const saved = await demoApi.saveDebt(bill.id, share.id, signal, account)
       return { saved, items: await demoApi.debts('recent', signal, account) }
     }, ({ saved, items }) => {
       setHighlight(saved.id); setDebts(items); setSort('recent'); setView('debts')
-      update('debt', 5, 'Đã lưu. Hỏi Pay Agent "Tôi nợ ai?".')
-    }, () => update('debt', 3, 'Thử lưu lại khoản này.', true))
+    })
   }
   function openDebt(debt: Debt) {
     void request.run(signal => demoApi.bill(debt.billId, signal, account), item => {
@@ -175,7 +185,6 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
       navigate('share')
       setBill(item); setPersonId(notice.personId); setShareBack(from)
       if (!notice.read) closeNotice(notice)
-      update('debt', 2, 'Bấm Ghi nợ dưới mã QR, hoặc Trả qua Pay Agent.')
     })
   }
   const bills: BillActions = {
@@ -372,7 +381,7 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
         back={() => view === 'share' ? goTo(shareBack) : view === 'browser' ? goTo(browserBack) : navigate(view === 'compose' || view === 'chat' ? 'inbox' : view === 'debts' || view === 'receivables' || tool ? 'wallet' : 'launcher')}/>}
       {/* Đang xem link mở từ màn này thì chỉ ẩn đi, để quay lại vẫn còn nguyên. */}
       {(view === 'manage' || (browserBack.view === 'manage' && (view === 'browser' || webShare))) && <Activity mode={view === 'manage' ? 'visible' : 'hidden'}>
-        <BillManager key={managerKey} account={account} name={name} others={others} bill={managedBill} prepared={preparedBill} empty={emptyDraft} back={() => goTo(manageBack)} openLink={link => openLink(link)} openMessages={openMessages} update={update}/></Activity>}
+        <BillManager key={managerKey} account={account} name={name} others={others} bill={managedBill} prepared={preparedBill} empty={emptyDraft} voice={voiceStart} back={() => goTo(manageBack)} openLink={link => openLink(link)} openMessages={openMessages} update={update}/></Activity>}
       {view === 'launcher' && <Launcher profile={profile} unread={unread} unreadNotices={unreadNotices} wallet={() => navigate('wallet')} inbox={() => { setInboxBack({ view: 'launcher' }); navigate('inbox') }} notices={() => navigate('notices')} utilities={() => navigate('utilities')} browser={() => { setBrowserBack({ view: 'launcher' }); navigate('browser') }} agent={() => openContext({})}/>}
       {view === 'wallet' && <Wallet account={account} profile={profile} scan={importQr} back={() => navigate('launcher')} ask={question => openContext({ question })} openBillTab={openBillTab} openTool={navigate} create={() => manage()}/>}
       {tool && <WalletToolScreen key={tool} tool={tool} account={account} profile={profile}/>}
@@ -381,11 +390,10 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
       {view === 'notices' && <Notices back={() => navigate('launcher')} notices={notices} open={openNotice}/>}
       {(view === 'browser' || webShare) && <BrowserFrame address={address} open={link => openLink(link, browserBack)}>
         {view === 'browser' ? <BillPage key={address} account={account} name={name} id={address ? billIdIn(address) : undefined}
-          loaded={() => update('debt', 1, 'Chọn phần của ' + name + ' để xem số tiền cần trả.')} failed={() => update('debt', 0, 'Chưa mở được hóa đơn. Trang sẽ tự tải lại.', true)}
+          loaded={() => undefined} failed={() => undefined}
           manage={item => browserBack.view === 'manage' ? goTo(browserBack) : manage(item, false, undefined, { view: 'browser' })}
           choose={(item, person) => {
             navigate('share'); setBill(item); setPersonId(person.id); setShareBack({ view: 'browser' })
-            update('debt', 2, 'Bấm Ghi nợ dưới mã QR để lưu khoản này.')
           }}/> : <><WebHeader/><h4>Phần của {share?.name ?? 'bạn'}</h4>{shareDetail}</>}
       </BrowserFrame>}
       {view === 'compose' && <div className="stack"><SharingNote title={sharing?.title}/><ContactPicker account={account} choose={openChat}/></div>}
@@ -416,7 +424,7 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
       {(view === 'utilities' || view === 'share') && !drawer && !context && !importing && <button className="agent-float" aria-label="Mở Pay Agent" onClick={openAgent}><Icon name="wallet" /></button>}
       <div className={view === 'chat' ? 'sheet-layer' : 'sheet-plain'}>
       {importing && <QrImport key={messageQr} account={account} initial={messageQr} close={() => setImporting(false)}/>}
-      {context && !importing && <ContextAgent account={account} name={name} bills={bills} turns={turns} setTurns={addTurns} chatError={chatError} question={context.question} initialRequest={context.initialRequest} hints={hints} asked={() => setAsked(true)} close={() => setContext(undefined)} openBillTab={openBillTab} importQr={importQr}/>}
+      {context && !importing && <ContextAgent key={context.serial ?? 0} account={account} name={name} bills={bills} turns={turns} setTurns={addTurns} chatError={chatError} question={context.question} initialRequest={context.initialRequest} hints={hints} asked={() => setAsked(true)} close={() => setContext(undefined)} openBillTab={openBillTab} importQr={importQr}/>}
       {drawer && !context && <AgentSheet close={() => { mic.cancel(); setDrawer(false) }} busy={request.busy}
         clear={turns.length > 0 && !transfer ? () => { setTurns(() => []); setSent(''); resetTransfer(); setScreenQrs([]) } : undefined}>
         {!sent && !turns.length && <p className="bubble">{view === 'chat' ? 'Chào bạn, mình có thể giúp gì? Nhắn "Quét mã QR trên màn hình" để mình quét mã đang hiện.'

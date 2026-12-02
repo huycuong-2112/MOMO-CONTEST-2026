@@ -482,7 +482,7 @@ test('no Linh sample is left, and the debt guide uses the Taxi bill', async ({ p
   await page.getByRole('button', { name: 'Cách dùng' }).click()
   await page.getByRole('button', { name: /^AI quản lý các khoản thu chi/ }).click()
   await look()
-  await page.getByRole('button', { name: 'Thử với bill Taxi' }).click()
+  await visitBill(page, 'Lan', '/?bill=taxi')
   await expect(lan.getByRole('region', { name: 'Trang web' })).toContainText('Minh nhận tiền')
   await lan.getByRole('button', { name: /^Lan 60/ }).click()
   await look()

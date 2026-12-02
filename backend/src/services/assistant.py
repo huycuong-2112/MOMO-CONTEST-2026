@@ -8,9 +8,9 @@ from ..db import Database
 from ..errors import AppError
 from ..repositories import accounts
 from ..repositories.accounts import Account
-from ..schemas.api import AgentMessageIn, AgentMessageOut, AgentSplitIn, AgentSplitOut, DraftPerson
+from ..schemas.api import AgentMessageIn, AgentMessageOut, AgentSplitIn, AgentSplitOut, DraftPerson, TraceStep
 from ..textutil import SELF_WORDS, fold, is_self, leaves_out, mentions, money, name_key, nfc, same_name
-from . import tool_answers, wallet_answers
+from . import tool_answers, trace, wallet_answers
 from .bills import share_path
 from .help_answers import ANSWERS
 from .splitting import split_item
@@ -117,8 +117,20 @@ def draft_split(db: Database, agent: Agent, account: Account, body: AgentSplitIn
     names = [item.name if by_rules else _grounded(item.name, body.text, f"Khoản {index}") for index, item in enumerate(plan.items, 1)]
     note = " · ".join(f"{name} {money(item.amount)}" for name, item in zip(names, plan.items, strict=True)) if len(names) > 1 else None
     title = plan.title.strip() if by_rules else _grounded(plan.title, body.text, "Thu tiền" if len(members) == 1 else "Bill nhóm")
-    return AgentSplitOut(title=title, owner=owner, total=sum(item.amount for item in plan.items),
-                         people=people, note=note, provider=provider)
+    total = sum(item.amount for item in plan.items)
+    return AgentSplitOut(title=title, owner=owner, total=total, people=people, note=note, provider=provider,
+                         trace=_split_steps(plan, provider, title, owner, total, people))
+
+
+def _split_steps(plan, provider: str, title: str, owner: str, total: int, people: list[DraftPerson]) -> list[TraceStep]:
+    """AI chỉ trích xuất quy tắc chia từ câu nói. Số tiền từng người do code tính."""
+    fixed = [f"{part.name} {money(part.amount)}" for item in plan.items for part in item.participants if part.amount]
+    found = (f"{trace.provider(provider)} trích xuất" + (" (JSON strict)" if provider == "groq" else "") + f": tên bill “{plan.title or title}”, tổng {money(total)}, "
+             f"người nhắc tới: {', '.join(plan.members)}" + (f", phần nói rõ: {', '.join(fixed)}" if fixed else ", chia đều")
+             + (", người nói không chia" if plan.without_me else "") + (f", {len(plan.items)} khoản chi" if len(plan.items) > 1 else ""))
+    shares = " · ".join(f"{person.name} {money(person.amount)}" for person in people)
+    return [TraceStep(stage="extract", text=found),
+            TraceStep(stage="split", text=f"Code chia tiền, chủ bill {owner} là người dùng máy: {shares} = {money(total)}. Ghi vào bản nháp, chưa lưu")]
 
 
 # Yêu cầu làm việc, không phải câu hỏi về dữ liệu. Mỗi việc có bước kiểm tra quyền riêng.
@@ -133,7 +145,7 @@ def answer(db: Database, agent: Agent, account: Account, body: AgentMessageIn, u
     chosen = tool_answers.answer(db, agent, account, body) if use_tools else None
     if isinstance(chosen, tool_answers.Written):
         return AgentMessageOut(kind=chosen.kind, reply=chosen.reply, provider=agent.provider.name,
-                               ai_written=True if chosen.by_ai else None, data=chosen.data)
+                               ai_written=True if chosen.by_ai else None, data=chosen.data, trace=[trace.auth(account), *chosen.trace])
     question, provider = chosen or agent.parse_question(body.text, body.history)  # gọi AI trước khi mở transaction
     kind, link, topic = question.kind, None, None
     if kind == QuestionKind.OTHER and provider == agent.rules.name and question.topic == Topic.UNCLEAR:
@@ -175,4 +187,20 @@ def answer(db: Database, agent: Agent, account: Account, body: AgentMessageIn, u
             reply = ANSWERS[topic]
         else:
             reply = wallet_answers.write(conn, account, kind, wanted)
-    return AgentMessageOut(kind=kind, topic=topic, reply=reply, link=link, provider=provider)
+        steps = _steps(conn, account, kind, question, wanted, provider)
+    return AgentMessageOut(kind=kind, topic=topic, reply=reply, link=link, provider=provider, trace=steps)
+
+
+def _steps(conn, account: Account, kind: QuestionKind, question, wanted: wallet_answers.Filter, provider: str) -> list[TraceStep]:
+    """Các bước của cách trả lời không dùng tool: AI hoặc bộ luật phân loại câu, code đọc database và viết câu trả lời."""
+    if kind == QuestionKind.OTHER and question.topic == Topic.OTHER_ACCOUNT:
+        return [trace.refused()]
+    steps = [trace.auth(account), TraceStep(stage="understand", text=f"{trace.provider(provider)} phân loại câu hỏi: {trace.SOURCES[kind]}")]
+    if kind in _ACTIONS or kind in (QuestionKind.OTHER, QuestionKind.BILL_LINK):
+        return steps
+    period = f" ({wanted.span.label})" if wanted.span else ""
+    if wanted.unclear_period:
+        return [*steps, TraceStep(stage="tool", text="Chưa rõ khoảng thời gian, nên hỏi lại thay vì đoán", ok=False)]
+    return [*steps, TraceStep(stage="tool", text=f"Code đọc {trace.SOURCES[kind]}{period} trong database, không qua AI"),
+            trace.data(trace.totals(conn, account, kind, wanted), 1),
+            TraceStep(stage="check", text="Câu trả lời do code viết từ database nên không cần kiểm chứng thêm")]

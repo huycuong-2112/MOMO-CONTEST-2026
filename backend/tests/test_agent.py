@@ -271,3 +271,10 @@ def test_health_and_settings_do_not_expose_key(make_client, monkeypatch, tmp_pat
     monkeypatch.setenv("AGENT_TIMEOUT_SECONDS", "30")
     with pytest.raises(ValueError):
         load_settings()
+
+
+def test_split_draft_shows_what_was_extracted_and_how_it_was_split(owner):
+    draft = owner.post("/agent/split", {"text": "Ăn tối 360.000 đồng, chia đều Mai, Lan và Minh", "owner": "Mai"}).json()
+    extract, split = draft["trace"]
+    assert extract["stage"] == "extract" and "tổng 360.000 ₫" in extract["text"] and "Lan" in extract["text"]
+    assert split["stage"] == "split" and "Mai 120.000 ₫ · Lan 120.000 ₫ · Minh 120.000 ₫ = 360.000 ₫" in split["text"]

@@ -359,3 +359,40 @@ def test_long_results_are_cut_and_cut_values_cannot_be_quoted(owner, ask):
 def test_the_agent_still_says_there_are_no_due_dates(payer, ask):
     _, groq = ask(payer, "Tôi cần trả bao nhiêu và thời hạn?", get({"source": "debts"}), "App không lưu hạn trả.")
     assert "App không lưu hạn trả" in groq.results
+
+
+# ---- Các bước hiện trong bảng "Tiến trình kỹ thuật"
+def test_trace_lists_each_step_the_agent_ran(owner, ask):
+    owner.create_bill(dinner())
+    reply = "Lan và Minh mỗi người còn nợ bạn 120.000 ₫, tổng 240.000 ₫."
+    answer, _ = ask(owner, "Ai còn nợ tôi?", get({"source": "receivables"}), reply)
+    steps = {step["stage"]: step for step in answer["trace"]}
+    assert list(steps) == ["auth", "understand", "tool", "data", "check"]
+    assert all(step["ok"] for step in answer["trace"])
+    assert "Tài khoản Mai, lấy từ token" in steps["auth"]["text"]
+    assert "get_data với 1 truy vấn" in steps["understand"]["text"]
+    assert steps["tool"]["text"] == "get_data: khoản cần thu (mọi lúc)"
+    assert "Cần thu = 240.000 ₫" in steps["data"]["text"] and steps["check"]["text"].startswith("Đạt")
+    assert "token\"" not in json.dumps(answer["trace"]) and owner.token not in json.dumps(answer["trace"])
+
+
+def test_trace_says_when_the_app_replaced_the_groq_reply(owner, ask):
+    owner.create_bill(dinner())
+    answer, _ = ask(owner, "Ai còn nợ tôi?", get({"source": "receivables"}), "Lan nợ bạn 999.000 ₫.")
+    check = answer["trace"][-1]
+    assert check["stage"] == "check" and "chưa khớp dữ liệu" in check["text"] and "aiWritten" not in answer
+
+
+def test_trace_stops_at_the_permission_check_for_someone_elses_data(payer, ask):
+    answer, _ = ask(payer, "Số dư của Mai", get({"source": "balance"}))
+    assert answer["trace"] == [{"stage": "auth", "text": answer["trace"][0]["text"], "ok": False}]
+    assert "dữ liệu riêng của người khác" in answer["trace"][0]["text"]
+
+
+def test_rules_answers_also_show_their_steps(owner):
+    owner.create_bill(dinner())
+    answer = owner.post("/agent/messages", {"text": "Ai còn nợ tôi?", "history": []}).json()
+    stages = [step["stage"] for step in answer["trace"]]
+    assert stages == ["auth", "understand", "tool", "data", "check"]
+    assert answer["trace"][1]["text"] == "Bộ luật phân loại câu hỏi: khoản cần thu"
+    assert "không qua AI" in answer["trace"][2]["text"] and "Cần thu = 240.000 ₫" in answer["trace"][3]["text"]

@@ -9,8 +9,7 @@ test.beforeEach(async ({ context }, info) => {
 const payer = (page: Page) => page.getByRole('region', { name: 'Máy Lan', exact: true })
 const owner = (page: Page) => page.getByRole('region', { name: 'Máy Mai', exact: true })
 async function openShare(page: Page) {
-  await page.getByRole('button', { name: /AI quản lý các khoản thu chi/ }).click()
-  await page.getByRole('button', { name: 'Thử với bill Taxi' }).click()
+  await visitBill(page, 'Lan', '/?bill=taxi')
   await payer(page).getByRole('button', { name: /^Lan 60/ }).click()
 }
 async function tryQr(page: Page) {
@@ -84,20 +83,14 @@ test('failed save can retry and a pending request cannot revive a reset', async 
   })
   await page.goto('/')
   await openShare(page)
-  const step = page.locator('.desktop-timeline li').nth(3)
   await payer(page).getByRole('button', { name: 'Ghi nợ', exact: true }).click()
-  await expect(step).toContainText('Đang làm')
   await expect(payer(page).getByRole('alert')).toContainText('Lỗi lưu thử nghiệm')
-  await expect(step).toContainText('Lỗi')
   await payer(page).getByRole('button', { name: 'Ghi nợ', exact: true }).click()
-  await expect(step).toContainText('Đang làm')
   await page.getByRole('button', { name: 'Bắt đầu lại' }).click()
   await expect(payer(page)).toHaveCount(0)
   await page.waitForTimeout(1000)
   await openDebts(page)
   await expect(payer(page).locator('.debt-card')).toHaveCount(1)
-  await page.getByRole('button', { name: /AI quản lý các khoản thu chi/ }).click()
-  await expect(step).toContainText('Chờ')
 })
 test('a failed save succeeds on retry', async ({ page }) => {
   let failed = false
@@ -112,7 +105,6 @@ test('a failed save succeeds on retry', async ({ page }) => {
   await expect(payer(page).getByRole('alert')).toContainText('Không kết nối được máy chủ')
   await payer(page).getByRole('button', { name: 'Ghi nợ', exact: true }).click()
   await expect(payer(page).getByRole('button', { name: /^Taxi 60/ })).toHaveCount(1)
-  await expect(page.locator('.desktop-timeline li').nth(3)).toContainText('✓ Mô phỏng')
 })
 test('an expired session is reported and can be restarted', async ({ page }) => {
   await page.addInitScript(() => {
@@ -123,7 +115,7 @@ test('an expired session is reported and can be restarted', async ({ page }) => 
   await page.goto('/')
   await expect(page.locator('.phones').getByRole('alert')).toContainText('Phiên demo đã hết hạn')
   await page.getByRole('button', { name: /AI quản lý các khoản thu chi/ }).click()
-  await page.getByRole('button', { name: 'Thử với bill Taxi' }).click()
+  await page.getByRole('button', { name: 'Tôi còn nợ ai?' }).click()
   await expect(page.locator('.page-error')).toContainText('Phiên demo đã hết hạn')
   await page.getByRole('button', { name: 'Bắt đầu lại' }).click()
   await openDebts(page)
@@ -147,9 +139,11 @@ test('a lost create response is retried without a duplicate bill', async ({ page
   await owner(page).getByRole('button', { name: 'Quay lại' }).click()
   await expect(owner(page).locator('.debt-card')).toHaveCount(1)
   await expect(owner(page).locator('.debt-card')).toContainText('240.000 ₫')
+  // Thử tạo bill luôn mở form trống ở chế độ giọng nói, không mở lại bill cũ.
   await page.getByRole('button', { name: /Tự động tạo bill/ }).click()
   await page.getByRole('button', { name: 'Thử tạo bill' }).click()
-  await expect(owner(page).getByRole('heading', { name: 'Chi tiết bill' })).toBeVisible()
+  await expect(owner(page).getByRole('button', { name: 'Bấm mic' })).toBeVisible()
+  await expect(owner(page).getByRole('textbox', { name: 'Yêu cầu chia tiền' })).toHaveValue('')
 })
 test('owner bill updates after payment and other browser profiles stay separate', async ({ page, context, browser }) => {
   await page.goto('/')
@@ -410,11 +404,11 @@ test('creating a bill from the guide uses the selected phone, or the first user'
   const start = page.getByRole('button', { name: 'Thử tạo bill' })
   await toggleUser(page, 'Lan')
   await start.click()
-  await expect(payer(page).getByText(/^Chủ bill: Lan/)).toBeVisible()
+  await expect(payer(page).getByRole('button', { name: 'Bấm mic' })).toBeVisible()
   await expect(page.locator('section.device')).toHaveCount(1)
   await toggleUser(page, 'Lan')
   await start.click()
-  await expect(owner(page).getByText(/^Chủ bill: Mai/)).toBeVisible()
+  await expect(owner(page).getByRole('button', { name: 'Bấm mic' })).toBeVisible()
 })
 test('a session saved by the previous version keeps its users', async ({ page }) => {
   await page.goto('/')

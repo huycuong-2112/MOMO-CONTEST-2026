@@ -1,14 +1,15 @@
 import { Activity, useEffect, useRef, useState } from 'react'
 import { Icon } from '../components/ui'
 import { DemoPhone, type PhoneCommand } from '../features/Payer'
-import { journeys, type Journey } from '../features/journeys'
+import { journeys, type Journey, type Notes } from '../features/journeys'
 import { useDemoRequest } from '../features/useDemoRequest'
 import { useLiveData } from '../features/useLiveData'
 import { UsersDialog } from '../features/UsersDialog'
 import { demoApi, sameName, sampleName, type PhoneUser, type User } from '../lib/demo'
 
-type Progress = { step: number; hint: string; error?: boolean }
-export type UpdateGuide = (journey: Journey, step: number, hint: string, error?: boolean) => void
+type Progress = { step: number; hint: string; error?: boolean; stop?: boolean; notes?: Notes }
+/** `notes` là dòng chi tiết lấy từ backend. Không truyền thì giữ dòng cũ, trừ khi quay về bước đầu. */
+export type UpdateGuide = (journey: Journey, step: number, hint: string, error?: boolean, extra?: { notes?: Notes; stop?: boolean }) => void
 const initial = (): Record<Journey, Progress> => ({
   qr: { step: 0, hint: journeys.qr.start },
   group: { step: 0, hint: journeys.group.start },
@@ -33,15 +34,12 @@ export function App() {
   const [commands, setCommands] = useState<Record<string, PhoneCommand>>({})
   const serial = useRef(0)
   const request = useDemoRequest()
-  const [flow, setFlow] = useState<Journey>(() => sharedBill() ? 'debt' : 'group')
+  const [flow, setFlow] = useState<Journey>(() => sharedBill() ? 'qr' : 'group')
   const [pulses, setPulses] = useState(initial)
   const guideBody = useRef<HTMLDivElement>(null)
-  const update: UpdateGuide = (journey, step, hint, error) => {
-    setPulses(previous => {
-      // Câu hỏi Pay Agent chỉ hoàn tất kịch bản thu chi khi đã ghi nợ xong, không đánh dấu các bước trước là xong.
-      if (journey === 'debt' && step === 6 && previous.debt.step < 5) return previous
-      return { ...previous, [journey]: { step, hint, error } }
-    })
+  const update: UpdateGuide = (journey, step, hint, error, extra) => {
+    setPulses(previous => ({ ...previous, [journey]: { step, hint, error, stop: extra?.stop,
+      notes: extra?.notes ?? (step === 0 ? undefined : previous[journey].notes) } }))
   }
   useLiveData('phones' + epoch, signal => demoApi.phones(signal), items => { setUsers(items); setUsersError('') }, setUsersError)
   function turnOn(user: PhoneUser, command?: Omit<PhoneCommand, 'serial'>) {
@@ -90,7 +88,7 @@ export function App() {
   }
   useEffect(() => {
     const billId = sharedBill()
-    if (billId) openPayerFor('debt', { target: 'shared', billId })
+    if (billId) openPayerFor('qr', { target: 'shared', billId })
   }, [])
   useEffect(() => {
     // Thả ảnh ra ngoài chỗ nhận thì bỏ qua, để trình duyệt không mở ảnh và làm mất trang đang demo.
@@ -103,16 +101,24 @@ export function App() {
     window.addEventListener('drop', ignore)
     return () => { window.removeEventListener('dragover', ignore); window.removeEventListener('drop', ignore) }
   }, [])
-  function start(journey: Journey) {
+  /** Chọn một tính năng thì làm mới tiến trình và đưa máy đang chọn về màn hình chính, để thử lại từ đầu. */
+  function choose(journey: Journey) {
     setFlow(journey); request.clear()
-    // Ghi nợ cần người có phần trong bill mẫu Taxi.
-    if (journey === 'debt') return openPayerFor(journey, { target: 'debt' })
-    // Ai cũng tạo bill và quét QR được, nên dùng máy đang chọn. Chưa bật máy nào thì dùng người đầu tiên.
-    const command = { target: journey === 'group' ? 'group' : 'utilities' } as const
-    const current = opened.find(item => item.id === active)
+    setPulses(previous => ({ ...previous, [journey]: initial()[journey] }))
+    const current = opened.find(item => item.id === active && shown.includes(item.id))
+    if (current) turnOn(current, { target: 'home' })
+  }
+  function start(journey: Journey, question?: string) {
+    setFlow(journey); request.clear()
+    const command = journey === 'debt' ? { target: 'ask', question } as const : { target: journey === 'group' ? 'group' : 'utilities' } as const
+    if (journey === 'debt') update(journey, 0, 'Đang gửi câu hỏi…')
+    // Ai cũng dùng được các tính năng này, nên dùng máy đang chọn. Chưa bật máy nào thì dùng người đầu tiên,
+    // riêng câu hỏi thu chi dùng Lan vì Lan có khoản nợ mẫu.
+    const current = opened.find(item => item.id === active && shown.includes(item.id))
     if (current) return turnOn(current, command)
     void request.run(async signal => {
-      const first = (await demoApi.phones(signal))[0]
+      const items = await demoApi.phones(signal)
+      const first = (journey === 'debt' ? items.find(item => sameName(item.name, sampleName)) : undefined) ?? items[0]
       if (!first) throw new Error('Chưa có người dùng nào.')
       return first
     }, first => turnOn(first, command), () => update(journey, 0, 'Chưa mở được máy. Bấm nút thử lại.', true))
@@ -144,10 +150,12 @@ export function App() {
         const done = index < progress.step
         const current = index === progress.step && (progress.step !== 0 || progress.hint !== journeys[flow].start)
         const failed = current && progress.error
+        const stopped = current && progress.stop
+        const note = progress.notes?.[index]
         return <li key={title} aria-current={current ? 'step' : undefined}><span className="marker" aria-hidden="true">{index + 1}</span>
-          <div><div className="split step"><b>{title}</b><span className={done ? 'success' : failed ? 'error' : ''}>
-            {done ? from === 'Dịch vụ' ? '✓ Mô phỏng' : '✓ Xong' : failed ? 'Lỗi' : current ? 'Đang làm' : 'Chờ'}</span></div>
-          <p>{from} · {detail}</p></div></li>
+          <div><div className="split step"><b>{title}</b><span className={done ? 'success' : failed || stopped ? 'error' : ''}>
+            {done ? '✓ Xong' : failed ? 'Lỗi' : stopped ? 'Dừng' : current ? 'Đang làm' : 'Chờ'}</span></div>
+          <p>{from} · {detail}</p>{note && (done || current) && <p className={'trace-note' + (note.ok ? '' : ' stopped')}>{note.text}</p>}</div></li>
       })}</ol>
     </section>
   }
@@ -181,11 +189,13 @@ export function App() {
               const item = journeys[key]
               const expanded = flow === key
               return <section className={'journey' + (expanded ? ' expanded' : '')} key={key}>
-                <button className="journey-head" aria-expanded={expanded} onClick={() => setFlow(key)}>
+                <button className="journey-head" aria-expanded={expanded} onClick={() => choose(key)}>
                   <span><b>{item.title}</b><small>{item.description}</small></span><span className="journey-role">{item.role}{!expanded && ' ›'}</span>
                 </button>
                 {expanded && <div className="journey-detail">
-                  <button className="primary" onClick={() => start(key)}>{journeys[key].button}</button>
+                  {item.questions ? <div className="journey-questions">{item.questions.map(question =>
+                    <button key={question} className="primary" onClick={() => start(key, question)}>{question}</button>)}</div>
+                    : <button className="primary" onClick={() => start(key)}>{item.button}</button>}
                   <div className="hint" aria-live="polite"><b>Hướng dẫn thao tác</b><p>{progress.hint}</p></div>
                 </div>}
               </section>
