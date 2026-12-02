@@ -72,7 +72,7 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
   const addTurns = (change: (items: AgentTurn[]) => AgentTurn[]) => setTurns(items => {
     const next = change(items)
     const kind = next.length > items.length ? next.at(-1)?.answer.kind : undefined
-    if (kind && ['receivables', 'debts', 'stats', 'balance'].includes(kind)) queueMicrotask(() => update('debt', 6, 'Pay Agent đã trả lời từ dữ liệu của bạn.'))
+    if (kind && ['receivables', 'debts', 'stats', 'balance'].includes(kind)) queueMicrotask(() => update('debt', 6, 'Pay Agent đã trả lời.'))
     return next
   })
   const [address, setAddress] = useState('')
@@ -154,7 +154,7 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
       return { saved, items: await demoApi.debts('recent', signal, account) }
     }, ({ saved, items }) => {
       setHighlight(saved.id); setDebts(items); setSort('recent'); setView('debts')
-      update('debt', 5, 'Đã lưu khoản. Mở Pay Agent rồi hỏi "Tôi nợ ai?" hoặc "Thống kê tháng này".')
+      update('debt', 5, 'Đã lưu. Hỏi Pay Agent "Tôi nợ ai?".')
     }, () => update('debt', 3, 'Thử lưu lại khoản này.', true))
   }
   function openDebt(debt: Debt) {
