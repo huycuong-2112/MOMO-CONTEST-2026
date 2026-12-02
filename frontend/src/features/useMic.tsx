@@ -25,7 +25,7 @@ export type Mic = ReturnType<typeof useMic>
 
 export function MicButton({ mic, disabled }: { mic: Mic; disabled?: boolean }) {
   const listening = mic.state === 'listening'
-  return <button type="button" className="icon-button" aria-label={listening ? 'Xong ghi âm' : 'Nói với Pay Agent'}
+  return <button type="button" className="icon-button" aria-label={listening ? 'Xong ghi âm' : 'Nói với MoCare'}
     disabled={disabled || mic.state === 'starting' || mic.state === 'working'} onClick={mic.toggle}>{listening ? 'Xong' : <Icon name="mic"/>}</button>
 }
 const notes: Record<MicState, string> = {

@@ -25,7 +25,7 @@ const hero = `
   <div class="copy">
     <span class="badge">MoMo Tech Contest 2026</span>
     <h1><img class="mark" src="${brand}" alt="">MoCare</h1>
-    <p class="lead">Ví có trợ lý AI Pay Agent. Nói một câu để chia bill, trả tiền theo mã QR đang hiện trên màn hình, hỏi ai còn nợ mình.</p>
+    <p class="lead">Trợ lý AI cho thanh toán nhóm. Nói một câu để chia bill, trả tiền theo mã QR đang hiện trên màn hình, hỏi ai còn nợ mình.</p>
     <ul>
       <li><b>Trợ lý thanh toán</b> hiểu tiếng Việt và giọng nói</li>
       <li><b>Chống lừa đảo</b> trước khi tiền rời ví</li>
@@ -78,19 +78,19 @@ function story(steps) {
 const pages = {
   'showcase-hero': hero,
   'story-bill': story([
-    ['agent-bill-draft', 'Nói để tạo bill', 'Agent lập bản nháp, chưa xác nhận thì chưa lưu'],
+    ['agent-bill-draft', 'Nói để tạo bill', 'MoCare lập bản nháp, chưa xác nhận thì chưa lưu'],
     ['message-bill-link', 'Gửi link qua Tin nhắn', 'Người nhận bấm Mở hóa đơn ngay trong chat'],
     ['bill-share', 'Mỗi người một mã QR', 'Chọn phần của mình để ghi nợ hoặc trả'],
     ['agent-wallet-answer', 'Hỏi ai còn nợ', 'Trả lời từ dữ liệu của chính người đang dùng máy'],
   ]),
   'story-qr': story([
-    ['agent-qr-choice', 'Quét màn hình', 'Agent tìm mã QR đang hiện và chờ bạn chọn'],
+    ['agent-qr-choice', 'Quét màn hình', 'MoCare tìm mã QR đang hiện và chờ bạn chọn'],
     ['agent-transfer-confirm', 'Kiểm tra rồi xác nhận', 'Người nhận, phần đang trả và số tiền ghi rõ'],
     ['agent-transfer-done', 'Biên lai trong chat', 'Bill và số dư cập nhật, gửi lại không trừ hai lần'],
   ]),
   'story-safety': story([
     ['agent-amount-mismatch', 'Số tiền không khớp', 'Nói 200k nhưng QR ghi 428k: không tạo giao dịch'],
-    ['agent-refuse-self', 'Không tự trả cho mình', 'Chủ bill nhắn trả tiền thì Agent giải thích và dừng'],
+    ['agent-refuse-self', 'Không tự trả cho mình', 'Chủ bill nhắn trả tiền thì MoCare giải thích và dừng'],
   ]),
 }
 

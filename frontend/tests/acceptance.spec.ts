@@ -16,7 +16,7 @@ async function openChat(page: Page, name: string, other: string) {
   return device
 }
 async function say(device: Locator, text: string) {
-  await device.getByRole('textbox', { name: 'Nhắn Pay Agent' }).fill(text)
+  await device.getByRole('textbox', { name: 'Nhắn MoCare' }).fill(text)
   await device.getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
 }
 async function setup(page: Page) {
@@ -63,7 +63,7 @@ test('handover scenarios 1 and 2 end with the expected balances', async ({ page,
   await binh.getByRole('button', { name: 'Gửi tin nhắn' }).click()
   await expect(an.getByText('Ok An')).toHaveCount(1)
   await expect(binh.getByText('Gửi mình 85k nhé')).toHaveCount(1)
-  await binh.getByRole('button', { name: 'Mở Pay Agent' }).click()
+  await binh.getByRole('button', { name: 'Mở MoCare' }).click()
   await say(binh, 'Chuyển tiền')
   await chooseQr(binh)
   await expect(binh.getByText('Bạn muốn chuyển bao nhiêu?')).toBeVisible()
@@ -92,7 +92,7 @@ test('handover scenarios 1 and 2 end with the expected balances', async ({ page,
       { id: 'an', name: 'An', amount: 180000, paid: true, reminders: 0 }, { id: 'binh', name: 'Bình', amount: 180000, paid: false, reminders: 0 }] } })
   })
   await openChat(page, 'An', 'Bình')
-  await an.getByRole('button', { name: 'Mở Pay Agent' }).click()
+  await an.getByRole('button', { name: 'Mở MoCare' }).click()
   await say(an, 'Tạo bill Ăn tối chia đều cho An và Bình')
   await expect(an.locator('.agent-reply').last()).toHaveText('Tổng bill là bao nhiêu?')
   await say(an, '360 nghìn')
@@ -101,7 +101,7 @@ test('handover scenarios 1 and 2 end with the expected balances', async ({ page,
   await say(an, 'Lấy link bill vừa tạo')
   const link = await an.getByRole('textbox', { name: 'Link hóa đơn' }).inputValue()
   expect(link).toContain('?bill=')
-  await an.getByRole('button', { name: 'Đóng Pay Agent' }).click()
+  await an.getByRole('button', { name: 'Đóng MoCare' }).click()
   await messageBox(an, 'Bình').fill(link) // vẫn ở đúng cuộc trò chuyện
   await an.getByRole('button', { name: 'Gửi tin nhắn' }).click()
   await expect(an.locator('.chat-bubble').last()).toContainText('?bill=')
@@ -116,18 +116,18 @@ test('handover scenarios 1 and 2 end with the expected balances', async ({ page,
   await binh.getByRole('button', { name: 'Ghi nợ', exact: true }).click()
   await expect(binh.locator('.debt-card')).toHaveCount(1)
   await binh.getByRole('button', { name: 'Về màn hình chính' }).click()
-  await binh.getByRole('button', { name: 'Mở Pay Agent' }).click()
+  await binh.getByRole('button', { name: 'Mở MoCare' }).click()
   await say(binh, 'Tôi nợ ai?')
   await expect(binh.locator('.agent-reply').last()).toContainText('Bạn cần trả An, tổng 180.000 ₫:')
   await binh.getByRole('button', { name: 'Xem hóa đơn' }).last().click()
   await binh.locator('.debt-card').click()
-  await binh.getByRole('button', { name: 'Trả qua Pay Agent' }).click()
+  await binh.getByRole('button', { name: 'Trả qua MoCare' }).click()
   await say(binh, 'Chuyển tiền')
   await chooseQr(binh)
   await binh.getByRole('button', { name: 'Xác nhận chuyển' }).click()
   await expect(binh.getByText('✓ Đã thanh toán')).toBeVisible()
   await expect(await home(binh)).toContainText('235.000 ₫')
-  await binh.getByRole('button', { name: 'Mở Pay Agent' }).click()
+  await binh.getByRole('button', { name: 'Mở MoCare' }).click()
   await say(binh, 'Tôi nợ ai?')
   await expect(binh.locator('.agent-reply').last()).toHaveText('Hiện chưa có khoản nào cần trả.')
   await toggleUser(page, 'An')

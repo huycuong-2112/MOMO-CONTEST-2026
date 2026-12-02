@@ -10,7 +10,7 @@
 </p>
 
 <h1 align="center">
-  <img src="docs/brand/assets/mocare-scan.gif" alt="" width="44" align="center">&nbsp;MoCare
+  MoCare
 </h1>
 
 <p align="center">
@@ -70,9 +70,9 @@
 
 **Người dùng mục tiêu:** người dùng ví điện tử cá nhân, nhất là sinh viên và nhóm bạn, đồng nghiệp hay chia tiền với nhau.
 
-Trong ví MoCare luôn có trợ lý AI **Pay Agent**, hiểu tiếng Việt kể cả viết tắt, không dấu và giọng nói:
+MoCare là trợ lý AI luôn có sẵn trong ví, hiểu tiếng Việt kể cả viết tắt, không dấu và giọng nói:
 
-| Người dùng nói | Pay Agent làm |
+| Người dùng nói | MoCare làm |
 | --- | --- |
 | "Trả tiền QR trên màn hình" | Quét những gì **đang hiện trên màn hình**, cho người dùng chọn mã, kiểm tra người nhận và số tiền rồi hiện thẻ xác nhận |
 | "Tạo bill ăn tối 360k chia đều tôi, Lan và Hùng" | Lập **bản nháp** bill với phần của từng người, tạo link và mã QR cho từng phần sau khi người dùng xác nhận |

@@ -19,14 +19,14 @@ async function fakeGroq(page: Page) {
   return bodies
 }
 async function say(page: Page, text: string) {
-  await mai(page).getByRole('textbox', { name: 'Nhắn Pay Agent' }).fill(text)
+  await mai(page).getByRole('textbox', { name: 'Nhắn MoCare' }).fill(text)
   await mai(page).getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
 }
 const reply = (page: Page, text: string) => mai(page).locator('.agent-reply').getByText(text, { exact: true })
 
 test('with data consent, the agent sends earlier questions and answers back', async ({ page }, info) => {
   const bodies = await fakeGroq(page)
-  await mai(page).getByRole('button', { name: 'Mở Pay Agent' }).click()
+  await mai(page).getByRole('button', { name: 'Mở MoCare' }).click()
   for (const text of ['Chào', 'Ai còn nợ mình?', 'Câu hai']) {
     await say(page, text)
     await expect(mai(page).locator('.agent-turns .bubble').last()).toHaveText(text)
@@ -50,7 +50,7 @@ test('with data consent, the agent sends earlier questions and answers back', as
 test('the tray on a QR screen can chat and still prepares a transfer', async ({ page }, info) => {
   const bodies = await fakeGroq(page)
   await mai(page).getByRole('button', { name: 'Tiền điện nước' }).click()
-  await mai(page).getByRole('button', { name: 'Mở Pay Agent' }).click()
+  await mai(page).getByRole('button', { name: 'Mở MoCare' }).click()
   await say(page, 'chào')
   await expect(reply(page, 'Trả lời: chào')).toBeVisible()
   await expect(mai(page).getByRole('alert')).toHaveCount(0)
@@ -70,7 +70,7 @@ test('the tray on a QR screen can chat and still prepares a transfer', async ({ 
   await expect(mai(page).locator('.agent-reply').last()).toContainText('QR ghi 428.000 ₫, nhưng mình hiểu bạn muốn chuyển 90.000 ₫')
   await expect(mai(page).getByRole('alert')).toHaveCount(0)
   await expect(mai(page).locator('.receipt')).toHaveCount(0)
-  await expect(mai(page).getByRole('textbox', { name: 'Nhắn Pay Agent' })).toHaveValue('')
+  await expect(mai(page).getByRole('textbox', { name: 'Nhắn MoCare' })).toHaveValue('')
   await mai(page).scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath('wrong-amount.png'), animations: 'disabled' })
   expect(bodies).toHaveLength(4)
@@ -85,7 +85,7 @@ test('turns answered by rules are not sent back to Groq', async ({ page }) => {
   const bodies = await fakeGroq(page)
   // Groq lỗi ở câu đầu nên app trả lời bằng bộ luật. Câu này không được gửi lại cho Groq.
   await page.route('**/agent/messages', route => route.fulfill({ json: { kind: 'other', topic: 'features', reply: 'Trả lời: chào', provider: 'rules' } }), { times: 1 })
-  await mai(page).getByRole('button', { name: 'Mở Pay Agent' }).click()
+  await mai(page).getByRole('button', { name: 'Mở MoCare' }).click()
   await say(page, 'chào')
   await expect(reply(page, 'Trả lời: chào')).toBeVisible()
   await say(page, 'Sau đó')
@@ -95,24 +95,24 @@ test('turns answered by rules are not sent back to Groq', async ({ page }) => {
 
 test('a chat error keeps the text and the earlier conversation', async ({ page }) => {
   await fakeGroq(page)
-  await mai(page).getByRole('button', { name: 'Mở Pay Agent' }).click()
+  await mai(page).getByRole('button', { name: 'Mở MoCare' }).click()
   await say(page, 'Chào')
   await expect(reply(page, 'Trả lời: Chào')).toBeVisible()
   await page.route('**/agent/messages', route => route.abort(), { times: 1 })
   await say(page, 'Câu lỗi')
   await expect(mai(page).getByRole('alert')).toContainText('Không kết nối được máy chủ')
-  await expect(mai(page).getByRole('textbox', { name: 'Nhắn Pay Agent' })).toHaveValue('Câu lỗi')
+  await expect(mai(page).getByRole('textbox', { name: 'Nhắn MoCare' })).toHaveValue('Câu lỗi')
   await expect(mai(page).locator('.agent-turns .bubble')).toHaveText(['Chào'])
 })
 
 test('a long reply fits a 320px phone', async ({ page }, info) => {
   await page.setViewportSize({ width: 320, height: 844 })
   await fakeGroq(page)
-  await mai(page).getByRole('button', { name: 'Mở Pay Agent' }).click()
+  await mai(page).getByRole('button', { name: 'Mở MoCare' }).click()
   await say(page, 'x'.repeat(300))
   await expect(mai(page).locator('.agent-reply')).toBeVisible()
   expect(await mai(page).locator('.phone-screen').evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
-  await expect(mai(page).getByRole('textbox', { name: 'Nhắn Pay Agent' })).toBeInViewport()
+  await expect(mai(page).getByRole('textbox', { name: 'Nhắn MoCare' })).toBeInViewport()
   await mai(page).screenshot({ path: info.outputPath('long.png'), animations: 'disabled' })
 })
 
@@ -121,7 +121,7 @@ test('Groq decides to scan from a natural sentence, and the app scans locally', 
   const posts: string[] = []
   page.on('request', request => { if (request.method() === 'POST') posts.push(new URL(request.url()).pathname + ' ' + (request.postData() ?? '')) })
   await mai(page).getByRole('button', { name: 'Tiền điện nước' }).click()
-  await mai(page).getByRole('button', { name: 'Mở Pay Agent' }).click()
+  await mai(page).getByRole('button', { name: 'Mở MoCare' }).click()
   posts.length = 0
   await say(page, 'ngó hộ cái ô vuông kia với') // không có từ khóa nào của bộ luật
   await expect(mai(page).locator('.agent-reply')).toContainText('Mình đã quét màn hình và thấy 1 mã QR')
@@ -140,7 +140,7 @@ test('a refusal is blocked even if Groq mistakes it for a transfer', async ({ pa
   await fakeGroq(page)
   await page.route('**/agent/messages', route => route.fulfill({ json: { kind: 'transfer', reply: '', provider: 'groq' } }))
   await mai(page).getByRole('button', { name: 'Tiền điện nước' }).click()
-  await mai(page).getByRole('button', { name: 'Mở Pay Agent' }).click()
+  await mai(page).getByRole('button', { name: 'Mở MoCare' }).click()
   await say(page, 'Đừng chuyển tiền')
   await expect(mai(page).locator('.agent-reply').last()).toContainText('chưa tạo giao dịch nào')
   await expect(mai(page).locator('.receipt')).toHaveCount(0)
@@ -153,7 +153,7 @@ test('the transfer card says when Groq understood the request', async ({ page })
     await route.fulfill({ response, json: { ...await response.json(), provider: 'groq' } })
   })
   await mai(page).getByRole('button', { name: 'Tiền điện nước' }).click()
-  await mai(page).getByRole('button', { name: 'Mở Pay Agent' }).click()
+  await mai(page).getByRole('button', { name: 'Mở MoCare' }).click()
   await say(page, 'Chuyển tiền')
   await chooseQr(mai(page))
   await expect(mai(page).locator('.receipt')).toContainText('Hiểu yêu cầu bằng Groq. Giao dịch do app kiểm tra.')

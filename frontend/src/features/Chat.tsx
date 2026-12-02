@@ -125,7 +125,7 @@ export function Chat({ account, contact, prefill, prefilled, openBill, pay, cove
     </div>
     {/* Chỉ ẩn đi chứ không bỏ chỗ, để mở khay không làm nội dung phía sau xê dịch. */}
     <div className="chat-bottom" style={covered ? { visibility: 'hidden' } : undefined}>
-      <button type="button" className="agent-float" aria-label="Mở Pay Agent" onClick={openAgent}><Icon name="wallet"/></button>
+      <button type="button" className="agent-float" aria-label="Mở MoCare" onClick={openAgent}><Icon name="wallet"/></button>
       {dragging && <p className="chat-drop" role="status">Thả ảnh QR vào đây</p>}
       {reading.busy && <p className="chat-note" role="status">Đang đọc mã QR…</p>}
       {reading.error && <p className="error" role="alert">{reading.error}</p>}

@@ -162,7 +162,7 @@ def test_every_topic_has_a_fixed_answer(make_client):
 
 
 @pytest.mark.parametrize("made_up", [
-    "Bạn mở mục Thống kê trong Pay Agent nhé.", "Số dư của bạn là 5 triệu.", "Mình đã chuyển tiền rồi.", "Xem https://example.com",
+    "Bạn mở mục Thống kê trong MoCare nhé.", "Số dư của bạn là 5 triệu.", "Mình đã chuyển tiền rồi.", "Xem https://example.com",
 ])
 def test_text_written_by_groq_is_never_shown(make_client, made_up):
     """Câu đầu là câu Groq từng bịa: app không có mục Thống kê."""

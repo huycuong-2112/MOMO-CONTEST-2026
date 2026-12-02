@@ -156,7 +156,7 @@ for (const width of [390, 320]) {
   })
 }
 
-// ---- Bong bóng Pay Agent trong cuộc trò chuyện
+// ---- Bong bóng MoCare trong cuộc trò chuyện
 async function sendQr(device: Locator, payload: string) {
   const count = await device.locator('.message-qr').count()
   await drag(device.locator('.chat-area:visible'), ['drop'], await png(payload))
@@ -165,10 +165,10 @@ async function sendQr(device: Locator, payload: string) {
   await expect(device.locator('.message-qr')).toHaveCount(count + 1)
 }
 async function say(device: Locator, text: string) {
-  await device.getByRole('textbox', { name: 'Nhắn Pay Agent' }).fill(text)
+  await device.getByRole('textbox', { name: 'Nhắn MoCare' }).fill(text)
   await device.getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
 }
-const bubble = (device: Locator) => device.getByRole('button', { name: 'Mở Pay Agent' })
+const bubble = (device: Locator) => device.getByRole('button', { name: 'Mở MoCare' })
 const seen = (device: Locator) => device.getByRole('group', { name: 'Mã QR vừa quét' })
 const scanText = 'Quét mã QR trên màn hình'
 const lanQr = (amount = '') => vietQr({ bank: '970422', number: 'DEMO000002', amount })
@@ -205,7 +205,7 @@ test('the chat bubble reads the visible QR, can cancel, and pays after confirmat
   await scannedQrs(mai).click() // mã vẫn còn trong khay, bấm lại được
   await card.getByRole('button', { name: 'Xác nhận chuyển' }).click()
   await expect(card).toContainText('✓ Đã chuyển tiền')
-  await mai.getByRole('button', { name: 'Đóng Pay Agent' }).click()
+  await mai.getByRole('button', { name: 'Đóng MoCare' }).click()
   await expect(mai.getByRole('textbox', { name: 'Nhắn cho Lan' })).toBeVisible() // vẫn ở đúng cuộc trò chuyện
   await bubble(mai).click()
   await expect(card).toHaveCount(1) // biên lai vẫn còn trong đoạn chat
@@ -269,7 +269,7 @@ test('a QR scrolled out of view is ignored and the bubble still opens a chat', a
   await expect(mai.getByText(/^Chào bạn, mình có thể giúp gì\?/)).toBeVisible()
   await expect(seen(mai)).toHaveCount(0)
   await expect(mai.getByRole('textbox', { name: 'Nhắn cho Lan' })).toBeHidden()
-  await mai.getByRole('button', { name: 'Đóng Pay Agent' }).click()
+  await mai.getByRole('button', { name: 'Đóng MoCare' }).click()
   await sendQr(mai, lanQr('20000'))
   await expect(mai.locator('.message-qr img').first()).toBeInViewport()
   await mai.screenshot({ path: info.outputPath('bubble.png'), animations: 'disabled' })
@@ -470,7 +470,7 @@ for (const [width, height] of [[1920, 1000], [1440, 900], [1024, 768], [390, 844
     await bubble(mai).click()
     await expect(bubble(mai)).toHaveCount(0)
     await mai.screenshot({ path: info.outputPath('open.png'), animations: 'disabled' })
-    await mai.getByRole('button', { name: 'Đóng Pay Agent' }).click()
+    await mai.getByRole('button', { name: 'Đóng MoCare' }).click()
     expect(await place()).toEqual(normal)
     // Đoạn chat dài: cả hai vẫn luôn hiện và không che link cuối.
     for (let count = 0; count < 12; count++) {

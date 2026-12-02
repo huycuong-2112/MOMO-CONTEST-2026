@@ -1,6 +1,6 @@
 /**
  * Vẽ lại các ảnh đang hiện trong màn hình máy, đúng vị trí và phần bị cắt, rồi trả về một ảnh.
- * Bỏ khay Pay Agent ra để khay không che mã. Không chụp chữ, và không lấy gì ngoài máy này.
+ * Bỏ khay MoCare ra để khay không che mã. Không chụp chữ, và không lấy gì ngoài máy này.
  */
 export async function captureScreen(screen: HTMLElement): Promise<File> {
   const area = screen.getBoundingClientRect()

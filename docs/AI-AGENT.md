@@ -1,6 +1,6 @@
 # Gắn API AI
 
-Trợ lý Pay Agent của MoCare chạy được ngay với bộ luật trong `backend/src/ai/providers/rules.py`. Có thể bật **Groq** hoặc gắn API khác của nhóm.
+Trợ lý AI MoCare chạy được ngay với bộ luật trong `backend/src/ai/providers/rules.py`. Có thể bật **Groq** hoặc gắn API khác của nhóm.
 
 ## Dùng Groq
 
@@ -67,7 +67,7 @@ Dùng khi request có cả `X-AI-Consent: groq` và `X-AI-Data-Consent: groq`. M
 Phần về `parse_question` và `has_period` bên dưới áp dụng khi người dùng chưa đồng ý gửi dữ liệu, với API AI của nhóm, và khi tool calling phải dùng cách dự phòng. Các phần khác áp dụng cho cả hai cách.
 
 
-- Mọi khay Pay Agent đều trò chuyện được. Ở màn có QR, **AI hiểu yêu cầu trước** qua `/agent/messages`: `read_qr` thì app quét màn hình, `transfer` thì app kiểm tra câu từ chối, quét những gì đang hiện rồi **luôn chờ người dùng bấm chọn mã**, kể cả khi chỉ có một mã. Các loại khác thì trả lời. Không dùng mã đã khuất hoặc mã của lần quét trước khi có lệnh mới. Bấm vào mã thì app mới chuẩn bị giao dịch với câu lệnh đang chờ. Bước chuẩn bị vẫn gọi `parse_payment` và kiểm tra lại câu từ chối, số tiền. Khi không tạo được thẻ vì sai số tiền, người nhận không hợp lệ, tự trả cho mình hoặc phần đã trả, Agent giải thích ngay trong chat. Lỗi mạng và các lỗi khác vẫn báo đỏ để gửi lại.
+- Mọi khay MoCare đều trò chuyện được. Ở màn có QR, **AI hiểu yêu cầu trước** qua `/agent/messages`: `read_qr` thì app quét màn hình, `transfer` thì app kiểm tra câu từ chối, quét những gì đang hiện rồi **luôn chờ người dùng bấm chọn mã**, kể cả khi chỉ có một mã. Các loại khác thì trả lời. Không dùng mã đã khuất hoặc mã của lần quét trước khi có lệnh mới. Bấm vào mã thì app mới chuẩn bị giao dịch với câu lệnh đang chờ. Bước chuẩn bị vẫn gọi `parse_payment` và kiểm tra lại câu từ chối, số tiền. Khi không tạo được thẻ vì sai số tiền, người nhận không hợp lệ, tự trả cho mình hoặc phần đã trả, Agent giải thích ngay trong chat. Lỗi mạng và các lỗi khác vẫn báo đỏ để gửi lại.
 - **AI chỉ hiểu câu quét, không nhìn màn hình.** Khi chưa đồng ý dùng AI hoặc AI lỗi, `_asks_to_scan` và `_asks_to_pay` trong `rules.py` nhận ra một số mẫu câu. Bấm nút **Quét mã QR trên màn hình** thì không cần AI vì yêu cầu đã rõ. `captureScreen` vẽ lại các ảnh đang hiện trong màn hình của máy, đúng vị trí và phần bị cắt, bỏ khay Agent ra. Trình duyệt đọc QR từ ảnh đó. Ảnh không được gửi đi hay lưu lại, backend chỉ nhận nội dung mã để kiểm tra. Đây là ảnh ghép từ các thẻ `<img>`, không phải ảnh chụp đầy đủ: không có chữ, và không thấy QR vẽ bằng canvas, SVG hay ảnh nền.
 - Mã QR trong cuộc trò chuyện giữa hai người dùng không được gửi cho AI. Tin nhắn chỉ được gửi cho Groq khi người dùng đã đồng ý gửi dữ liệu và Groq cần xem tin nhắn để trả lời. Khi Agent đã hỏi số tiền, câu trả lời có chữ số được ghép với lệnh trước rồi mới kiểm tra, để vẫn nhận ra câu từ chối.
 - Đoạn chat của từng người được lưu trong database và dùng chung cho mọi khay, tối đa 40 lượt. Lưu không có nghĩa là gửi cho AI: giới hạn ở dòng dưới vẫn áp dụng.

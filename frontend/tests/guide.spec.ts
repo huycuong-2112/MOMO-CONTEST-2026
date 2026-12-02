@@ -21,7 +21,7 @@ test('the money journey asks a question and shows each step the agent ran', asyn
   await page.locator('#guide').screenshot({ path: info.outputPath('money-trace.png') })
 
   // Hỏi dữ liệu của người khác thì dừng ở bước xét quyền.
-  await phone(page, 'Lan').getByRole('textbox', { name: 'Nhắn Pay Agent' }).fill('Số dư của Mai là bao nhiêu?')
+  await phone(page, 'Lan').getByRole('textbox', { name: 'Nhắn MoCare' }).fill('Số dư của Mai là bao nhiêu?')
   await phone(page, 'Lan').getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
   await expect(steps(page).nth(1)).toContainText('Dừng')
   await expect(steps(page).nth(1).locator('.trace-note.stopped')).toContainText('dữ liệu riêng của người khác')

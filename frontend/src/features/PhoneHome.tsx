@@ -42,7 +42,7 @@ export function Launcher({ profile, unread, unreadNotices, wallet, inbox, notice
     </div>
     {profile && <button className="launcher-profile" aria-label={'Thông tin của ' + profile.name} onClick={wallet}><span><b>{profile.name}</b>
       <small>{profile.bankAccount ? profile.bankName + ' · ' + profile.bankAccount : 'Chưa có tài khoản ngân hàng'}</small></span><strong>{money(profile.balance)}</strong></button>}
-    <button className="agent-float launcher-float" aria-label="Mở Pay Agent" onClick={agent}><Icon name="wallet"/></button>
+    <button className="agent-float launcher-float" aria-label="Mở MoCare" onClick={agent}><Icon name="wallet"/></button>
   </div>
 }
 
@@ -61,7 +61,7 @@ export function Wallet({ account, profile, back, scan, ask, openBillTab, openToo
         {(Object.keys(walletTools) as WalletTool[]).map(tool =>
           <button key={tool} onClick={() => openTool(tool)}><span><Icon name={tool}/></span>{walletTools[tool]}</button>)}
       </div>
-      <button className="wallet-ask" onClick={() => ask()}><span><Icon name="wallet-ink"/></span><span><b>Hỏi Pay Agent</b><small>Nhắn hoặc nói với trợ lý</small></span><Icon name="mic"/></button>
+      <button className="wallet-ask" onClick={() => ask()}><span><Icon name="wallet-ink"/></span><span><b>Hỏi MoCare</b><small>Nhắn hoặc nói với trợ lý</small></span><Icon name="mic"/></button>
       <div className="wallet-questions">{questions.map(question => <button key={question} onClick={() => ask(question)}>{question}</button>)}</div>
       <h4>Hóa đơn</h4>
       <div className="segments wallet-totals">
@@ -111,16 +111,16 @@ export function Inbox({ back, agent, conversations, openChat, compose, sharing }
         <span className="conversation-side"><time>{new Date(item.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</time>
           {item.unread > 0 && <span className="badge" aria-label={item.unread + ' tin mới'}>{item.unread}</span>}</span></button>)}
       {!conversations.length && sharing === undefined && <div className="card soft"><b>Chưa có tin nhắn</b><p>Bấm dấu + để nhắn tin cho một người trong database.</p></div>}</div>
-    <button className="agent-float" aria-label="Mở Pay Agent" onClick={agent}><Icon name="wallet"/></button>
+    <button className="agent-float" aria-label="Mở MoCare" onClick={agent}><Icon name="wallet"/></button>
   </>
 }
 
 /** Có `clear` thì hiện nút xóa đoạn chat cạnh nút đóng. */
 export function AgentSheet({ close, clear, busy, children }: { close: () => void; clear?: () => void; busy?: boolean; children: React.ReactNode }) {
-  return <section className="agent-sheet" aria-label="Khay Pay Agent">
-    <div className="handle"/><div className="split"><h4><Icon name="wallet-ink"/> Pay Agent</h4>
+  return <section className="agent-sheet" aria-label="Khay MoCare">
+    <div className="handle"/><div className="split"><h4><Icon name="wallet-ink"/> MoCare</h4>
       {clear && <button type="button" className="clear-chat" disabled={busy} onClick={clear}>Xóa đoạn chat</button>}
-      <button className="icon-button" aria-label="Đóng Pay Agent" onClick={close}><Icon name="close"/></button></div>
+      <button className="icon-button" aria-label="Đóng MoCare" onClick={close}><Icon name="close"/></button></div>
     {children}
   </section>
 }
@@ -154,7 +154,7 @@ export function ContextAgent({ account, name, bills, turns, setTurns, chatError,
     <MicNote mic={mic}/>
     {(request.error || chatError) && <p role="alert" className="error">{request.error || chatError}</p>}
     <form className="compose" onSubmit={event => { event.preventDefault(); send(input) }}>
-      <input aria-label="Nhắn Pay Agent" placeholder="Nhắn Pay Agent…" maxLength={1000} value={input} onChange={event => setInput(event.target.value)}/>
+      <input aria-label="Nhắn MoCare" placeholder="Nhắn MoCare…" maxLength={1000} value={input} onChange={event => setInput(event.target.value)}/>
       <MicButton mic={mic}/>
       <button className="icon-button" aria-label="Gửi tin nhắn" disabled={!input.trim() || request.busy || mic.state === 'working'}><Icon name="send"/></button>
     </form>

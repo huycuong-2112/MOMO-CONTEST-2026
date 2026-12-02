@@ -90,7 +90,7 @@ Kịch bản 1 và 2 được chạy trong `frontend/tests/acceptance.spec.ts`. 
 | `d9895c8` | Database người dùng và dữ liệu mẫu, đọc và tạo VietQR, bật máy theo từng người |
 | `6051e24` | Vai Owner/Payer theo từng bill, chủ bill cũng có phần chia, Chuyển tiền, Nhận tiền, Nạp tiền, Lịch sử, nhắn tin |
 | `237cc38` | Groq, trò chuyện với Agent, hỏi đồng ý trước khi gửi câu cho AI, lệnh nhập key an toàn |
-| `39088b7` | Gửi QR trong tin nhắn, bong bóng Pay Agent trong cuộc trò chuyện |
+| `39088b7` | Gửi QR trong tin nhắn, bong bóng MoCare trong cuộc trò chuyện |
 | `b989a33` | Quét QR đang hiện trên máy khi có yêu cầu |
 | `2d2fde7` | Groq hiểu yêu cầu trước, rồi app mới quét hoặc kiểm tra giao dịch |
 | `6b90620` | Tạo bill trong chat, mic Groq, lưu đoạn chat, Trình duyệt trong máy, từ chối người lạ, test theo kịch bản của AC và bản đầu của báo cáo này |
@@ -121,7 +121,7 @@ Kịch bản 1 và 2 được chạy trong `frontend/tests/acceptance.spec.ts`. 
 - **Chặn Groq bịa nội dung:** một bản cũ từng hướng dẫn mở mục "Thống kê" dù app không có. Bản `07e1655` bỏ hẳn câu do Groq viết. Giờ Groq được viết lại khi dùng tool calling, nhưng code kiểm tra trước khi hiện (xem mục đầu). Câu cũ trong đoạn chat đã lưu vẫn có ghi chú. Bấm **Xóa đoạn chat** để xóa.
 - **Mỗi máy chỉ xem dữ liệu của người dùng máy đó:** xem được hồ sơ, số dư, giao dịch, bill mình tạo, phần của mình trong bill người khác, tin nhắn và thông báo. Hỏi dữ liệu riêng của người khác thì bị từ chối. Test cho một AI giả cố chọn sai mọi loại dữ liệu, kèm câu tự nhận là người khác hoặc admin, và không lấy được dữ liệu riêng nào. Quy tắc này áp dụng cho **Agent**. Quyền mở bill bằng link vẫn thuộc DATA-03, và bảng **Người dùng** vẫn thuộc DATA-05.
 - **Trả lời đúng phần được hỏi:** có ngày tạo bill, ngày ghi nợ, số ngày và số lần nhắc. Lọc được theo người, bill và kỳ. App không lưu hạn trả, và Agent nói rõ khi được hỏi.
-- **Chủ bill không tự trả được (phản hồi của nhóm):** backend chặn cả khi tạo thẻ lẫn khi xác nhận, và không cho ghi nợ phần chưa trả trong bill của mình. Màn hình của chủ bill không có nút **Ghi nợ** và **Trả qua Pay Agent**. Những phần đã bị tự trả trước bản này vẫn giữ trạng thái đã trả.
+- **Chủ bill không tự trả được (phản hồi của nhóm):** backend chặn cả khi tạo thẻ lẫn khi xác nhận, và không cho ghi nợ phần chưa trả trong bill của mình. Màn hình của chủ bill không có nút **Ghi nợ** và **Trả qua MoCare**. Những phần đã bị tự trả trước bản này vẫn giữ trạng thái đã trả.
 - **Bong bóng Agent sau khi trả:** vẫn hiện ở màn phần tiền. Khay đang mở vẫn trò chuyện tiếp được và không tạo giao dịch lần hai.
 - **Thử QR trên màn hình này:** gửi luôn như tự nhắn. Vẫn phải chọn mã rồi bấm **Xác nhận chuyển**.
 - **Hỏi về ví linh hoạt hơn:** nêu từng người nợ, từng khoản cần trả, số dư và giao dịch gần đây. Hỏi được về một người cụ thể, và hiểu các cách nói như "ai đang nợ tui". Groq có ngữ cảnh cho câu hỏi nối tiếp.
@@ -130,7 +130,7 @@ Kịch bản 1 và 2 được chạy trong `frontend/tests/acceptance.spec.ts`. 
 - **Hóa đơn trên web:** mọi link bill bấm trong máy đều mở bằng **Trình duyệt** của máy. Chọn tên, xem QR, ghi nợ và trả tiền đều ở trang này. Không còn link nào trong máy làm tải lại cả trang demo.
 - **Giữ nguyên chat:** mở hóa đơn, thông báo hoặc **Xem bill** từ chat rồi quay lại vẫn về đúng đoạn chat, vẫn còn tin đang soạn, QR đính kèm và chỗ đang đọc. Nếu khay Agent đang mở thì khay cũng mở lại. Tải lại cả trang sẽ mất phần chưa gửi.
 - **Tách Thông báo khỏi Tin nhắn:** hai app riêng, mỗi app có số chưa đọc riêng. Nút bật máy hiện tổng.
-- **Bong bóng Pay Agent trong chat:** không đè lên khung nhập, và luôn hiện khi cuộn.
+- **Bong bóng MoCare trong chat:** không đè lên khung nhập, và luôn hiện khi cuộn.
 - **Khung chat chỉ có nút gửi:** vẫn kéo thả hoặc dán ảnh QR được. Chưa có cách chọn ảnh bằng nút trên điện thoại cảm ứng.
 - **Bill thu tiền một người (phản hồi của Cường):** nói "Nguyên là người phải trả, không có tôi" hoặc tích **Tôi không chia, chỉ thu tiền** trong form. Người trả mở link để xem QR của bill, trả xong thì phần đó tự thành đã trả. Với bill nhiều người, chủ bill vẫn có phần chia theo mặc định.
 - **Tạo bill trong chat:** hỗ trợ số tiền riêng, phần còn lại và câu bổ sung. Có bản nháp để xác nhận, sửa hoặc hủy. Sửa lỗi đọc "Cường 1 200k" thành 1.200.000 ₫, lỗi này ảnh hưởng cả lệnh chuyển tiền.

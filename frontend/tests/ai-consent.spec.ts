@@ -15,9 +15,9 @@ const mai = (page: Page) => page.getByRole('region', { name: 'Máy Mai', exact: 
 async function ask(page: Page, text = 'Thống kê') {
   if (!await mai(page).isVisible()) {
     await toggleUser(page, 'Mai')
-    await mai(page).getByRole('button', { name: 'Mở Pay Agent' }).click()
+    await mai(page).getByRole('button', { name: 'Mở MoCare' }).click()
   }
-  await mai(page).getByRole('textbox', { name: 'Nhắn Pay Agent' }).fill(text)
+  await mai(page).getByRole('textbox', { name: 'Nhắn MoCare' }).fill(text)
   await mai(page).getByRole('button', { name: 'Gửi tin nhắn' }).click()
 }
 
@@ -44,7 +44,7 @@ test('splitting and on-screen QR requests carry the consent', async ({ page }) =
   await expect(phone.getByRole('heading', { name: 'Kiểm tra cách chia' })).toBeVisible()
   await phone.getByRole('button', { name: 'Về màn hình chính' }).click()
   await phone.getByRole('button', { name: 'Tiền điện nước' }).click()
-  await phone.getByRole('button', { name: 'Mở Pay Agent' }).click()
+  await phone.getByRole('button', { name: 'Mở MoCare' }).click()
   await phone.getByRole('button', { name: 'Thử QR trên màn hình này' }).click()
   await chooseQr(phone)
   await expect(phone.locator('.receipt')).toBeVisible()

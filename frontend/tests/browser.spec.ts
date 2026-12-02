@@ -48,12 +48,12 @@ test('a copied bill link is pasted, opened and paid on another phone', async ({ 
   await web(lan).getByRole('button', { name: /^Lan 120/ }).click()
   await expect(web(lan)).toContainText('Phần của Lan') // vẫn ở trong trang web
   await page.screenshot({ path: info.outputPath('browser-share.png'), animations: 'disabled' })
-  await lan.getByRole('button', { name: 'Trả qua Pay Agent' }).click()
+  await lan.getByRole('button', { name: 'Trả qua MoCare' }).click()
   await lan.getByRole('button', { name: 'Thử QR trên màn hình này' }).click()
   await chooseQr(lan)
   await lan.getByRole('button', { name: 'Xác nhận chuyển' }).click()
   await expect(lan.locator('.receipt')).toContainText('✓ Đã chuyển tiền')
-  await lan.getByRole('button', { name: 'Đóng Pay Agent' }).click()
+  await lan.getByRole('button', { name: 'Đóng MoCare' }).click()
   await lan.getByRole('button', { name: 'Quay lại' }).click()
   await expect(web(lan)).toContainText('Bạn là Payer của bill này') // quay lại đúng trang đang mở
   await expect(mine).toContainText('✓ Đã trả · Phần của bạn')

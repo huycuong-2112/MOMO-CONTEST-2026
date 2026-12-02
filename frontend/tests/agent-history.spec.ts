@@ -6,13 +6,13 @@ async function openAgent(page: Page, name = 'Mai', app?: string) {
   if (!await phone(page, name).isVisible()) await toggleUser(page, name)
   await phone(page, name).getByRole('button', { name: 'Về màn hình chính' }).click()
   if (app) await phone(page, name).getByRole('button', { name: app }).click()
-  await phone(page, name).getByRole('button', { name: 'Mở Pay Agent' }).click()
+  await phone(page, name).getByRole('button', { name: 'Mở MoCare' }).click()
   return phone(page, name)
 }
 /** Gửi câu và chờ lưu xong. Phải chờ từ trước khi bấm, vì yêu cầu lưu chạy rất nhanh. */
 async function say(page: Page, name: string, text: string) {
   const saved = page.waitForResponse(response => response.request().method() === 'PUT' && response.url().endsWith('/agent/chat'))
-  await phone(page, name).getByRole('textbox', { name: 'Nhắn Pay Agent' }).fill(text)
+  await phone(page, name).getByRole('textbox', { name: 'Nhắn MoCare' }).fill(text)
   await phone(page, name).getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
   expect((await saved).status()).toBe(204)
 }
@@ -25,7 +25,7 @@ test('chat, bill draft and receipt survive a reload and follow the person across
   await say(page, 'Mai', 'Tạo bill Ăn tối 360 nghìn, chia đều cho Lan và Cường')
   await openAgent(page, 'Mai', 'Tiền điện nước')
   await expect(mai.locator('.agent-turns .bubble')).toHaveText(['Thống kê', /^Tạo bill/]) // cùng một đoạn chat
-  await mai.getByRole('textbox', { name: 'Nhắn Pay Agent' }).fill('Chuyển tiền')
+  await mai.getByRole('textbox', { name: 'Nhắn MoCare' }).fill('Chuyển tiền')
   await mai.getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
   await chooseQr(mai)
   const saved = page.waitForResponse(response => response.request().method() === 'PUT' && response.url().endsWith('/agent/chat'))
@@ -93,7 +93,7 @@ test('a failed save is shown and recovers on the next turn', async ({ page }) =>
   await page.goto('/')
   const mai = await openAgent(page)
   await page.route('**/agent/chat', route => route.request().method() === 'PUT' ? route.abort() : route.continue(), { times: 1 })
-  await mai.getByRole('textbox', { name: 'Nhắn Pay Agent' }).fill('Thống kê')
+  await mai.getByRole('textbox', { name: 'Nhắn MoCare' }).fill('Thống kê')
   await mai.getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
   await expect(mai.getByRole('alert')).toContainText('Chưa lưu được đoạn chat')
   await say(page, 'Mai', 'Ai còn nợ tôi?')

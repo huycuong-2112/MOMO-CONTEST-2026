@@ -41,7 +41,7 @@ def create_app(settings: Settings | None = None, agent: Agent | None = None) -> 
         yield
         agent.close()
 
-    app = FastAPI(title="Pay Agent API", version="1.0.0", lifespan=lifespan)
+    app = FastAPI(title="MoCare API", version="1.0.0", lifespan=lifespan)
     app.state.db, app.state.agent = db, agent
     install_error_handlers(app)
 

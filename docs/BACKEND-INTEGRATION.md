@@ -1,4 +1,4 @@
-# Kế hoạch tích hợp backend Pay Agent
+# Kế hoạch tích hợp backend MoCare
 
 Tài liệu này ghi yêu cầu và hợp đồng API giữa frontend và backend. Backend v1 đã được nối vào frontend. Phần **Bản tích hợp v1** mô tả cách hệ thống đang chạy. Các phần sau giữ yêu cầu và tiêu chí nghiệm thu ban đầu.
 
@@ -152,7 +152,7 @@ Luồng đề xuất tham chiếu tài liệu `flow.html` nội bộ của nhóm
 
 | Mục | Yêu cầu |
 | --- | --- |
-| Điểm bắt đầu | Payer mở QR trong **Tin nhắn** hoặc **Tiền điện nước**, rồi dùng mic hoặc nhập yêu cầu trong Pay Agent. |
+| Điểm bắt đầu | Payer mở QR trong **Tin nhắn** hoặc **Tiền điện nước**, rồi dùng mic hoặc nhập yêu cầu trong MoCare. |
 | Dữ liệu gửi | Dữ liệu QR đã đọc, nguồn màn hình, lời yêu cầu đã chuyển thành chữ và mã khoản nếu xuất phát từ hóa đơn nhóm. |
 | Xử lý và phản hồi | Trình duyệt đọc QR trên màn hình demo. Agent xác định yêu cầu, backend kiểm tra trường thanh toán và trả bản tóm tắt có người nhận, số tiền và nội dung. Xác nhận là một thao tác riêng và trả mã giao dịch giả lập cùng kết quả. |
 | Trạng thái và lỗi | Nếu không tìm thấy QR hoặc thiếu thông tin, cho biết cần mở mã hoặc bổ sung gì. Khi mẫu QR và yêu cầu đã được kiểm tra, hiển thị thẻ để Payer duyệt. Nếu xác nhận được gửi lại, trả kết quả cũ cho cùng yêu cầu. |

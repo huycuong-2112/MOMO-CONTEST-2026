@@ -87,7 +87,7 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
     // Câu hỏi về dữ liệu, hoặc câu bị dừng ở bước xét quyền.
     if (!trace.some(step => step.stage === 'data' || !step.ok)) return
     const { notes, step, stop } = fromTrace(trace, moneyStages, text, 6)
-    update('debt', step, stop ? 'Agent dừng ở bước ' + journeys.debt.steps[step][0] + '. Không có dữ liệu nào bị lộ.'
+    update('debt', step, stop ? 'MoCare dừng ở bước ' + journeys.debt.steps[step][0] + '. Không có dữ liệu nào bị lộ.'
       : 'Xong. Thử câu còn lại, hoặc hỏi "So sánh tháng 11 với tháng 12".', false, { notes, stop })
   }
   const [address, setAddress] = useState('')
@@ -371,7 +371,7 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
     {share.paid ? <p className="success">✓ Đã thanh toán</p> : <><div className="qr-card large"><Qr payment={payment}/><b>{money(payment.amount)}</b></div>
     {!isOwner && shareNote && <small>{shareNote}</small>}
     {isOwner ? <small>Bạn là người nhận tiền của bill này nên không tự trả được. Hãy gửi link hoặc mã QR này cho {share.name}.</small>
-      : <>{canSave && <button className="primary" disabled={request.busy} onClick={save}>{request.busy ? 'Đang lưu…' : 'Ghi nợ'}</button>}<button onClick={openAgent}>Trả qua Pay Agent</button></>}</>}
+      : <>{canSave && <button className="primary" disabled={request.busy} onClick={save}>{request.busy ? 'Đang lưu…' : 'Ghi nợ'}</button>}<button onClick={openAgent}>Trả qua MoCare</button></>}</>}
     <button onClick={() => showDebts()}>Mở Cần trả</button>
   </>
   return <Phone account={account} name={name} active={active} view={view} goHome={() => navigate('launcher')}>
@@ -421,7 +421,7 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
       {(view === 'debts' || view === 'receivables') && <WalletTabs active="bills" home={() => navigate('wallet')} scan={importQr} bills={() => {}}/>}
       {request.error && !drawer && <p className="error screen-error" role="alert">{request.error}</p>}
       {/* Trả xong không còn mã QR thì vẫn giữ bong bóng để hỏi tiếp. */}
-      {(view === 'utilities' || view === 'share') && !drawer && !context && !importing && <button className="agent-float" aria-label="Mở Pay Agent" onClick={openAgent}><Icon name="wallet" /></button>}
+      {(view === 'utilities' || view === 'share') && !drawer && !context && !importing && <button className="agent-float" aria-label="Mở MoCare" onClick={openAgent}><Icon name="wallet" /></button>}
       <div className={view === 'chat' ? 'sheet-layer' : 'sheet-plain'}>
       {importing && <QrImport key={messageQr} account={account} initial={messageQr} close={() => setImporting(false)}/>}
       {context && !importing && <ContextAgent key={context.serial ?? 0} account={account} name={name} bills={bills} turns={turns} setTurns={addTurns} chatError={chatError} question={context.question} initialRequest={context.initialRequest} hints={hints} asked={() => setAsked(true)} close={() => setContext(undefined)} openBillTab={openBillTab} importQr={importQr}/>}
@@ -450,7 +450,7 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
           <button className="sample" disabled={request.busy} onClick={importQr}>Đưa ảnh QR vào</button>
           <button className="sample" disabled={request.busy} onClick={() => setContext({ initialRequest: 'Lấy link bill vừa tạo' })}>Lấy link bill vừa tạo</button>
         </div>}
-        <form className="compose" onSubmit={send}><input aria-label="Nhắn Pay Agent" placeholder="Nhắn Pay Agent…" maxLength={1000} value={message} onChange={event => setMessage(event.target.value)} />
+        <form className="compose" onSubmit={send}><input aria-label="Nhắn MoCare" placeholder="Nhắn MoCare…" maxLength={1000} value={message} onChange={event => setMessage(event.target.value)} />
           <MicButton mic={mic} disabled={request.busy}/>
           <button className="icon-button" aria-label="Gửi tin nhắn" disabled={request.busy || !message.trim() || mic.state === 'working'}><Icon name="send" /></button></form>
       </AgentSheet>}

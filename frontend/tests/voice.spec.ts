@@ -31,11 +31,11 @@ async function setup(page: Page, { provider = 'groq', deny = '' } = {}) {
   })
   await page.goto('/')
   await toggleUser(page, 'Mai')
-  await mai(page).getByRole('button', { name: 'Mở Pay Agent' }).click()
+  await mai(page).getByRole('button', { name: 'Mở MoCare' }).click()
   return sent
 }
 const micLog = (page: Page) => page.evaluate(() => (window as unknown as { micLog: { opened: number; stopped: number } }).micLog)
-const press = (page: Page) => mai(page).getByRole('button', { name: 'Nói với Pay Agent' }).click()
+const press = (page: Page) => mai(page).getByRole('button', { name: 'Nói với MoCare' }).click()
 test('Groq voice starts without a question and fills the box without sending', async ({ page }) => {
   const sent = await setup(page)
   const messages: string[] = []
@@ -44,7 +44,7 @@ test('Groq voice starts without a question and fills the box without sending', a
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(mai(page).getByText(/^Đang nghe…/)).toBeVisible()
   await mai(page).getByRole('button', { name: 'Xong ghi âm' }).click()
-  await expect(mai(page).getByRole('textbox', { name: 'Nhắn Pay Agent' })).toHaveValue('Chuyển tiền cho Lan')
+  await expect(mai(page).getByRole('textbox', { name: 'Nhắn MoCare' })).toHaveValue('Chuyển tiền cho Lan')
   expect(sent).toEqual([{ type: 'audio/webm;codecs=opus', consent: 'groq', size: 8 }])
   expect(await micLog(page)).toEqual({ opened: 1, stopped: 1 }) // mic đã tắt
   expect(messages).toEqual([])
@@ -54,8 +54,8 @@ test('closing the tray or hiding the phone drops the recording', async ({ page }
   const sent = await setup(page)
   await press(page)
   await expect(mai(page).getByText(/^Đang nghe…/)).toBeVisible()
-  await mai(page).getByRole('button', { name: 'Đóng Pay Agent' }).click()
-  await mai(page).getByRole('button', { name: 'Mở Pay Agent' }).click()
+  await mai(page).getByRole('button', { name: 'Đóng MoCare' }).click()
+  await mai(page).getByRole('button', { name: 'Mở MoCare' }).click()
   await press(page)
   await expect(mai(page).getByText(/^Đang nghe…/)).toBeVisible()
   await toggleUser(page, 'Mai')
@@ -71,7 +71,7 @@ for (const [name, message] of [['NotAllowedError', 'Quyền mic đang bị chặ
     await setup(page, { deny: name })
     await press(page)
     await expect(mai(page).getByRole('alert')).toContainText(message)
-    await expect(mai(page).getByRole('button', { name: 'Nói với Pay Agent' })).toBeEnabled()
+    await expect(mai(page).getByRole('button', { name: 'Nói với MoCare' })).toBeEnabled()
   })
 }
 
@@ -79,7 +79,7 @@ test('a backend error is shown and the mic can be used again', async ({ page }) 
   await setup(page)
   await page.route('**/agent/transcriptions', route => route.fulfill({ status: 422, json: { code: 'NO_SPEECH', message: 'Không nghe rõ.' } }), { times: 1 })
   for (const check of [() => expect(mai(page).getByRole('alert')).toContainText('Không nghe rõ.'),
-    () => expect(mai(page).getByRole('textbox', { name: 'Nhắn Pay Agent' })).toHaveValue('Chuyển tiền cho Lan')]) {
+    () => expect(mai(page).getByRole('textbox', { name: 'Nhắn MoCare' })).toHaveValue('Chuyển tiền cho Lan')]) {
     await press(page)
     await expect(mai(page).getByText(/^Đang nghe…/)).toBeVisible()
     await mai(page).getByRole('button', { name: 'Xong ghi âm' }).click()

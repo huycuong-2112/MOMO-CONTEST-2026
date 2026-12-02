@@ -10,7 +10,7 @@ export function AgentTurns({ turns, pending, change, bills, openBillTab }: { tur
   const list = useRef<HTMLDivElement>(null)
   useEffect(() => { if (list.current) list.current.scrollTop = list.current.scrollHeight }, [turns.length, pending])
   if (!turns.length && !pending) return null
-  return <div className="agent-turns stack" ref={list} tabIndex={0} role="group" aria-label="Trò chuyện với Pay Agent">
+  return <div className="agent-turns stack" ref={list} tabIndex={0} role="group" aria-label="Trò chuyện với MoCare">
     {turns.map((turn, index) => <div className="stack" key={index}>
       <p className="bubble mine">{turn.text}</p>
       <Answer answer={turn.answer} latest={!pending && index === turns.length - 1} openBillTab={openBillTab}/>

@@ -19,40 +19,40 @@ test('the owner cannot pay their own bill, and the bubble stays after someone pa
   const mai = await visitBill(page, 'Mai', link)
   await mai.getByRole('button', { name: /^Lan 120/ }).click()
   await expect(mai.getByText('Bạn là người nhận tiền của bill này nên không tự trả được.')).toBeVisible()
-  for (const name of ['Ghi nợ', 'Trả qua Pay Agent']) await expect(mai.getByRole('button', { name, exact: true })).toHaveCount(0)
+  for (const name of ['Ghi nợ', 'Trả qua MoCare']) await expect(mai.getByRole('button', { name, exact: true })).toHaveCount(0)
   // Gõ lệnh trả tiền thì Agent cũng từ chối.
-  await mai.getByRole('button', { name: 'Mở Pay Agent' }).click()
+  await mai.getByRole('button', { name: 'Mở MoCare' }).click()
   await expect(mai.getByRole('button', { name: 'Thử QR trên màn hình này' })).toHaveCount(0)
-  await mai.getByRole('textbox', { name: 'Nhắn Pay Agent' }).fill('Chuyển tiền theo QR')
+  await mai.getByRole('textbox', { name: 'Nhắn MoCare' }).fill('Chuyển tiền theo QR')
   await mai.getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
   await expect(mai.locator('.agent-reply').last()).toContainText('không thể tự trả cho mình')
   await expect(mai.locator('.receipt')).toHaveCount(0)
   await expect(mai.getByRole('alert')).toHaveCount(0)
   await page.screenshot({ path: info.outputPath('owner-refused.png'), animations: 'disabled' })
-  await mai.getByRole('button', { name: 'Đóng Pay Agent' }).click()
+  await mai.getByRole('button', { name: 'Đóng MoCare' }).click()
 
   const lan = await visitBill(page, 'Lan', link)
   await lan.getByRole('button', { name: /^Lan 120/ }).click()
-  await lan.getByRole('button', { name: 'Trả qua Pay Agent' }).click()
+  await lan.getByRole('button', { name: 'Trả qua MoCare' }).click()
   await lan.getByRole('button', { name: 'Thử QR trên màn hình này' }).click() // gửi luôn, vẫn phải chọn mã rồi xác nhận
   await expect(lan.locator('.agent-turns .bubble.mine').last()).toContainText('Chuyển 120.000 ₫ cho Mai theo QR.')
-  await expect(lan.getByRole('textbox', { name: 'Nhắn Pay Agent' })).toHaveValue('')
+  await expect(lan.getByRole('textbox', { name: 'Nhắn MoCare' })).toHaveValue('')
   await chooseQr(lan)
   await expect(lan.locator('.receipt')).toContainText('Trả phần của Lan (bạn)')
   await lan.getByRole('button', { name: 'Xác nhận chuyển' }).click()
   await expect(lan.locator('.receipt')).toContainText('✓ Đã chuyển tiền')
 
   // Khay vẫn đang mở: hỏi tiếp được, và không trả lần hai.
-  await lan.getByRole('textbox', { name: 'Nhắn Pay Agent' }).fill('Chuyển tiền')
+  await lan.getByRole('textbox', { name: 'Nhắn MoCare' }).fill('Chuyển tiền')
   await lan.getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
   await expect(lan.locator('.agent-reply').last()).toContainText('Phần này đã thanh toán')
-  await lan.getByRole('textbox', { name: 'Nhắn Pay Agent' }).fill('Số dư của mình')
+  await lan.getByRole('textbox', { name: 'Nhắn MoCare' }).fill('Số dư của mình')
   await lan.getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
   await expect(lan.locator('.agent-reply').last()).toContainText('1.130.000 ₫')
-  await lan.getByRole('button', { name: 'Đóng Pay Agent' }).click()
+  await lan.getByRole('button', { name: 'Đóng MoCare' }).click()
   for (const device of [mai, lan]) {
     await expect(device.getByText('✓ Đã thanh toán')).toBeVisible()
-    await expect(device.getByRole('button', { name: 'Mở Pay Agent' })).toBeInViewport()
+    await expect(device.getByRole('button', { name: 'Mở MoCare' })).toBeInViewport()
   }
   await page.mouse.move(0, 0)
   await page.screenshot({ path: info.outputPath('bubble-after-payment.png'), animations: 'disabled' })
@@ -68,8 +68,8 @@ test('wallet questions list who owes and which bills', async ({ page }, info) =>
     ['Lan', 'Thống kê chi tiết hóa đơn nợ', ['tổng 60.000 ₫', 'Taxi: 60.000 ₫ cho Minh', '(11 ngày trước)']],
   ] as const) {
     if (!await phone(page, name).count()) await toggleUser(page, name)
-    await phone(page, name).getByRole('button', { name: 'Mở Pay Agent' }).click()
-    await phone(page, name).getByRole('textbox', { name: 'Nhắn Pay Agent' }).fill(text)
+    await phone(page, name).getByRole('button', { name: 'Mở MoCare' }).click()
+    await phone(page, name).getByRole('textbox', { name: 'Nhắn MoCare' }).fill(text)
     await phone(page, name).getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
     for (const line of expected) await expect(phone(page, name).locator('.agent-reply').last()).toContainText(line)
   }
@@ -83,13 +83,13 @@ test('each phone answers only with its own data and says what the app does not h
   await phone(page, 'Mai').getByRole('button', { name: 'Về màn hình chính' }).click()
   await toggleUser(page, 'Lan')
   const ask = async (name: string, text: string) => {
-    await phone(page, name).getByRole('textbox', { name: 'Nhắn Pay Agent' }).fill(text)
+    await phone(page, name).getByRole('textbox', { name: 'Nhắn MoCare' }).fill(text)
     await phone(page, name).getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
     await expect(phone(page, name).locator('.agent-turns .bubble.mine').last()).toHaveText(text)
     await expect(phone(page, name).getByText('Đang trả lời…')).toHaveCount(0)
     return phone(page, name).locator('.agent-reply').last()
   }
-  for (const name of ['Mai', 'Lan']) await phone(page, name).getByRole('button', { name: 'Mở Pay Agent' }).click()
+  for (const name of ['Mai', 'Lan']) await phone(page, name).getByRole('button', { name: 'Mở MoCare' }).click()
   await expect(await ask('Mai', 'Số dư của tôi')).toContainText('Số dư ví của Mai là')
   await expect(await ask('Mai', 'Liệt kê thời gian các khoản cần thu')).toContainText('Ăn tối, tạo')
   await expect(phone(page, 'Mai').locator('.agent-reply').last()).not.toContainText('Cần trả')
@@ -108,7 +108,7 @@ test('an old reply written by Groq is still labelled after the update', async ({
     ? route.fulfill({ json: { turns: [{ text: 'Cũ', answer: { kind: 'other', provider: 'groq', reply: 'Mở mục Thống kê' } }] } }) : route.continue())
   await page.goto('/')
   await toggleUser(page, 'Mai')
-  await phone(page, 'Mai').getByRole('button', { name: 'Mở Pay Agent' }).click()
+  await phone(page, 'Mai').getByRole('button', { name: 'Mở MoCare' }).click()
   await expect(phone(page, 'Mai').getByText('Câu cũ do Groq viết, có thể chưa chính xác.')).toBeVisible()
 })
 
@@ -206,7 +206,7 @@ for (const [width, height] of [[1440, 1000], [320, 844]]) {
     await page.setViewportSize({ width, height })
     await page.goto('/')
     const link = await createBill(page)
-    await phone(page, 'Mai').getByRole('button', { name: 'Đóng Pay Agent' }).click()
+    await phone(page, 'Mai').getByRole('button', { name: 'Đóng MoCare' }).click()
     const lan = await saveShare(page, 'Lan', link) // đang ở màn Cần trả
     const screen = lan.locator('.phone-screen')
     const notice = lan.locator('.notice')
@@ -254,7 +254,7 @@ test('a reminder stays on top while scrolling and opens the share', async ({ pag
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.goto('/')
   const link = await createBill(page)
-  await phone(page, 'Mai').getByRole('button', { name: 'Đóng Pay Agent' }).click()
+  await phone(page, 'Mai').getByRole('button', { name: 'Đóng MoCare' }).click()
   const lan = await saveShare(page, 'Lan', link)
   await lan.getByRole('button', { name: 'Trang chủ' }).click()
   await phone(page, 'Mai').getByRole('button', { name: 'Nhắc trả Lan' }).click()
@@ -285,7 +285,7 @@ test('claiming a listed name changes it to the name of the person who saved the 
   await expect(people.nth(1)).toContainText('Mới ghi tên')
   await lan.getByRole('button', { name: 'Hỏi AI lấy link' }).click()
   const link = await lan.getByRole('textbox', { name: 'Link hóa đơn' }).inputValue()
-  await lan.getByRole('button', { name: 'Đóng Pay Agent' }).click()
+  await lan.getByRole('button', { name: 'Đóng MoCare' }).click()
 
   const huong = await visitBill(page, 'Hương Mai', link)
   await expect(huong.getByRole('region', { name: 'Trang web' })).toContainText('Tên sẽ đổi thành Hương Mai')
@@ -310,7 +310,7 @@ test('claiming a listed name changes it to the name of the person who saved the 
   await huong.getByRole('button', { name: /^Hùng 120/ }).click()
   await expect(huong.getByText('Bạn đã nhận phần Hương Mai trong bill này.')).toBeVisible()
   await expect(huong.getByRole('button', { name: 'Ghi nợ', exact: true })).toHaveCount(0)
-  await expect(huong.getByRole('button', { name: 'Trả qua Pay Agent' })).toBeVisible()
+  await expect(huong.getByRole('button', { name: 'Trả qua MoCare' })).toBeVisible()
 
   // Người tên Mai trong database cũng không lấy lại được phần đã có người nhận.
   await toggleUser(page, 'Hương Mai')
@@ -345,7 +345,7 @@ for (const [width, height] of [[1440, 1000], [390, 844], [320, 700]]) {
     const hung = await visitBill(page, 'Hùng', link)
     await hung.getByRole('button', { name: /^Lan 120/ }).click()
     await expect(hung.locator('[data-payment-qr]')).toBeVisible()
-    await hung.getByRole('button', { name: 'Trả qua Pay Agent' }).click()
+    await hung.getByRole('button', { name: 'Trả qua MoCare' }).click()
     await hung.locator('[data-payment-qr]').evaluate(element => {
       const screen = element.closest('.phone-screen')!
       screen.scrollTop += element.getBoundingClientRect().top - screen.getBoundingClientRect().top - 20
@@ -353,7 +353,7 @@ for (const [width, height] of [[1440, 1000], [390, 844], [320, 700]]) {
     const prepared: string[] = []
     page.on('request', request => { if (request.url().endsWith('/payments/prepare')) prepared.push(request.url()) })
     const say = async (text: string) => {
-      await hung.getByRole('textbox', { name: 'Nhắn Pay Agent' }).fill(text)
+      await hung.getByRole('textbox', { name: 'Nhắn MoCare' }).fill(text)
       await hung.getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
     }
     await say('Trả tiền QR trên đây')
@@ -397,7 +397,7 @@ for (const [width, height] of [[1440, 1000], [390, 844], [320, 700]]) {
     await saved
     await page.reload()
     await toggleUser(page, 'Hùng')
-    await hung.getByRole('button', { name: 'Mở Pay Agent' }).click()
+    await hung.getByRole('button', { name: 'Mở MoCare' }).click()
     await expect(card).toContainText('Trả phần của Lan (trả giúp)')
   })
 }
@@ -407,8 +407,8 @@ test('a failed QR choice can be tapped again without losing the request', async 
   await toggleUser(page, 'Mai')
   const mai = phone(page, 'Mai')
   await mai.getByRole('button', { name: 'Tiền điện nước' }).click()
-  await mai.getByRole('button', { name: 'Mở Pay Agent' }).click()
-  const input = mai.getByRole('textbox', { name: 'Nhắn Pay Agent' })
+  await mai.getByRole('button', { name: 'Mở MoCare' }).click()
+  const input = mai.getByRole('textbox', { name: 'Nhắn MoCare' })
   await input.fill('Chuyển 90k')
   await mai.getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
   await expect(scannedQrs(mai)).toHaveCount(1)
@@ -428,7 +428,7 @@ test('the sample sentence also waits for a QR choice', async ({ page }) => {
   const mai = phone(page, 'Mai')
   await mai.getByRole('button', { name: 'Tiền điện nước' }).click()
   await expect(mai.locator('[data-payment-qr]')).toBeVisible()
-  await mai.getByRole('button', { name: 'Mở Pay Agent' }).click()
+  await mai.getByRole('button', { name: 'Mở MoCare' }).click()
   await mai.getByRole('button', { name: 'Thử QR trên màn hình này' }).click()
   await expect(scannedQrs(mai)).toHaveCount(1)
   await expect(mai.locator('.receipt')).toHaveCount(0)
@@ -454,7 +454,7 @@ test('Messages has no sample chat and the guide offers only Tiền điện nư�
   await page.screenshot({ path: info.outputPath('guide-qr.png'), animations: 'disabled' })
   await page.getByRole('button', { name: 'Thử với Tiền điện nước' }).click()
   await expect(phone(page, 'Lan').getByRole('heading', { name: 'Tiền điện nước' })).toBeVisible()
-  await expect(phone(page, 'Lan').getByRole('region', { name: 'Khay Pay Agent' })).toBeVisible()
+  await expect(phone(page, 'Lan').getByRole('region', { name: 'Khay MoCare' })).toBeVisible()
 })
 
 test('no Linh sample is left, and the debt guide uses the Taxi bill', async ({ page }, info) => {
@@ -497,9 +497,9 @@ test('a named month shows only that month, and an unclear time is asked again', 
   await page.goto('/')
   await toggleUser(page, 'Lan')
   const lan = phone(page, 'Lan')
-  await lan.getByRole('button', { name: 'Mở Pay Agent' }).click()
+  await lan.getByRole('button', { name: 'Mở MoCare' }).click()
   const ask = async (text: string) => {
-    await lan.getByRole('textbox', { name: 'Nhắn Pay Agent' }).fill(text)
+    await lan.getByRole('textbox', { name: 'Nhắn MoCare' }).fill(text)
     await lan.getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
     await expect(lan.locator('.agent-turns .bubble.mine').last()).toHaveText(text)
     await expect(lan.getByText('Đang trả lời…')).toHaveCount(0)

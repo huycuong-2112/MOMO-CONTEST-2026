@@ -1,4 +1,4 @@
-"""Giữ đoạn chat với Pay Agent để tải lại trang không bị mất. Nội dung không ghi vào nhật ký và không tự gửi cho AI."""
+"""Giữ đoạn chat với MoCare để tải lại trang không bị mất. Nội dung không ghi vào nhật ký và không tự gửi cho AI."""
 import json
 
 from ..db import Database, now_ms

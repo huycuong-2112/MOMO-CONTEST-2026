@@ -1,6 +1,6 @@
 # Hướng dẫn chi tiết MoCare
 
-MoCare là demo có máy riêng cho từng người dùng, kèm trợ lý AI **Pay Agent**, gồm ba luồng chuyển tiền từ QR trên màn hình, chia hóa đơn nhóm và quản lý khoản cần trả. Cột hướng dẫn của demo theo dõi từng bước để ban giám khảo nhìn được thao tác của người dùng và phản hồi của hệ thống.
+MoCare là trợ lý AI cho thanh toán nhóm. Demo có máy riêng cho từng người dùng, gồm ba luồng chuyển tiền từ QR trên màn hình, chia hóa đơn nhóm và quản lý khoản cần trả. Cột hướng dẫn của demo theo dõi từng bước để ban giám khảo nhìn được thao tác của người dùng và phản hồi của hệ thống.
 
 - [Cấu trúc dự án](PROJECT-STRUCTURE.md) ghi nơi đặt mã frontend, backend, AI và bộ đánh giá Agent.
 - [Kế hoạch tích hợp backend](BACKEND-INTEGRATION.md) ghi thứ tự làm, dữ liệu cần thống nhất và tiêu chí nghiệm thu.
@@ -44,7 +44,7 @@ npm ci
 npm run dev
 ```
 
-Mở http://localhost:5173. Lúc đầu không có máy nào bật. Danh sách **Người dùng** phía trên lấy từ database. Bấm một tên để bật hoặc tắt máy của người đó, và có thể bật nhiều máy cùng lúc. Tắt rồi bật lại vẫn giữ màn đang xem, nhưng tải lại trang sẽ tắt hết các máy. Màn hình chính của mỗi máy hiện tên, ngân hàng, STK và số dư. Mở **Pay Agent** rồi kéo xuống **Thông tin của tôi** để xem toàn bộ hồ sơ.
+Mở http://localhost:5173. Lúc đầu không có máy nào bật. Danh sách **Người dùng** phía trên lấy từ database. Bấm một tên để bật hoặc tắt máy của người đó, và có thể bật nhiều máy cùng lúc. Tắt rồi bật lại vẫn giữ màn đang xem, nhưng tải lại trang sẽ tắt hết các máy. Màn hình chính của mỗi máy hiện tên, ngân hàng, STK và số dư. Mở **MoCare** rồi kéo xuống **Thông tin của tôi** để xem toàn bộ hồ sơ.
 
 Không ai cố định là Owner hay Payer. **Vai chỉ tính theo từng bill:** người tạo bill là Owner, những người còn lại có phần trong bill là Payer. Một người có thể là Owner của bill này và Payer của bill khác. Khi mở bill, app ghi rõ vai của bạn trong bill đó.
 
@@ -73,13 +73,13 @@ Mở ví **MoCare** trên một máy để dùng bốn nút này. Mọi giao d�
 - **Nạp tiền:** cộng thẳng vào số dư, cũng được giữ khi **Bắt đầu lại** như khi sửa số dư trong bảng **Database**. Gửi lại vì lỗi mạng không bị cộng hai lần.
 - **Lịch sử:** mặc định chỉ hiện giao dịch **từ lúc mở web**, nên tải lại trang thì danh sách trống. **Tất cả** hiện 100 giao dịch mới nhất đã lưu. Chỉ **Bắt đầu lại** mới xóa giao dịch. Sửa số dư trong bảng **Database** không tạo giao dịch.
 
-### Tạo bill bằng Pay Agent
+### Tạo bill bằng MoCare
 
-Mở Pay Agent rồi nhắn yêu cầu, ví dụ: *"Tạo bill 300k cho tôi, Cường 1 và Nguyên 2, Cường 1 200k, Nguyên 2 50k, còn lại của tôi"*. App hiện **bản nháp** để kiểm tra, có nút **Sửa chi tiết** và **Hủy**. Bấm **Xác nhận tạo bill** thì bill mới được lưu. Hãy gửi link cho người trả. Không nói tên thì bill tên là "Bill nhóm". Thiếu thông tin thì Agent hỏi thêm. Số tiền riêng từng người và câu bổ sung cần Groq. Bộ luật chỉ hiểu câu chia đều.
+Mở MoCare rồi nhắn yêu cầu, ví dụ: *"Tạo bill 300k cho tôi, Cường 1 và Nguyên 2, Cường 1 200k, Nguyên 2 50k, còn lại của tôi"*. App hiện **bản nháp** để kiểm tra, có nút **Sửa chi tiết** và **Hủy**. Bấm **Xác nhận tạo bill** thì bill mới được lưu. Hãy gửi link cho người trả. Không nói tên thì bill tên là "Bill nhóm". Thiếu thông tin thì Agent hỏi thêm. Số tiền riêng từng người và câu bổ sung cần Groq. Bộ luật chỉ hiểu câu chia đều.
 
-### Đoạn chat với Pay Agent
+### Đoạn chat với MoCare
 
-Mỗi người có một đoạn chat riêng, dùng chung cho mọi khay Pay Agent trên máy của họ. Đoạn chat được lưu trong database nên **tải lại trang vẫn còn**, gồm cả bản nháp bill và biên lai kèm mã giao dịch. App giữ 40 lượt gần nhất. Bấm **Xóa đoạn chat** để xóa. **Bắt đầu lại** hoặc xóa người dùng cũng xóa đoạn chat. Thẻ chuyển tiền chưa xác nhận không được giữ khi tải lại trang. Nội dung không được mã hóa trong database.
+Mỗi người có một đoạn chat riêng, dùng chung cho mọi khay MoCare trên máy của họ. Đoạn chat được lưu trong database nên **tải lại trang vẫn còn**, gồm cả bản nháp bill và biên lai kèm mã giao dịch. App giữ 40 lượt gần nhất. Bấm **Xóa đoạn chat** để xóa. **Bắt đầu lại** hoặc xóa người dùng cũng xóa đoạn chat. Thẻ chuyển tiền chưa xác nhận không được giữ khi tải lại trang. Nội dung không được mã hóa trong database.
 
 ### Mic
 
@@ -99,7 +99,7 @@ Trên một máy, mở **Tin nhắn**, bấm **+** rồi chọn một người t
 
 - Sau khi sao chép link bill, bấm **Mở Tin nhắn**, chọn người nhận rồi bấm gửi. Link được điền sẵn trong khung nhập. Cũng có thể tự dán link bill vào tin nhắn. Người nhận có nút **Mở hóa đơn**. Link khác chỉ hiện thành chữ.
 - **Gửi mã QR:** khung chat chỉ có nút gửi. Hãy kéo thả ảnh vào màn trò chuyện hoặc dán ảnh. Có thể kéo thẳng QR đang hiện trên máy khác trong cùng trang. Để gửi QR của mình, mở **Nhận tiền**, bấm **Tải ảnh QR** rồi thả ảnh vào chat. App cho xem trước, bấm gửi thì QR mới được gửi. Người nhận bấm vào mã để xem lớn, hoặc bấm **Chuyển tiền** để kiểm tra rồi xác nhận.
-- **Bong bóng Pay Agent** luôn có trong cuộc trò chuyện. Nhắn hoặc nói yêu cầu, ví dụ **"Quét mã QR trên màn hình"** hay "xem giúp mình cái mã bên kia vừa gửi". Groq hiểu yêu cầu nếu bạn đã đồng ý, nếu không thì bộ luật nhận ra một số mẫu câu. Cũng có thể bấm nút quét. Sau đó app lấy các ảnh **đang hiện trên máy đó lúc bạn gửi**, đọc mã rồi hiện kết quả trong khay. Khay được bỏ ra khỏi ảnh quét nên không che mã. Mã bị cuộn khuất, hoặc chỉ hiện một phần đến mức không đọc được, thì không tính. Nhắn "Chuyển tiền" hay "Trả tiền QR" cũng quét lại những gì đang hiện. **Bạn luôn phải bấm chọn mã, kể cả khi chỉ có một mã**, rồi app mới kiểm tra và hiện thẻ, có nút **Hủy**. Khi trả bill, thẻ và biên lai ghi rõ đang trả phần của ai và có phải trả giúp không. Nếu mã chưa có số tiền, Agent sẽ hỏi. Muốn cập nhật danh sách mã, hãy quét lại.
+- **Bong bóng MoCare** luôn có trong cuộc trò chuyện. Nhắn hoặc nói yêu cầu, ví dụ **"Quét mã QR trên màn hình"** hay "xem giúp mình cái mã bên kia vừa gửi". Groq hiểu yêu cầu nếu bạn đã đồng ý, nếu không thì bộ luật nhận ra một số mẫu câu. Cũng có thể bấm nút quét. Sau đó app lấy các ảnh **đang hiện trên máy đó lúc bạn gửi**, đọc mã rồi hiện kết quả trong khay. Khay được bỏ ra khỏi ảnh quét nên không che mã. Mã bị cuộn khuất, hoặc chỉ hiện một phần đến mức không đọc được, thì không tính. Nhắn "Chuyển tiền" hay "Trả tiền QR" cũng quét lại những gì đang hiện. **Bạn luôn phải bấm chọn mã, kể cả khi chỉ có một mã**, rồi app mới kiểm tra và hiện thẻ, có nút **Hủy**. Khi trả bill, thẻ và biên lai ghi rõ đang trả phần của ai và có phải trả giúp không. Nếu mã chưa có số tiền, Agent sẽ hỏi. Muốn cập nhật danh sách mã, hãy quét lại.
 - Ảnh chỉ được đọc trong trình duyệt. Database chỉ lưu nội dung mã QR, và máy nhận vẽ lại mã từ nội dung đó. Chỉ gửi được VietQR số tài khoản và QR do app tạo. App từ chối QR Wi-Fi, liên kết và số thẻ. Nếu STK không bắt đầu bằng `DEMO`, app cảnh báo vì mã có thể dùng để chuyển tiền thật.
 - Tin nhắn được lưu trong database và còn nguyên khi tải lại trang. **Bắt đầu lại** xóa mọi tin nhắn. Xóa một người dùng cũng xóa tin nhắn của họ với người khác.
 - Nội dung tin nhắn không ghi vào nhật ký và không mã hóa trong database. Khi bật Groq và câu hỏi cần tới tin nhắn, app có thể gửi các tin bạn gửi hoặc nhận cho Groq. **Chỉ dùng dữ liệu giả.**
@@ -107,7 +107,7 @@ Trên một máy, mở **Tin nhắn**, bấm **+** rồi chọn một người t
 
 ### Đưa QR bên ngoài vào
 
-Bấm **Quét QR** trong ví hoặc **Đưa ảnh QR vào** trong khay Pay Agent. Sau đó chọn, kéo thả hoặc dán ảnh PNG, JPG hay WebP, tối đa 10 MB. App đọc được VietQR chuyển tới tài khoản hoặc thẻ và QR do chính app tạo. Nếu ảnh có nhiều mã, hãy chọn mã cần dùng (app đọc tối đa 5 mã).
+Bấm **Quét QR** trong ví hoặc **Đưa ảnh QR vào** trong khay MoCare. Sau đó chọn, kéo thả hoặc dán ảnh PNG, JPG hay WebP, tối đa 10 MB. App đọc được VietQR chuyển tới tài khoản hoặc thẻ và QR do chính app tạo. Nếu ảnh có nhiều mã, hãy chọn mã cần dùng (app đọc tối đa 5 mã).
 
 - Ảnh chỉ được đọc trong trình duyệt. Backend nhận nội dung QR để kiểm tra, và không gửi nội dung này cho AI.
 - Khi bấm **Tiếp tục**, DB trên máy chạy backend lưu tên người nhận, ngân hàng, số tài khoản, số tiền và nội dung. Với thẻ, DB chỉ lưu 4 số cuối.

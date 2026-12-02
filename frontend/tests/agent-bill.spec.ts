@@ -5,14 +5,14 @@ const phone = (page: Page, name: string) => page.getByRole('region', { name: 'M�
 const card = (device: Locator) => device.locator('.bill-draft')
 const said = 'tạo bill cho tôi, và cường 1 và nguyên 2 , số tiền 300k, cường 1 200k, nguyên 2 50k và còn lại của tôi. tạo bill nhóm'
 async function say(device: Locator, text: string) {
-  await device.getByRole('textbox', { name: 'Nhắn Pay Agent' }).fill(text)
+  await device.getByRole('textbox', { name: 'Nhắn MoCare' }).fill(text)
   await device.getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
 }
 async function openAgent(page: Page, app?: string) {
   await toggleUser(page, 'Mai')
   const mai = phone(page, 'Mai')
   if (app) await mai.getByRole('button', { name: app }).click()
-  await mai.getByRole('button', { name: 'Mở Pay Agent' }).click()
+  await mai.getByRole('button', { name: 'Mở MoCare' }).click()
   return mai
 }
 type Call = { path: string; text: string; history?: { role: string; text: string }[] }
@@ -91,14 +91,14 @@ test('one person can owe the whole bill, paid through the bill QR', async ({ pag
   await expect(mai.locator('.bill-summary')).toContainText('Còn phải thu100.000')
   await mai.getByRole('button', { name: 'Hỏi AI lấy link' }).click()
   const link = await mai.getByRole('textbox', { name: 'Link hóa đơn' }).inputValue()
-  await mai.getByRole('button', { name: 'Đóng Pay Agent' }).click()
+  await mai.getByRole('button', { name: 'Đóng MoCare' }).click()
   const lan = await visitBill(page, 'Lan', link)
   await expect(lan.locator('.notice')).toHaveCount(0)
   await lan.getByRole('button', { name: /^Lan 100/ }).click()
   await expect(lan.getByText('Khi bạn ghi nợ hoặc trả tiền, phần này sẽ gắn với tài khoản của bạn.')).toBeVisible()
   await expect(lan.locator('.phone-screen')).toContainText('100.000 ₫')
   await lan.screenshot({ path: info.outputPath('one-payer-lan.png'), animations: 'disabled' })
-  await lan.getByRole('button', { name: 'Trả qua Pay Agent' }).click()
+  await lan.getByRole('button', { name: 'Trả qua MoCare' }).click()
   await say(lan, 'Chuyển tiền')
   await chooseQr(lan)
   await lan.getByRole('button', { name: 'Xác nhận chuyển' }).click()
@@ -194,8 +194,8 @@ test('a lost reply creates one bill even after closing and reopening the tray', 
   await say(mai, said)
   await card(mai).getByRole('button', { name: 'Xác nhận tạo bill' }).click()
   await expect(card(mai).getByRole('alert')).toContainText('Không kết nối được máy chủ')
-  await mai.getByRole('button', { name: 'Đóng Pay Agent' }).click()
-  await mai.getByRole('button', { name: 'Mở Pay Agent' }).click()
+  await mai.getByRole('button', { name: 'Đóng MoCare' }).click()
+  await mai.getByRole('button', { name: 'Mở MoCare' }).click()
   await card(mai).getByRole('button', { name: 'Xác nhận tạo bill' }).click()
   await expect(card(mai)).toContainText('✓ Đã tạo bill')
   await card(mai).getByRole('button', { name: 'Xem bill' }).click()
@@ -211,7 +211,7 @@ test('a bill draft fits a 320px phone', async ({ page }, info) => {
   await say(mai, said)
   await expect(card(mai)).toBeVisible()
   await card(mai).getByRole('button', { name: 'Xác nhận tạo bill' }).scrollIntoViewIfNeeded()
-  await expect(mai.getByRole('textbox', { name: 'Nhắn Pay Agent' })).toBeInViewport()
+  await expect(mai.getByRole('textbox', { name: 'Nhắn MoCare' })).toBeInViewport()
   expect(await mai.locator('.phone-screen').evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
   // Số tiền phải hiện đủ trong thẻ, kể cả khi tên dài.
   const box = (await card(mai).boundingBox())!

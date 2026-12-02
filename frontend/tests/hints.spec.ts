@@ -2,10 +2,10 @@ import { expect, test, type Page } from '@playwright/test'
 import { addUser, toggleUser } from './helpers'
 
 const phone = (page: Page, name: string) => page.getByRole('region', { name: 'Máy ' + name, exact: true })
-const open = (page: Page, name: string) => phone(page, name).getByRole('button', { name: 'Mở Pay Agent' }).click()
-const close = (page: Page, name: string) => phone(page, name).getByRole('button', { name: 'Đóng Pay Agent' }).click()
+const open = (page: Page, name: string) => phone(page, name).getByRole('button', { name: 'Mở MoCare' }).click()
+const close = (page: Page, name: string) => phone(page, name).getByRole('button', { name: 'Đóng MoCare' }).click()
 const hints = (page: Page, name: string) => phone(page, name).getByRole('button', { name: /^(Thử QR trên màn hình này|Quét mã QR trên màn hình|Đưa ảnh QR vào|Lấy link bill vừa tạo)$/ })
-const input = (page: Page, name: string) => phone(page, name).getByRole('textbox', { name: 'Nhắn Pay Agent' })
+const input = (page: Page, name: string) => phone(page, name).getByRole('textbox', { name: 'Nhắn MoCare' })
 async function say(page: Page, name: string, text: string) {
   await input(page, name).fill(text)
   await phone(page, name).getByRole('button', { name: 'Gửi tin nhắn', exact: true }).click()
@@ -114,7 +114,7 @@ test('the tray header fits a 320px phone', async ({ page }, info) => {
   await open(page, 'Mai')
   await say(page, 'Mai', 'Số dư của tôi')
   const clear = phone(page, 'Mai').getByRole('button', { name: 'Xóa đoạn chat' })
-  const [left, right] = [(await clear.boundingBox())!, (await phone(page, 'Mai').getByRole('button', { name: 'Đóng Pay Agent' }).boundingBox())!]
+  const [left, right] = [(await clear.boundingBox())!, (await phone(page, 'Mai').getByRole('button', { name: 'Đóng MoCare' }).boundingBox())!]
   expect(left.x + left.width).toBeLessThanOrEqual(right.x)
   expect(await phone(page, 'Mai').locator('.phone-screen').evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
   await phone(page, 'Mai').screenshot({ path: info.outputPath('hints-320.png'), animations: 'disabled' })

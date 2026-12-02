@@ -7,11 +7,11 @@ export type Note = { text: string; ok: boolean }
 export type Notes = Record<number, Note>
 // Chỉ số bước khớp với các lệnh update(...) trong Payer.tsx và Owner.tsx. Đổi thứ tự bước thì sửa cả hai nơi đó.
 export const journeys: Record<Journey, { title: string; description: string; role: string; button: string; questions?: string[]; start: string; steps: Step[] }> = {
-  qr: { title: 'Chuyển tiền QR ngay trên màn hình', description: 'Agent quét mã đang hiện, bạn xác nhận.', role: 'Mọi máy',
+  qr: { title: 'Chuyển tiền QR ngay trên màn hình', description: 'MoCare quét mã đang hiện, bạn xác nhận.', role: 'Mọi máy',
     button: 'Thử với Tiền điện nước', start: 'Nhắn "Trả tiền QR trên màn hình".', steps: [
       ['Mở màn có QR','Ví dụ Tiền điện nước.','UI'],
       ['Nhắn yêu cầu','"Trả tiền QR trên màn hình".','UI'],
-      ['Chọn mã','Agent quét màn hình.','Dịch vụ'],
+      ['Chọn mã','MoCare quét màn hình.','Dịch vụ'],
       ['Kiểm tra','Người nhận, số tiền, số dư.','Dịch vụ'],
       ['Xác nhận','Bấm Xác nhận chuyển.','UI'],
       ['Biên lai','Hiện ngay trong chat.','Dịch vụ'],
@@ -26,7 +26,7 @@ export const journeys: Record<Journey, { title: string; description: string; rol
       ['Gửi link','Bấm Hỏi AI lấy link.','Dịch vụ'],
     ] },
   debt: { title: 'AI quản lý các khoản thu chi', description: 'Hỏi AI còn nợ ai, còn thu ai.', role: 'Mọi máy',
-    button: '', questions: ['Tôi còn nợ ai?', 'Ai còn nợ tôi?'], start: 'Chọn một câu hỏi để gửi cho Pay Agent.', steps: [
+    button: '', questions: ['Tôi còn nợ ai?', 'Ai còn nợ tôi?'], start: 'Chọn một câu hỏi để gửi cho MoCare.', steps: [
       ['Nhận câu hỏi','Ví dụ "Tôi còn nợ ai?".','UI'],
       ['Xét quyền','Chỉ dữ liệu của máy này.','Dịch vụ'],
       ['AI hiểu câu hỏi','Chọn tool cần gọi.','AI'],

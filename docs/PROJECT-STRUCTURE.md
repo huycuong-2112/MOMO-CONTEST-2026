@@ -1,6 +1,6 @@
 # Cấu trúc dự án MoCare
 
-MoCare là một repo chứa frontend và backend. Trợ lý Pay Agent chạy trong backend cùng với nghiệp vụ hóa đơn, khoản cần trả và giao dịch giả lập. Cấu trúc bên dưới lấy bố cục full-stack làm nền rồi bổ sung chỗ cho prompt, kết nối mô hình và đánh giá Agent.
+MoCare là một repo chứa frontend và backend. Trợ lý AI chạy trong backend cùng với nghiệp vụ hóa đơn, khoản cần trả và giao dịch giả lập. Cấu trúc bên dưới lấy bố cục full-stack làm nền rồi bổ sung chỗ cho prompt, kết nối mô hình và đánh giá Agent.
 
 ## Cây thư mục
 
