@@ -57,11 +57,13 @@ class Fig:
         for i, line in enumerate(lines):
             self.text(x + w / 2, y + 86 + i * 19, line, 13.5, 400, MUTED, "middle")
 
-    def group(self, x, y, w, h, label):
+    def group(self, x, y, w, h, label, right=False):
         self.add(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="10" fill="none" stroke="#9a9aa3" '
                  f'stroke-width="1.2" stroke-dasharray="6 5"/>')
-        self.add(f'<rect x="{x + 14}" y="{y - 11}" width="{len(label) * 8.6 + 16}" height="22" fill="#fff"/>')
-        self.text(x + 22, y + 5, label.upper(), 12, 700, MUTED, spacing=1)
+        width = len(label) * 8.6 + 16
+        left = x + w - 14 - width if right else x + 14
+        self.add(f'<rect x="{left}" y="{y - 11}" width="{width}" height="22" fill="#fff"/>')
+        self.text(left + 8, y + 5, label.upper(), 12, 700, MUTED, spacing=1)
 
     def arrow(self, points, label=None, at=None, dashed=False, color=LINE, label_anchor="middle"):
         d = "M" + " L".join(f"{px},{py}" for px, py in points)
@@ -71,7 +73,7 @@ class Fig:
         if label:
             lx, ly = at or points[len(points) // 2]
             width = len(label) * 6.9 + 12
-            bx = lx - width / 2 if label_anchor == "middle" else lx - 6
+            bx = {"middle": lx - width / 2, "start": lx - 6, "end": lx - width + 6}[label_anchor]
             self.add(f'<rect x="{bx}" y="{ly - 13}" width="{width}" height="19" rx="3" fill="#fff"/>')
             self.text(lx, ly + 1, label, 12.5, 500, color if color == REJECT else MUTED, label_anchor, italic=True)
 
@@ -190,48 +192,47 @@ pipeline("fig-grounded-qa", [
 
 
 def architecture():
-    fig = Fig(1380, 720)
-    fig.group(24, 40, 300, 580, "Trình duyệt")
-    fig.group(356, 40, 660, 580, "Máy chủ Pay Agent · FastAPI")
-    fig.group(1120, 40, 236, 580, "Dịch vụ ngoài")
-    c1, c2, w = 380, 726, 266
-    ra, rb, rc = 74, 252, 430
-    gap = (c1 + w + c2) / 2
+    """Bố cục dọc để hình hẹp, chữ vẫn đọc được khi GitHub thu nhỏ."""
+    fig = Fig(1048, 984)
+    x1, x2, x3, w, h = 44, 394, 744, 260, 134
+    rb, s1, s2, ex = 72, 300, 488, 748  # hàng: trình duyệt, máy chủ 1, máy chủ 2, dịch vụ ngoài
+    fig.group(24, 40, 1000, 196, "Trình duyệt")
+    fig.group(24, 268, 1000, 388, "Máy chủ Pay Agent · FastAPI", right=True)
+    fig.group(24, 716, 1000, 196, "Dịch vụ ngoài · chỉ khi người dùng đồng ý")
 
-    fig.box(44, ra, 260, 128, "human", "Giao diện React", ["Nhiều điện thoại demo,", "mỗi máy một người dùng"])
-    fig.box(44, rb, 260, 128, "code", "Đọc QR (jsQR)", ["Đọc ảnh đang hiển thị", "ngay trong trình duyệt"])
-    fig.box(44, rc, 260, 148, "human", "Đồng ý gửi dữ liệu", ["Ba loại tách riêng:", "chữ · dữ liệu ví · giọng nói", "Mặc định: chỉ dùng bộ luật"])
+    fig.box(x1, rb, w, h, "human", "Giao diện React", ["Nhiều điện thoại demo,", "mỗi máy một người dùng"])
+    fig.box(x2, rb, w, h, "code", "Đọc QR (jsQR)", ["Đọc ảnh đang hiển thị", "ngay trong trình duyệt"])
+    fig.box(x3, rb, w, h, "human", "Đồng ý gửi dữ liệu", ["chữ · dữ liệu ví · giọng nói", "Mặc định: chỉ dùng bộ luật"])
 
-    fig.box(c1, ra, w, 128, "code", "REST API /api/v1", ["Token phiên xác định", "tài khoản của từng máy"])
-    fig.box(c1, rb, w, 128, "code", "Nghiệp vụ", ["Bill, ghi nợ, giao dịch,", "tin nhắn, thông báo"])
-    fig.cylinder(c1 + 52, rc + 4, w - 104, 140, "SQLite", ["WAL, 11 migration", "tách theo phiên"])
-    fig.box(c2, ra, w, 128, "code", "Bộ luật tiếng Việt", ["Hiểu câu không dấu, viết tắt", "Thời gian: periods.py"])
-    fig.box(c2, rb, w, 128, "llm", "Agent điều phối", ["Tool calling, tối đa 3 lượt", "Hết giờ hoặc lỗi: bộ luật"])
-    fig.box(c2, rc, w, 148, "code", "Kiểm tra câu trả lời", ["reply_check: chặn số tiền,", "ngày, tên không có trong", "dữ liệu, link và thao tác bịa"])
+    fig.box(x1, s1, w, h, "code", "REST API /api/v1", ["Token phiên xác định", "tài khoản của từng máy"])
+    fig.box(x2, s1, w, h, "code", "Nghiệp vụ", ["Bill, ghi nợ, giao dịch,", "tin nhắn, thông báo"])
+    fig.cylinder(x3 + 50, s1, w - 100, h, "SQLite", ["WAL, 11 migration", "tách theo phiên"])
+    fig.box(x1, s2, w, h, "code", "Bộ luật tiếng Việt", ["Hiểu câu không dấu, viết tắt", "Thời gian: periods.py"])
+    fig.box(x2, s2, w, h, "llm", "Agent điều phối", ["Tool calling, tối đa 3 lượt", "Hết giờ hoặc lỗi: bộ luật"])
+    fig.box(x3, s2, w, h, "code", "Kiểm tra câu trả lời", ["reply_check: chặn số tiền,", "ngày, tên không có thật"])
 
-    fig.box(1136, rb, 204, 128, "llm", "Groq", ["openai/gpt-oss-120b", "JSON strict, tools"])
-    fig.box(1136, rc, 204, 128, "llm", "Groq Whisper", ["whisper-large-v3", "giọng nói → chữ"])
+    fig.box(x2, ex, w, h, "llm", "Groq", ["openai/gpt-oss-120b", "JSON strict, tools"])
+    fig.box(x3, ex, w, h, "llm", "Groq Whisper", ["whisper-large-v3", "giọng nói → chữ"])
 
+    mid = lambda x: x + w / 2
+    # Trong trình duyệt
+    fig.arrow([(x1 + w, rb + 67), (x2 - 3, rb + 67)], "ảnh", (x1 + w + 45, rb + 53))
     # Trình duyệt → API
-    fig.arrow([(174, ra + 128), (174, rb - 3)], "ảnh màn hình", (184, ra + 153), label_anchor="start")
-    fig.arrow([(304, ra + 50), (c1 - 3, ra + 50)], "JSON", (342, ra + 50))
-    fig.add(f'<path d="M304,{rc + 74} H340 V{rb + 64}" fill="none" stroke="{LINE}" stroke-width="1.5"/>')
-    fig.arrow([(304, rb + 64), (340, rb + 64), (340, ra + 92), (c1 - 3, ra + 92)])
-    # Cột dữ liệu
-    fig.arrow([(c1 + w / 2, ra + 128), (c1 + w / 2, rb - 3)])
-    fig.arrow([(c1 + w / 2, rb + 128), (c1 + w / 2, rc + 1)], "đọc, ghi", (c1 + w / 2 + 10, rb + 154), label_anchor="start")
-    # Cột Agent
-    fig.arrow([(c1 + w, ra + 100), (gap, ra + 100), (gap, rb + 32), (c2 - 3, rb + 32)])
-    fig.arrow([(c2, rb + 96), (c1 + w + 3, rb + 96)], "chỉ đọc", (gap, rb + 120))
-    fig.arrow([(c2 + w / 2, rb), (c2 + w / 2, ra + 131)], "dự phòng", (c2 + w / 2 + 10, rb - 22), label_anchor="start")
-    fig.arrow([(c2 + w / 2, rb + 128), (c2 + w / 2, rc - 3)], "trước khi hiện", (c2 + w / 2 + 10, rb + 154), label_anchor="start")
-    # Ra ngoài, chỉ khi người dùng đồng ý
-    fig.arrow([(c2 + w, rb + 50), (1133, rb + 50)], "chỉ khi đồng ý", (1066, rb + 30))
-    fig.arrow([(c2 + w, rb + 100), (1068, rb + 100), (1068, rc + 64), (1133, rc + 64)])
-    mid = (rb + 100 + rc + 64) / 2  # nhãn xoay dọc theo đường, không đè lên khung
-    fig.add(f'<text x="1060" y="{mid}" font-size="12.5" font-weight="500" fill="{MUTED}" font-style="italic" '
-            f'text-anchor="middle" transform="rotate(-90 1060 {mid})">giọng nói</text>')
-    fig.legend(34, 672, ["human", "llm", "code", "data"], stops=False)
+    fig.arrow([(mid(x1) - 40, rb + h), (mid(x1) - 40, s1 - 3)], "JSON", (mid(x1) - 50, 252), label_anchor="end")
+    fig.add(f'<path d="M{mid(x3)},{rb + h} V252 H{mid(x2)}" fill="none" stroke="{LINE}" stroke-width="1.5"/>')
+    fig.arrow([(mid(x2), rb + h), (mid(x2), 252), (mid(x1) + 40, 252), (mid(x1) + 40, s1 - 3)])
+    # Máy chủ
+    fig.arrow([(x1 + w, s1 + 67), (x2 - 3, s1 + 67)])
+    fig.arrow([(x2 + w, s1 + 67), (x3 + 47, s1 + 67)], "đọc, ghi", (x2 + w + 70, s1 + 53))
+    fig.arrow([(mid(x1), s1 + h), (mid(x1), s1 + h + 27), (mid(x2) - 40, s1 + h + 27), (mid(x2) - 40, s2 - 3)])
+    fig.arrow([(mid(x2) + 40, s2), (mid(x2) + 40, s1 + h + 3)], "chỉ đọc", (mid(x2) + 50, s1 + h + 27), label_anchor="start")
+    fig.arrow([(x2, s2 + 67), (x1 + w + 3, s2 + 67)], "dự phòng", (x1 + w + 45, s2 + 53))
+    fig.arrow([(x2 + w, s2 + 67), (x3 - 3, s2 + 67)], "kiểm tra", (x2 + w + 45, s2 + 53))
+    # Ra ngoài
+    fig.arrow([(mid(x2), s2 + h), (mid(x2), ex - 3)], "chữ, dữ liệu", (mid(x2) + 10, 686), label_anchor="start")
+    fig.arrow([(x2 + w - 30, s2 + h), (x2 + w - 30, 674), (mid(x3), 674), (mid(x3), ex - 3)], "giọng nói", (mid(x3) - 12, 698),
+              label_anchor="end")
+    fig.legend(34, 952, ["human", "llm", "code", "data"], stops=False)
     fig.save("fig-architecture")
 
 
