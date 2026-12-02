@@ -39,7 +39,6 @@
 | --- | --- |
 | 🔗 **Dùng thử** | **[https://movie-fifty-purposes-specifies.trycloudflare.com](https://movie-fifty-purposes-specifies.trycloudflare.com)** · không cần đăng nhập, mỗi trình duyệt có một phiên dữ liệu riêng |
 | 📄 Hướng dẫn 1 trang | [docs/HUONG-DAN-SU-DUNG.pdf](docs/HUONG-DAN-SU-DUNG.pdf) · nguồn ở [docs/guide/](docs/guide/HUONG-DAN-SU-DUNG.html), tạo lại bằng `node docs/guide/make-pdf.mjs` |
-| 🎬 Kịch bản demo 3 phút | [docs/KICH-BAN-DEMO.md](docs/KICH-BAN-DEMO.md) |
 | 📚 Hướng dẫn chi tiết | [docs/HUONG-DAN-CHI-TIET.md](docs/HUONG-DAN-CHI-TIET.md) |
 | 🎨 Thiết kế | [Bộ nhận diện MoCare](docs/brand/README.md) · [Prototype Figma](https://www.figma.com/proto/60FhU9wo9tetg0vLQuo0x6/Pay-Agent?page-id=0%3A1&node-id=2-374&starting-point-node-id=2%3A374&scaling=contain) |
 
@@ -47,7 +46,7 @@
 
 1. [Vấn đề](#1-vấn-đề)
 2. [Giải pháp và người dùng](#2-giải-pháp-và-người-dùng)
-3. [Giao diện các tính năng chính](#3-giao-diện-các-tính-năng-chính)
+3. [Giao diện chức năng](#3-giao-diện-chức-năng)
 4. [Luồng sản phẩm](#4-luồng-sản-phẩm)
 5. [Kiến trúc hệ thống](#5-kiến-trúc-hệ-thống)
 6. [AI trong sản phẩm](#6-ai-trong-sản-phẩm)
@@ -81,7 +80,7 @@ MoCare là trợ lý AI luôn có sẵn trong ví, hiểu tiếng Việt kể c�
 
 **Nguyên tắc lấy con người làm trung tâm:** AI hiểu ý và đề xuất. Code kiểm tra số tiền, quyền và người nhận. **Người dùng luôn là người bấm xác nhận cuối cùng.**
 
-## 3. Giao diện các tính năng chính
+## 3. Giao diện chức năng
 
 | | Tính năng | Bạn nói | MoCare làm |
 | :---: | --- | --- | --- |
