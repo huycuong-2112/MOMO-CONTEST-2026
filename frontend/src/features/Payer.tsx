@@ -10,7 +10,7 @@ import { inspectCodes, isUnknown, QrImport, type Code } from './QrImport'
 import { demoApi, money, paymentFor, payments, remaining, roleText, sameName, sampleBill, type AgentAnswer, type AgentTurn, type Bill, type BillDraft, type Contact, type Conversation, type Debt, type Notice, type PreparedPayment, type Profile, type Sort, type Source } from '../lib/demo'
 import { ApiError } from '../lib/api'
 import { aiHeaders } from '../lib/consent'
-import { billStages, fromTrace, journeys, moneyStages } from './journeys'
+import { billStages, fromTrace, journeys, moneyStages, qrStages, type Notes } from './journeys'
 import { readQrFile } from '../lib/qr'
 import { billIdIn } from '../lib/links'
 import { captureScreen } from '../lib/screen'
@@ -149,7 +149,7 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
     else if (command.target === 'debt' || command.target === 'shared') openLink(billLink(command.billId ?? sampleBill.id), { view: 'launcher' })
     else {
       navigate(command.target); setDrawer(true)
-      update('qr', 1, 'Bấm mic hoặc nhập yêu cầu chuyển tiền.')
+      qrStep(0, 'Bấm mic hoặc nhập yêu cầu chuyển tiền.')
     }
   }, [command])
   function showDebts(nextSort: Sort = sort) {
@@ -227,7 +227,13 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
       skipped: codes.filter(code => code.info.kind !== 'transfer').map(code => code.info.label),
     }
   }
-  function openAgent() { setDrawer(true); update('qr', 1, 'Bấm mic hoặc nhập yêu cầu chuyển tiền.') }
+  function openAgent() { setDrawer(true); qrStep(0, 'Bấm mic hoặc nhập yêu cầu chuyển tiền.') }
+  // Các dòng chi tiết của hành trình QR, cộng dồn qua nhiều lần gọi backend. Về bước đầu thì xóa.
+  const qrNotes = useRef<Notes>({})
+  function qrStep(step: number, hint: string, add: Notes = {}, error = false, stop = false) {
+    qrNotes.current = step === 0 ? {} : { ...qrNotes.current, ...add }
+    update('qr', step, hint, error, { notes: qrNotes.current, stop })
+  }
   function send(event: React.FormEvent) {
     event.preventDefault()
     const text = message.trim()
@@ -255,9 +261,10 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
     shot.catch(() => { /* Lỗi được báo khi cần dùng ảnh. */ })
     setScanning(!!known.scan)
     setAsked(true); setSent(text); setMessage(''); setTransfer(undefined); setPaid(false); setWaiting(undefined)
-    update('qr', 2, known.scan ? 'Đang quét màn hình…' : 'Đang hiểu yêu cầu…')
+    qrStep(known.scan ? 1 : known.tapped ? 3 : 2, known.scan ? 'Đang quét màn hình…' : known.tapped ? 'Đang kiểm tra mã QR…' : 'Đang hiểu yêu cầu…',
+      known.tapped ? {} : { 0: { text: '“' + text + '”', ok: true } })
     const say = (reply: string, understood?: AgentAnswer): AgentAnswer => ({ kind: understood?.kind ?? 'other', provider: understood?.provider ?? 'rules', reply })
-    type Result = { prepared?: PreparedPayment; answer?: AgentAnswer; turn?: AgentTurn; wait?: { for: 'qr' | 'amount'; text: string; qr?: ScreenQr }; found?: ScreenQr[] }
+    type Result = { prepared?: PreparedPayment; answer?: AgentAnswer; turn?: AgentTurn; wait?: { for: 'qr' | 'amount'; text: string; qr?: ScreenQr }; found?: ScreenQr[]; stopped?: true }
     const refuse = (labels: string[]) => labels.length ? ' Từ chối chuyển tiền tới ' + labels.join(', ') + ': người nhận chưa được khai báo trong database.' : ''
     async function scanScreen(signal: AbortSignal, understood?: AgentAnswer): Promise<Result> {
       setScanning(true)
@@ -306,32 +313,37 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
         if (reason instanceof ApiError && reason.code === 'AMOUNT_REQUIRED') {
           return { found, answer: say('QR này chưa có số tiền. Bạn muốn chuyển bao nhiêu?'), wait: { for: 'amount', text: command, qr } }
         }
-        if (reason instanceof ApiError && explained.includes(reason.code)) return { found, answer: say(reason.message) }
+        if (reason instanceof ApiError && explained.includes(reason.code)) return { found, answer: say(reason.message), stopped: true }
         if (!(reason instanceof ApiError) || reason.code !== 'INTENT_UNCLEAR') throw reason
         // AI hiểu là chuyển tiền nhưng bước kiểm tra không đồng ý, ví dụ câu từ chối: dừng lại, không đoán thêm.
         const result = known.command && !known.tapped ? await understand() : undefined
         return result ?? { found, answer: say('Mình chưa rõ bạn có muốn chuyển tiền không nên chưa tạo giao dịch nào. Nếu muốn chuyển, hãy nhắn "Chuyển tiền theo QR".') }
       }
-    }, ({ prepared, answer, turn, wait, found }) => {
+    }, ({ prepared, answer, turn, wait, found, stopped }) => {
       if (found && found !== screenQrs) { setScreenQrs(found); setPickedQr(undefined) }
-      if (prepared) { setTransfer(prepared); update('qr', 4, 'Kiểm tra thông tin rồi bấm Xác nhận chuyển.') }
+      const scanned: Notes = found ? { 1: { text: found.length ? 'Đọc ảnh màn hình ngay trong trình duyệt, thấy ' + found.length + ' mã: ' + found.map(item => item.label).join(', ') + '.'
+        : 'Đọc ảnh màn hình, không thấy mã QR chuyển tiền.', ok: !!found.length } } : {}
+      if (prepared) { setTransfer(prepared); qrStep(4, 'Kiểm tra thông tin rồi bấm Xác nhận chuyển.', { ...scanned, ...fromTrace(prepared.trace ?? [], qrStages, '', 4).notes }) }
       else if (answer) {
         addTurns(items => [...items, turn ?? { text, answer }]); setSent(''); setWaiting(wait)
-        update('qr', wait ? 2 : 1, wait?.for === 'qr' ? 'Chọn mã QR muốn dùng.' : wait ? 'Nhập số tiền cần chuyển.' : 'Bấm mic hoặc nhập yêu cầu chuyển tiền.')
+        if (stopped) qrStep(3, 'MoCare dừng ở bước Code kiểm tra. Chưa tạo giao dịch nào.', { ...scanned, 3: { text: answer.reply, ok: false } }, false, true)
+        else if (wait?.for === 'qr') qrStep(1, 'Chọn mã QR muốn dùng.', scanned)
+        else if (wait) qrStep(3, 'Nhập số tiền cần chuyển.', { 3: { text: 'QR không có số tiền, chờ bạn nhập.', ok: true } })
+        else qrStep(found ? 1 : 0, found ? 'Cuộn để thấy mã rồi nhắn lại.' : 'Bấm mic hoặc nhập yêu cầu chuyển tiền.', scanned)
       }
     },
     // Gửi lỗi thì giữ lệnh đang chờ. Bấm chọn mã thì chỉ cần bấm lại, không điền nhãn của mã vào ô chat.
-    () => { setSent(''); setWaiting(before); if (!known.tapped) setMessage(text); update('qr', 2, known.tapped ? 'Bấm lại mã QR.' : 'Kiểm tra yêu cầu rồi gửi lại.', true) })
+    () => { setSent(''); setWaiting(before); if (!known.tapped) setMessage(text); qrStep(known.tapped ? 3 : 2, known.tapped ? 'Bấm lại mã QR.' : 'Kiểm tra yêu cầu rồi gửi lại.', {}, true) })
   }
   function cancelTransfer() {
     if (request.busy) return
     setTurns(items => [...items, { text: sent, answer: { kind: 'other', provider: 'rules', reply: 'Đã hủy thẻ này. Chưa có tiền nào được chuyển.' } }])
     setSent(''); setTransfer(undefined); request.setError('')
-    update('qr', 1, 'Bấm mic hoặc nhập yêu cầu chuyển tiền.')
+    qrStep(0, 'Bấm mic hoặc nhập yêu cầu chuyển tiền.')
   }
   function confirm() {
     if (!transfer || request.busy || paid) return
-    update('qr', 5, 'Đang xử lý giao dịch mô phỏng…')
+    qrStep(5, 'Đang xử lý giao dịch mô phỏng…')
     void request.run(signal => demoApi.confirmPayment(transfer, signal, account), receipt => {
       // Biên lai nằm trong đoạn chat, nên tải lại trang vẫn xem được.
       setTurns(items => [...items, { text: sent, answer: { kind: 'transfer', provider: transfer.provider ?? 'rules', reply: 'Giao dịch mô phỏng đã hoàn tất.' },
@@ -340,8 +352,8 @@ export function DemoPhone({ account, name, others, active, command, update }: { 
       // Trả xong thì bỏ mã đã quét, để lệnh sau không dùng lại mã này.
       setPaid(true); setScreenQrs([]); setPickedQr(undefined)
       if (view === 'share') setBill(previous => ({ ...previous, people: previous.people.map(person => person.id === personId ? { ...person, paid: true } : person) }))
-      update('qr', 6, 'Đã chuyển tiền mô phỏng. Xem kết quả trong chat.')
-    }, () => update('qr', 5, 'Thử xác nhận lại.', true))
+      qrStep(6, 'Đã chuyển tiền mô phỏng. Xem kết quả trong chat.', fromTrace(receipt.trace ?? [], qrStages, '', 6).notes)
+    }, () => qrStep(5, 'Thử xác nhận lại.', {}, true))
   }
   const tool = view in walletTools ? view as WalletTool : undefined
   // Người kia có thể vừa được đổi tên trong database.

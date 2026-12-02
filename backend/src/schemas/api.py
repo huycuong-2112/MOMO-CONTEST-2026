@@ -340,12 +340,14 @@ class PreparedPayment(BankDetails):
     # Chỉ có khi trả bill: tên của phần đang trả, và có phải trả giúp người khác không.
     share_of: str | None = None
     helping: Literal[True] | None = None
+    trace: list["TraceStep"] = []  # các bước backend đã chạy, cho bảng "Tiến trình kỹ thuật"
 
 
 class Receipt(BankDetails):
     payment_id: str
     transaction_id: str
     simulated: Literal[True] = True
+    trace: list["TraceStep"] = []
 
 
 class IncomingIn(Schema):
@@ -377,9 +379,13 @@ class DraftPerson(Schema):
 
 class TraceStep(Schema):
     """Một bước Agent đã chạy, để giao diện cho thấy luồng kỹ thuật. Không chứa token, khóa API hay mã nội bộ."""
-    stage: Literal["auth", "understand", "tool", "data", "check", "extract", "split"]
+    stage: Literal["auth", "understand", "tool", "data", "check", "extract", "split", "pay"]
     text: str
     ok: bool = True  # False: dừng ở bước này, không làm các bước sau
+
+
+PreparedPayment.model_rebuild()  # hai lớp này nhắc tới TraceStep trước khi nó được định nghĩa
+Receipt.model_rebuild()
 
 
 class AgentSplitOut(Schema):

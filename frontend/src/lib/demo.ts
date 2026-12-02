@@ -14,7 +14,7 @@ export type Bill = { id: string; title: string; owner: string; note: string; tot
 export type Debt = { id: string; billId: string; personId: string; title: string; recipient: string; amount: number; savedAt: number; reminders: number }
 export type Payment = { to: string; amount: number; memo: string; ref: string }
 // Thông tin ngân hàng chỉ có khi chuyển theo QR ngoài hoặc nhập tay. shareOf và helping chỉ có khi trả bill.
-export type PreparedPayment = Payment & { paymentId: string; shareOf?: string; helping?: true; provider?: string; bankName?: string; accountNumber?: string; recipientVerified?: false; recipientMatched?: true }
+export type PreparedPayment = Payment & { paymentId: string; shareOf?: string; helping?: true; provider?: string; bankName?: string; accountNumber?: string; recipientVerified?: false; recipientMatched?: true; trace?: TraceStep[] }
 export type QrInfo = { kind: 'transfer' | 'unsupported'; label: string; message?: string; bankName?: string; accountNumber?: string; accountType?: 'account' | 'card'; amount?: number; memo?: string; recipient?: string; matchedName?: string; isSelf?: true; nameDiffers?: true }
 export type Receipt = PreparedPayment & { transactionId: string; simulated: true }
 export type WalletSummary = { balance: number; incoming: number; outgoing: number }
@@ -36,7 +36,7 @@ export type UserDetail = User & { transactions: { id: string; direction: 'in' | 
 const dataKinds = ['receivables', 'debts', 'stats', 'balance', 'history', 'cashflow', 'bills', 'joined', 'messages', 'notices', 'profile'] as const
 /** `topic` là chủ đề của câu trả lời viết sẵn trong app. Lượt `other` cũ không có `topic`, vì do AI viết hoặc do giao diện tạo. */
 /** Một bước Agent đã chạy, để bảng hướng dẫn cho thấy luồng kỹ thuật. `ok: false` là dừng ở bước này. */
-export type TraceStep = { stage: 'auth' | 'understand' | 'tool' | 'data' | 'check' | 'extract' | 'split'; text: string; ok: boolean }
+export type TraceStep = { stage: 'auth' | 'understand' | 'tool' | 'data' | 'check' | 'extract' | 'split' | 'pay'; text: string; ok: boolean }
 export type AgentAnswer = { kind: typeof dataKinds[number] | 'create_bill' | 'bill_link' | 'read_qr' | 'transfer' | 'other'; topic?: string; reply: string; link?: string; provider: string
   /** AI viết câu này từ dữ liệu của app. `data` là số liệu do app viết, để đối chiếu. */
   aiWritten?: true; data?: string; trace?: TraceStep[] }

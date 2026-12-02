@@ -8,9 +8,9 @@ from ..errors import AppError, share_closed
 from ..repositories import accounts, bills, payments
 from ..repositories.accounts import Account
 from ..repositories.bills import Bill
-from ..schemas.api import PrepareExternalIn, PrepareIn, PrepareManualIn, PreparedPayment, QrInfo, Receipt
+from ..schemas.api import PrepareExternalIn, PrepareIn, PrepareManualIn, PreparedPayment, QrInfo, Receipt, TraceStep
 from ..textutil import find_amounts, fold, money, nfc
-from . import directory, vietqr
+from . import directory, trace, vietqr
 from .bills import is_unlinked_namesake, link_payer, payment_for, require_bill, require_share
 from .reconcile import apply_payment
 
@@ -37,6 +37,14 @@ def read_request(agent: Agent, request: str) -> tuple[set[int], str]:
     if not parsed.wants_transfer or is_negated(request):
         raise AppError(422, "INTENT_UNCLEAR", "Nhập yêu cầu chuyển tiền từ QR để tiếp tục.", "request")
     return {*find_amounts(request), *([parsed.amount] if parsed.amount is not None else [])}, provider
+
+
+def _understood(heard: set[int], provider: str) -> TraceStep:
+    said = " hoặc ".join(map(money, sorted(heard))) if heard else "câu không nêu số tiền"
+    return TraceStep(stage="understand", text=f"{trace.provider(provider)} hiểu là lệnh chuyển tiền, số tiền nghe được: {said}.")
+
+
+_HELD = "Lưu thẻ chờ xác nhận, chưa trừ tiền."
 
 
 def _check_heard(heard: set[int], amount: int) -> None:
@@ -82,8 +90,11 @@ def prepare(db: Database, agent: Agent, account: Account, body: PrepareIn) -> Pr
             bill_id=bill.id if bill else None, person_id=person_id if bill else None,
         )
     mine = bool(bill) and (share.account_id == account.id or is_unlinked_namesake(account, share))
+    payee = f"QR khớp phần của {share.name} trong bill, người nhận {qr.to} là chủ bill" if bill else f"người nhận {qr.to} có trong danh sách demo"
+    check = TraceStep(stage="check", text=f"Code đối chiếu: QR ghi {money(qr.amount)}, khớp câu nhắn; {payee}. {_HELD}")
     return PreparedPayment(**qr.model_dump(), payment_id=payment_id, provider=provider,
-                           share_of=share.name if bill else None, helping=True if bill and not mine else None)
+                           share_of=share.name if bill else None, helping=True if bill and not mine else None,
+                           trace=[_understood(heard, provider), check])
 
 
 def inspect_qr(db: Database, session_id: str, payload: str, account_id: str = "") -> QrInfo:
@@ -112,10 +123,10 @@ def prepare_external(db: Database, agent: Agent, account: Account, body: Prepare
         raise AppError(409, "QR_MISMATCH", f"QR ghi {money(qr.amount)}, không thể đổi số tiền.", "amount")
     if qr.memo and body.memo not in ("", qr.memo):
         raise AppError(409, "QR_MISMATCH", "QR đã có nội dung chuyển khoản, không thể đổi.", "memo")
-    amount, provider, source = qr.amount or body.amount, "code", "upload"
+    amount, provider, source, steps = qr.amount or body.amount, "code", "upload", []
     if body.request:
         heard, provider = read_request(agent, body.request)
-        source = "messages"
+        source, steps = "messages", [_understood(heard, provider)]
         if qr.amount:
             _check_heard(heard, qr.amount)
         elif len(heard) > 1:
@@ -127,7 +138,11 @@ def prepare_external(db: Database, agent: Agent, account: Account, body: Prepare
         with db.read() as conn:
             _require_recipient(conn, account, qr, "payload")
         raise AppError(422, "AMOUNT_REQUIRED", "QR không có số tiền. Nhập số tiền cần chuyển.", "amount")
-    return _prepare_bank(db, account, qr, amount, qr.memo or body.memo, source, "payload", provider)
+    prepared = _prepare_bank(db, account, qr, amount, qr.memo or body.memo, source, "payload", provider)
+    prepared.trace = [*steps, TraceStep(stage="check", text=(
+        f"Code đọc lại QR gốc: {prepared.bank_name} · {prepared.account_number}, {money(amount)}; "
+        f"người nhận {prepared.to} có trong database (lấy tên từ database, không theo QR). {_HELD}"))]
+    return prepared
 
 
 def prepare_manual(db: Database, account: Account, body: PrepareManualIn) -> PreparedPayment:
@@ -219,4 +234,8 @@ def confirm(db: Database, account: Account, payment_id: str) -> Receipt:
                        payment_id=payment_id, transaction_id=transaction_id,
                        bank_name=intent["bank_name"], account_number=intent["account_number"],
                        recipient_verified=False if intent["bank_name"] else None,
-                       recipient_matched=True if intent["payee_account_id"] else None)
+                       recipient_matched=True if intent["payee_account_id"] else None,
+                       trace=[TraceStep(stage="pay", text=(
+                           f'Code trừ {money(intent["amount"])} khỏi ví {account.name}, cộng cho {intent["payee"]}, '
+                           f'mã giao dịch {transaction_id}.' + (" Bill cập nhật phần đã trả." if intent["bill_id"] else "")
+                           + " Gửi lại cũng chỉ nhận biên lai này, không trừ hai lần."))])
