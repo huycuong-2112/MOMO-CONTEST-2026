@@ -1,9 +1,30 @@
-# Pay Agent
+<p align="center">
+  <img src="docs/images/showcase-hero.png" alt="Pay Agent: trợ lý AI cho thanh toán nhóm" width="100%">
+</p>
 
-**Trợ lý AI cho thanh toán nhóm: đọc mã QR đang hiện trên màn hình, chia bill bằng một câu nói và trả lời về tiền nong từ chính dữ liệu ví, nhưng không bao giờ tự chuyển tiền khi người dùng chưa bấm xác nhận.**
+<h1 align="center">Pay Agent</h1>
 
-> MoMo Tech Contest 2026 · Đề bài *Imagine the Future Workspace (Human Centered. AI Powered)*
-> Chủ đề: **Trợ lý AI** (trợ lý thanh toán, trợ lý tài chính) và **Chống lừa đảo**
+<p align="center">
+  <b>Trợ lý AI cho thanh toán nhóm</b>: đọc mã QR đang hiện trên màn hình, chia bill bằng một câu nói<br>
+  và trả lời về tiền nong từ chính dữ liệu ví, <b>nhưng không bao giờ tự chuyển tiền khi bạn chưa bấm xác nhận</b>.
+</p>
+
+<p align="center">
+  <img alt="MoMo Tech Contest 2026" src="https://img.shields.io/badge/MoMo%20Tech%20Contest-2026-a50064?style=flat-square">
+  <img alt="Trợ lý AI" src="https://img.shields.io/badge/ch%E1%BB%A7%20%C4%91%E1%BB%81-Tr%E1%BB%A3%20l%C3%BD%20AI-1d1d1f?style=flat-square">
+  <img alt="Chống lừa đảo" src="https://img.shields.io/badge/ch%E1%BB%A7%20%C4%91%E1%BB%81-Ch%E1%BB%91ng%20l%E1%BB%ABa%20%C4%91%E1%BA%A3o-1d1d1f?style=flat-square">
+  <br>
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-149eca?style=flat-square&logo=react&logoColor=white">
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178c6?style=flat-square&logo=typescript&logoColor=white">
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-009485?style=flat-square&logo=fastapi&logoColor=white">
+  <img alt="SQLite" src="https://img.shields.io/badge/SQLite-003b57?style=flat-square&logo=sqlite&logoColor=white">
+  <img alt="Groq gpt-oss-120b" src="https://img.shields.io/badge/Groq-gpt--oss--120b-f55036?style=flat-square">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-636%20backend%20%C2%B7%20187%20browser-2e7d32?style=flat-square">
+</p>
+
+<p align="center">
+  <b>Đề bài</b> <i>Imagine the Future Workspace (Human Centered. AI Powered)</i>
+</p>
 
 | | |
 | --- | --- |
@@ -11,8 +32,6 @@
 | 📄 Hướng dẫn 1 trang | [docs/HUONG-DAN-SU-DUNG.pdf](docs/HUONG-DAN-SU-DUNG.pdf) · nguồn ở [docs/guide/](docs/guide/HUONG-DAN-SU-DUNG.html), tạo lại bằng `node docs/guide/make-pdf.mjs` |
 | 📚 Hướng dẫn chi tiết | [docs/HUONG-DAN-CHI-TIET.md](docs/HUONG-DAN-CHI-TIET.md) |
 | 🎨 Thiết kế | [Prototype Figma](https://www.figma.com/proto/60FhU9wo9tetg0vLQuo0x6/Pay-Agent?page-id=0%3A1&node-id=2-374&starting-point-node-id=2%3A374&scaling=contain) |
-
-![Hai máy của Mai và Lan chạy cạnh nhau](docs/images/overview.png)
 
 ## Mục lục
 
@@ -65,106 +84,47 @@ Pay Agent là một trợ lý luôn có sẵn trong ví, hiểu tiếng Việt k
 
 ## 3. Giao diện
 
-Trang demo đặt nhiều điện thoại cạnh nhau, mỗi máy là một người dùng trong database. Nhờ vậy giám khảo xem được cả hai phía của một giao dịch, ví dụ Mai tạo bill và Lan trả tiền.
+Trang demo đặt nhiều điện thoại cạnh nhau, mỗi máy là một người dùng trong database. Nhờ vậy giám khảo xem được **cả hai phía của một giao dịch**, ví dụ Mai tạo bill và Lan trả tiền, trên cùng một màn hình.
 
-| Tạo bill bằng một câu | Hỏi về tiền nong | Mở link bill |
-| :---: | :---: | :---: |
-| ![Bản nháp bill do Agent lập](docs/images/agent-bill-draft.png) | ![Agent trả lời ai đang nợ](docs/images/agent-wallet-answer.png) | ![Phần của Lan trong bill, có mã QR](docs/images/bill-share.png) |
-| Agent lập bản nháp, người dùng kiểm tra rồi mới tạo | Câu trả lời lấy từ dữ liệu của người đang dùng máy | Mỗi người có phần và mã QR riêng |
+<p align="center"><img src="docs/images/overview.png" alt="Hai máy của Mai và Lan chạy cạnh nhau" width="100%"></p>
 
-| Chọn mã QR trên màn hình | Xác nhận trước khi chuyển | Chủ bill không tự trả được |
-| :---: | :---: | :---: |
-| ![Agent quét màn hình và chờ chọn mã](docs/images/agent-qr-choice.png) | ![Thẻ xác nhận chuyển khoản](docs/images/agent-transfer-confirm.png) | ![Agent từ chối chủ bill tự trả](docs/images/agent-refuse-self.png) |
-| Luôn phải bấm chọn mã, kể cả khi chỉ có một mã | Thẻ ghi rõ người nhận, phần đang trả và số tiền | Agent giải thích và không tạo giao dịch |
+### Chia bill bằng một câu nói
 
-| Đã chuyển xong | Bảng người dùng (database demo) |
-| :---: | :---: |
-| ![Biên lai sau khi chuyển](docs/images/agent-transfer-done.png) | ![Bảng quản lý người dùng](docs/images/users.png) |
+<p align="center"><img src="docs/images/story-bill.png" alt="Bốn bước chia bill: tạo bản nháp, gửi link, mở phần của mình, hỏi ai còn nợ" width="100%"></p>
 
-Các ảnh trên được chụp từ app đang chạy, dùng dữ liệu giả và bộ luật có sẵn (không bật Groq).
+### Trả tiền theo mã QR trên màn hình
+
+<p align="center"><img src="docs/images/story-qr.png" alt="Ba bước trả tiền: quét màn hình, xác nhận, nhận biên lai" width="100%"></p>
+
+### Agent dừng lại khi có dấu hiệu sai
+
+<p align="center"><img src="docs/images/story-safety.png" alt="Agent từ chối khi số tiền không khớp và khi chủ bill tự trả" width="100%"></p>
+
+### Bảng người dùng
+
+Thêm, sửa người dùng demo, nạp tiền, hoặc kéo ảnh QR vào để lấy ngân hàng và số tài khoản.
+
+<p align="center"><img src="docs/images/users.png" alt="Bảng quản lý người dùng" width="100%"></p>
+
+<sub>Mọi ảnh được chụp tự động từ app đang chạy, dùng dữ liệu giả và bộ luật có sẵn (không bật Groq). Tạo lại bằng các script trong <code>docs/figures/</code>.</sub>
 
 ## 4. Luồng sản phẩm
 
-### Chuyển tiền từ QR trên màn hình
+Mỗi luồng là một pipeline các bước, tô màu theo **ai quyết định ở bước đó**: người dùng (cam), mô hình AI (hồng) hay code xác định (xám). Nhánh nét đứt màu đỏ là chỗ pipeline dừng mà không thực hiện hành động nào.
 
-```mermaid
-flowchart TD
-    A[Người dùng nhắn hoặc nói<br/>'Trả tiền QR trên màn hình'] --> B{AI hiểu ý định}
-    B -->|Không muốn chuyển| X[Trả lời, không tạo giao dịch]
-    B -->|Muốn chuyển| C[Quét những gì đang hiện trên máy<br/>bỏ khay Agent ra khỏi ảnh]
-    C --> D{Tìm thấy mã QR?}
-    D -->|Không| Y[Nhắc mở màn hình có mã]
-    D -->|Có| E[Người dùng bấm chọn mã]
-    E --> F[Backend kiểm tra:<br/>người nhận đã khai báo, số tiền, số dư,<br/>chủ bill không tự trả]
-    F -->|Không hợp lệ| Z[Agent giải thích lý do]
-    F -->|Hợp lệ| G[Thẻ xác nhận chuyển khoản]
-    G -->|Hủy| X
-    G -->|Xác nhận| H[Chuyển tiền mô phỏng<br/>cập nhật số dư và bill]
-    H --> I[Biên lai, thông báo cho người nhận]
-```
+<p align="center"><img src="docs/images/fig-qr-transfer.png" alt="Pipeline chuyển tiền từ QR trên màn hình" width="100%"></p>
+<p align="center"><b>Hình 1.</b> Pipeline chuyển tiền từ QR trên màn hình. AI chỉ hiểu ý định (bước 2). Người dùng quyết định ở bước 4 và 6, code kiểm tra chính sách ở bước 5.</p>
 
-### Chia bill nhóm
+<p align="center"><img src="docs/images/fig-bill-split.png" alt="Pipeline chia bill nhóm" width="100%"></p>
+<p align="center"><b>Hình 2.</b> Pipeline chia bill nhóm. AI tách câu nói thành dữ liệu có cấu trúc, code chia tiền, bill chỉ được tạo sau khi chủ bill xác nhận bản nháp. Bước 8 dùng lại pipeline ở Hình 1.</p>
 
-```mermaid
-flowchart TD
-    A[Chủ bill nói<br/>'Tạo bill ăn tối 360k chia đều tôi, Lan và Hùng'] --> B[AI tách tên bill, tổng tiền,<br/>người trả và phần riêng]
-    B --> C{Đủ thông tin và cộng đúng?}
-    C -->|Chưa| D[Agent hỏi lại phần còn thiếu]
-    D --> A
-    C -->|Đủ| E[Code chia tiền, hiện bản nháp]
-    E -->|Sửa hoặc Hủy| A
-    E -->|Xác nhận| F[Tạo bill, link và mã QR từng phần]
-    F --> G[Gửi link qua Tin nhắn]
-    G --> H[Người trả mở link, chọn phần của mình]
-    H --> I{Ghi nợ hay trả ngay?}
-    I -->|Ghi nợ| J[Phần được gắn với tài khoản<br/>chủ bill có thể nhắc trả]
-    I -->|Trả ngay| K[Luồng chuyển tiền từ QR]
-    J --> K
-    K --> L[Bill tự cập nhật đã thanh toán]
-```
-
-### Hỏi về tiền nong
-
-```mermaid
-flowchart TD
-    A[Câu hỏi, ví dụ<br/>'So sánh khoản cần trả tháng 11 với tháng 12'] --> B[Code đổi mốc thời gian thành ngày cụ thể<br/>theo giờ Việt Nam]
-    B --> C{Người dùng đồng ý<br/>gửi dữ liệu cho Groq?}
-    C -->|Có| D[Groq gọi tool get_data<br/>chỉ đọc dữ liệu của người dùng máy]
-    D --> E[Code tính tổng, chênh lệch]
-    E --> F[Groq viết câu trả lời]
-    F --> G{Kiểm tra câu trả lời:<br/>số tiền, ngày, tên có trong dữ liệu?}
-    G -->|Đạt| H[Hiện câu trả lời và<br/>'Xem số liệu từ app']
-    G -->|Không đạt| I[Dùng câu do code viết]
-    C -->|Không| J[AI hoặc bộ luật chỉ phân loại câu hỏi]
-    J --> I
-```
+<p align="center"><img src="docs/images/fig-grounded-qa.png" alt="Pipeline trả lời câu hỏi về tiền nong" width="100%"></p>
+<p align="center"><b>Hình 3.</b> Pipeline trả lời câu hỏi về tiền nong bằng tool calling. Thời gian và phép tính do code xử lý, câu trả lời của AI phải qua bước kiểm chứng (7) mới được hiển thị.</p>
 
 ## 5. Kiến trúc hệ thống
 
-```mermaid
-flowchart LR
-    subgraph Browser[Trình duyệt]
-        UI[React app<br/>nhiều điện thoại demo]
-        QR[jsQR<br/>đọc QR trên màn hình]
-        UI --- QR
-    end
-    subgraph Server[Backend FastAPI]
-        API[REST API /api/v1]
-        Agent[Agent<br/>điều phối AI]
-        Rules[Bộ luật tiếng Việt<br/>dự phòng offline]
-        Check[Kiểm tra câu trả lời<br/>reply_check]
-        Biz[Nghiệp vụ<br/>bill, nợ, giao dịch, tin nhắn]
-        DB[(SQLite)]
-        API --> Agent
-        API --> Biz
-        Agent --> Rules
-        Agent --> Check
-        Biz --> DB
-    end
-    Groq[Groq API<br/>gpt-oss-120b, whisper-large-v3]
-    UI -->|JSON, token phiên| API
-    Agent -->|chỉ khi người dùng đồng ý| Groq
-```
+<p align="center"><img src="docs/images/fig-architecture.png" alt="Kiến trúc hệ thống Pay Agent" width="100%"></p>
+<p align="center"><b>Hình 4.</b> Kiến trúc hệ thống. Dữ liệu chỉ ra ngoài (Groq) khi người dùng đã đồng ý, và mọi câu trả lời của AI đi qua bước kiểm tra trước khi hiện.</p>
 
 - **Backend là nơi quyết định.** AI chỉ trả về ý định và tham số có cấu trúc (JSON strict). Mọi số tiền, quyền truy cập và trạng thái giao dịch đều do code kiểm tra.
 - **Luôn có đường dự phòng.** Nếu Groq lỗi, hết lượt hoặc quá 12 giây, Agent chuyển sang bộ luật tiếng Việt có sẵn nên app vẫn dùng được.
