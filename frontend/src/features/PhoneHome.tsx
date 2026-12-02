@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { AppHeader, Icon } from '../components/ui'
+import { AppHeader, Icon, useClock } from '../components/ui'
 import { AgentTurns } from './AgentTurns'
 import { demoApi, money, type AgentTurn, type Contact, type Conversation, type Notice, type Profile, type WalletSummary } from '../lib/demo'
 import type { BillActions } from './BillDraftCard'
@@ -30,8 +30,9 @@ export function ProfileDetails({ profile }: { profile?: Profile }) {
 }
 
 export function Launcher({ profile, unread, unreadNotices, wallet, inbox, notices, utilities, browser, agent }: { profile?: Profile; unread: number; unreadNotices: number; wallet: () => void; inbox: () => void; notices: () => void; utilities: () => void; browser: () => void; agent: () => void }) {
+  const clock = useClock()
   return <div className="launcher-content">
-    <div className="launcher-clock"><strong>9:41</strong><span>Thứ tư, 2 tháng 12</span></div>
+    <div className="launcher-clock"><strong>{clock.time}</strong><span>{clock.date}</span></div>
     <div className="launcher-apps">
       <button onClick={wallet}><span className="app-square launcher-pay"><Icon name="wallet"/></span>Pay Agent</button>
       <button onClick={inbox} aria-label={'Tin nhắn' + (unread ? ', ' + unread + ' tin mới' : '')}><span className="app-square"><Icon name="messages"/>{unread > 0 && <span className="badge">{unread}</span>}</span>Tin nhắn</button>

@@ -507,6 +507,8 @@ test('owner creates bill, copies a usable link and reminds a member', async ({ p
 })
 test('launcher and wallet match the reference pair and keep both phones independent', async ({ page }, info) => {
   await page.setViewportSize({ width: 1440, height: 900 })
+  // Giữ giờ của ảnh tham chiếu. Đồng hồ chạy theo giờ thật được kiểm tra trong clock.spec.ts.
+  await page.clock.setFixedTime(new Date('2026-12-02T09:41:00+07:00'))
   await page.goto('/')
   await tryQr(page)
   await toggleUser(page, 'Mai')
