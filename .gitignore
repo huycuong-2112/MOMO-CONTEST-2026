@@ -28,3 +28,4 @@ Thumbs.db
 # Backend demo database
 /backend/data/
 *.tsbuildinfo
+docs/video/
