@@ -27,9 +27,9 @@ const hero = `
     <h1><img class="mark" src="${brand}" alt="">MoCare</h1>
     <p class="lead">Trợ lý AI cho thanh toán nhóm. Nói một câu để chia bill, trả tiền theo mã QR đang hiện trên màn hình, hỏi ai còn nợ mình.</p>
     <ul>
-      <li><b>Trợ lý thanh toán</b> hiểu tiếng Việt và giọng nói</li>
-      <li><b>Chống lừa đảo</b> trước khi tiền rời ví</li>
-      <li><b>Bạn luôn bấm xác nhận</b>, AI không tự chuyển tiền</li>
+      <li><b>Trợ lý thanh toán:</b> thanh toán trực tiếp mã QR trên màn hình</li>
+      <li><b>Tự động tạo hóa đơn nhóm:</b> nói một câu, AI chia tiền</li>
+      <li><b>Trợ lý quản lý thu chi:</b> hỏi ai còn nợ mình, mình còn nợ ai</li>
     </ul>
   </div>
   <div class="phones">
