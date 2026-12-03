@@ -59,15 +59,17 @@
 
 ## 1. Vấn đề
 
-Đi ăn, đi taxi hay đóng tiền điện nước chung là chuyện hằng ngày, nhưng phần thanh toán vẫn tốn công và dễ sai:
+Khi chuyển tiền theo mã QR trong tin nhắn hoặc trên hóa đơn, người dùng có thể phải lưu ảnh rồi tìm lại ảnh trong ứng dụng thanh toán. Ảnh QR có thể còn nằm trong thư viện sau khi giao dịch kết thúc. Nếu mã độc truy cập và quét thư viện ảnh, những bản sao chứa thông tin thanh toán này có thể bị thu thập. [Nghiên cứu của Kaspersky](https://securelist.com/sparkcat-stealer-in-app-store-and-google-play/115385/)
 
-- **Chuyển tiền theo QR phải làm tay nhiều bước:** chụp màn hình mã bạn gửi, mở app ngân hàng, chọn ảnh, gõ lại số tiền, rồi tự kiểm tra người nhận.
-- **Chia bill rời rạc:** một người tính tiền, nhắn từng người, rồi nhớ xem ai đã trả và ai chưa.
-- **Khó nắm tình hình tiền nong:** muốn biết "tháng này mình còn nợ ai" phải lục lại lịch sử giao dịch và tin nhắn.
+Với các khoản chi chung, người ứng tiền còn phải tự chia hóa đơn, đối chiếu tin nhắn với lịch sử giao dịch và nhắc từng người. Người cần trả cũng dễ bỏ sót nếu các khoản nằm rải rác trong nhiều cuộc trò chuyện. Việc đó khiến người ứng khó biết mình còn cần thu bao nhiêu và nên nhắc ai.
 
 ## 2. Giải pháp và người dùng
 
 **Người dùng mục tiêu:** người dùng ví điện tử cá nhân, nhất là sinh viên và nhóm bạn, đồng nghiệp hay chia tiền với nhau.
+
+- **Quét QR ngay trên màn hình.** MoCare đọc mã đang mở trong tin nhắn hoặc trên hóa đơn. Người dùng kiểm tra người nhận và số tiền rồi xác nhận. Bỏ bước lưu ảnh vừa giảm thao tác, vừa hạn chế để lại bản sao chứa thông tin thanh toán trong thư viện.
+- **Tạo hóa đơn nhóm từ lời nói hoặc tin nhắn.** MoCare tính phần của từng người và tạo bản nháp để người ứng kiểm tra trước khi gửi một link cho cả nhóm.
+- **Hỏi AI về khoản cần thu, cần trả.** Người dùng có thể hỏi *“Ai còn nợ tôi?”*, *“Tôi còn nợ ai?”* hoặc *“Tháng này tôi còn phải trả bao nhiêu?”*. MoCare trả lời từ dữ liệu ví và hóa đơn của chính người dùng. Người ứng biết khoản nào còn thiếu để nhắc đúng người ngay trên hóa đơn, giúp việc thu lại tiền đã ứng dễ hơn.
 
 MoCare là trợ lý AI luôn có sẵn trong ví, hiểu tiếng Việt kể cả viết tắt, không dấu và giọng nói:
 
