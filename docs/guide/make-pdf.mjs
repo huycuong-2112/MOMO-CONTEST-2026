@@ -1,4 +1,4 @@
-// Tạo docs/HUONG-DAN-SU-DUNG.pdf (đúng 1 trang A4) từ HUONG-DAN-SU-DUNG.html.
+// Tạo docs/HUONG-DAN-SU-DUNG.pdf (mỗi .page là một trang A4) từ HUONG-DAN-SU-DUNG.html.
 // Chạy từ gốc repo, sau khi đã "npm ci" trong frontend/ và cài Chromium của Playwright:
 //   node docs/guide/make-pdf.mjs
 import { createRequire } from 'node:module'
@@ -13,14 +13,12 @@ const browser = await chromium.launch()
 try {
   const page = await browser.newPage()
   await page.goto(pathToFileURL(join(here, 'HUONG-DAN-SU-DUNG.html')).href)
-  await page.evaluate(() => document.fonts.ready)
-  const overflow = await page.evaluate(() => {
-    const box = document.querySelector('.page')
-    return box.scrollHeight - box.clientHeight
-  })
-  if (overflow > 0) throw new Error(`Nội dung dài hơn 1 trang A4 ${overflow}px. Hãy rút gọn.`)
+  await page.evaluate(() => Promise.all([document.fonts.ready, ...[...document.images].map(i => i.decode())]))
+  const overflow = await page.evaluate(() => [...document.querySelectorAll('.page')]
+    .map((box, i) => [i + 1, box.scrollHeight - box.clientHeight]).filter(([, extra]) => extra > 0))
+  if (overflow.length) throw new Error('Nội dung tràn trang A4: ' + overflow.map(([n, px]) => `trang ${n} thừa ${px}px`).join(', ') + '. Hãy rút gọn.')
   const out = resolve(here, '../HUONG-DAN-SU-DUNG.pdf')
-  await page.pdf({ path: out, format: 'A4', printBackground: true, pageRanges: '1' })
+  await page.pdf({ path: out, format: 'A4', printBackground: true })
   console.log('Đã tạo', out)
 } finally {
   await browser.close()

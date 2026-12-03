@@ -38,7 +38,7 @@
 | | |
 | --- | --- |
 | 🔗 **Dùng thử** | **[https://movie-fifty-purposes-specifies.trycloudflare.com](https://movie-fifty-purposes-specifies.trycloudflare.com)** · không cần đăng nhập, mỗi trình duyệt có một phiên dữ liệu riêng |
-| 📄 Hướng dẫn 1 trang | [docs/HUONG-DAN-SU-DUNG.pdf](docs/HUONG-DAN-SU-DUNG.pdf) · nguồn ở [docs/guide/](docs/guide/HUONG-DAN-SU-DUNG.html), tạo lại bằng `node docs/guide/make-pdf.mjs` |
+| 📄 Hướng dẫn sử dụng (PDF, 3 trang) | [docs/HUONG-DAN-SU-DUNG.pdf](docs/HUONG-DAN-SU-DUNG.pdf) · nguồn ở [docs/guide/](docs/guide/HUONG-DAN-SU-DUNG.html), tạo lại bằng `node docs/guide/make-pdf.mjs` |
 | 📚 Hướng dẫn chi tiết | [docs/HUONG-DAN-CHI-TIET.md](docs/HUONG-DAN-CHI-TIET.md) |
 | 🎨 Thiết kế | [Bộ nhận diện MoCare](docs/brand/README.md) · [Prototype Figma](https://www.figma.com/proto/60FhU9wo9tetg0vLQuo0x6/Pay-Agent?page-id=0%3A1&node-id=2-374&starting-point-node-id=2%3A374&scaling=contain) |
 
