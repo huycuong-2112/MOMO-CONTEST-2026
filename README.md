@@ -71,8 +71,8 @@ Sau bữa ăn với bạn bè, Lan trả toàn bộ hóa đơn và cần thu l�
 - **Với Lan:** nhiều thao tác thủ công, tốn thời gian; thông tin rời rạc nên khó theo dõi ai đã hoàn tiền; ngại nhắc nợ nên khó thu hồi tiền đã ứng.
 - **Với bạn bè:** nhiều bước trung gian làm đứt đoạn việc thanh toán; ảnh QR dùng xong vẫn tích tụ trong máy (zombie files) và thư viện ảnh có nguy cơ rò rỉ thông tin cá nhân [^sparkcat] [^maswe]; không có nơi theo dõi tập trung các khoản cần trả nên dễ quên hoặc trả chậm.
 
-[^sparkcat]: Kaspersky (2025), SparkCat.
-[^maswe]: OWASP, MASWE-0038.
+[^sparkcat]: [Kaspersky (2025), SparkCat](https://securelist.com/sparkcat-stealer-in-app-store-and-google-play/115385/).
+[^maswe]: [OWASP, MASWE-0038](https://mas.owasp.org/MASWE/MASVS-PLATFORM/MASWE-0038/).
 
 ## 2. Giải pháp và người dùng
 
