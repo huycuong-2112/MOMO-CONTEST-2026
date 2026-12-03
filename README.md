@@ -59,15 +59,36 @@
 
 ## 1. Vấn đề
 
-Đi ăn, đi taxi hay đóng tiền điện nước chung là chuyện hằng ngày, nhưng phần thanh toán vẫn tốn công và dễ sai:
+Sau bữa ăn với bạn bè, Lan trả toàn bộ hóa đơn và cần thu lại tiền từng người. Việc yêu cầu và theo dõi hoàn tiền vẫn phải làm thủ công:
 
-- **Chuyển tiền theo QR phải làm tay nhiều bước:** chụp màn hình mã bạn gửi, mở app ngân hàng, chọn ảnh, gõ lại số tiền, rồi tự kiểm tra người nhận.
-- **Chia bill rời rạc:** một người tính tiền, nhắn từng người, rồi nhớ xem ai đã trả và ai chưa.
-- **Khó nắm tình hình tiền nong:** muốn biết "tháng này mình còn nợ ai" phải lục lại lịch sử giao dịch và tin nhắn.
+| Lúc | Lan phải | Bạn bè của Lan phải |
+| --- | --- | --- |
+| **Sau bữa ăn** | Tự tính phần tiền của từng người, soạn tin nhắn chi tiết và gửi kèm mã QR | Vào tin nhắn tải mã QR về, lưu vào album, chuyển sang app ngân hàng, mở trình quét QR, tìm và chọn ảnh rồi mới thanh toán |
+| **Vài ngày sau** | Tự đối soát tin nhắn và lịch sử giao dịch để biết ai chưa trả, rồi nhắn nhắc từng người | Kiểm tra lại khoản chưa trả, tìm lại mã QR hoặc nhờ Lan gửi lại |
+
+**Hạn chế**
+
+- **Với Lan:** nhiều thao tác thủ công, tốn thời gian; thông tin rời rạc nên khó theo dõi ai đã hoàn tiền; ngại nhắc nợ nên khó thu hồi tiền đã ứng.
+- **Với bạn bè:** nhiều bước trung gian làm đứt đoạn việc thanh toán; ảnh QR dùng xong vẫn tích tụ trong máy (zombie files) và thư viện ảnh có nguy cơ rò rỉ thông tin cá nhân [^sparkcat] [^maswe]; không có nơi theo dõi tập trung các khoản cần trả nên dễ quên hoặc trả chậm.
+
+[^sparkcat]: Kaspersky (2025), SparkCat.
+[^maswe]: OWASP, MASWE-0038.
 
 ## 2. Giải pháp và người dùng
 
 **Người dùng mục tiêu:** người dùng ví điện tử cá nhân, nhất là sinh viên và nhóm bạn, đồng nghiệp hay chia tiền với nhau.
+
+**Với MoCare, bạn có thể tạo bản nháp hóa đơn nhóm bằng giọng nói, quét QR ngay trên màn hình để chuyển tiền và theo dõi các khoản cần thu, cần trả.**
+
+| Lúc | Lan chỉ cần | Bạn bè của Lan chỉ cần |
+| --- | --- | --- |
+| **Sau bữa ăn** | Nói "Ăn tối 360.000 đồng, chia đều Mai, Lan và Minh". AI đọc yêu cầu, ứng dụng chia tiền, Lan kiểm tra rồi gửi link hóa đơn | Mở link, chọn phần của mình và gọi MoCare quét QR để duyệt số tiền |
+| **Vài ngày sau** | Mở hóa đơn, bấm "Nhắc trả" cạnh tên người chưa trả | Bấm "Ghi nợ" để lưu phần của mình; lời nhắc hiện cùng khoản cần trả |
+
+**Lợi ích**
+
+- **Với Lan:** tiết kiệm thời gian, chia tiền chính xác hơn; theo dõi rõ ai đã hoàn tiền; giảm áp lực khi nhắc nợ.
+- **Với bạn bè:** thanh toán liền mạch, không cần lưu ảnh QR trong máy nên giảm nguy cơ lộ dữ liệu; chủ động quản lý các khoản cần trả, hạn chế bỏ sót và trả chậm.
 
 MoCare là trợ lý AI luôn có sẵn trong ví, hiểu tiếng Việt kể cả viết tắt, không dấu và giọng nói:
 
