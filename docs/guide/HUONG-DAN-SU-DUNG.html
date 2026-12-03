@@ -3,64 +3,46 @@
 <head>
 <meta charset="utf-8">
 <title>MoCare · Hướng dẫn sử dụng</title>
-<!-- Nguồn của docs/HUONG-DAN-SU-DUNG.pdf (3 trang A4). Sửa rồi chạy: node docs/guide/make-pdf.mjs -->
+<!-- Nguồn của docs/HUONG-DAN-SU-DUNG.pdf (BTC yêu cầu tối đa 1 trang A4). Sửa rồi chạy: node docs/guide/make-pdf.mjs -->
 <link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/inter/index.css">
 <style>
   @page { size: A4; margin: 0; }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Inter Variable", Inter, "Segoe UI", Arial, sans-serif; color: #1f1a1d; font-size: 9.6pt; line-height: 1.38; }
-  .page { width: 210mm; height: 297mm; padding: 11mm 13mm 9mm; display: flex; flex-direction: column; gap: 3.2mm; overflow: hidden; break-after: page; position: relative; }
-  .page:last-child { break-after: auto; }
-  header { display: flex; align-items: center; gap: 4mm; border-bottom: 2px solid #a50064; padding-bottom: 3mm; }
-  header .logo { width: 13mm; height: 13mm; display: block; }
-  h1 { font-size: 19pt; margin: 0; letter-spacing: -.3px; color: #4a1d3a; }
-  header p { margin: .6mm 0 0; color: #6b5d65; font-size: 9.4pt; }
-  .top { display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid #e6d7df; padding-bottom: 2mm; }
-  .top img { height: 7mm; }
-  .top span { font-size: 8.6pt; color: #8a7a84; }
-  h2 { font-size: 13pt; margin: 0 0 2mm; color: #a50064; display: flex; align-items: center; gap: 2.5mm; }
-  h2 .no { width: 7mm; height: 7mm; border-radius: 50%; background: #a50064; color: #fff; font-size: 10pt; display: grid; place-items: center; flex: none; }
-  h3 { font-size: 10.6pt; margin: 0 0 1.4mm; color: #4a1d3a; }
+  body { margin: 0; font-family: "Inter Variable", Inter, "Segoe UI", Arial, sans-serif; color: #1f1a1d; font-size: 8.7pt; line-height: 1.36; }
+  .page { width: 210mm; height: 297mm; padding: 10mm 11mm 8mm; display: flex; flex-direction: column; gap: 2.8mm; overflow: hidden; }
+  header { display: flex; align-items: center; gap: 3.5mm; border-bottom: 2px solid #a50064; padding-bottom: 2.4mm; }
+  header .logo { width: 12mm; height: 12mm; display: block; }
+  h1 { font-size: 17pt; margin: 0; letter-spacing: -.3px; color: #4a1d3a; }
+  header p { margin: .4mm 0 0; color: #6b5d65; font-size: 8.8pt; }
+  h2 { font-size: 10.6pt; margin: 0 0 1.4mm; color: #a50064; display: flex; align-items: center; gap: 2mm; }
+  h2 .no { width: 5.6mm; height: 5.6mm; border-radius: 50%; background: #a50064; color: #fff; font-size: 8.4pt; display: grid; place-items: center; flex: none; }
+  h3 { font-size: 8.8pt; margin: 1.6mm 0 .6mm; color: #4a1d3a; }
   p { margin: 0; }
-  ol, ul { margin: 0; padding-left: 5mm; }
-  li { margin: .45mm 0; }
-  .link { background: #fbeaf3; border: 1.5px solid #a50064; border-radius: 3mm; padding: 3mm 4mm; display: grid; grid-template-columns: auto 1fr; gap: 1mm 4mm; align-items: baseline; }
+  ol, ul { margin: 0; padding-left: 4.2mm; }
+  li { margin: .35mm 0; }
+  li::marker { color: #a50064; font-weight: 800; }
+  .link { background: #fbeaf3; border: 1.5px solid #a50064; border-radius: 2.6mm; padding: 2.4mm 3.6mm; display: grid; grid-template-columns: auto 1fr; gap: .8mm 4mm; align-items: baseline; }
   .link b { color: #a50064; }
-  .link .url { font-size: 12.5pt; font-weight: 800; word-break: break-all; }
-  .card { border: 1px solid #e6d7df; border-radius: 3mm; padding: 3mm 3.6mm; background: #fff; }
+  .link .url { font-size: 12pt; font-weight: 800; word-break: break-all; color: #1f1a1d; text-decoration: none; }
+  .card { border: 1px solid #e6d7df; border-radius: 2.6mm; padding: 2.6mm 3mm; background: #fff; }
   .soft { background: #fbf5f8; }
-  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 3.4mm; }
-  .feat b { display: block; color: #4a1d3a; font-size: 10.2pt; margin-bottom: .8mm; }
-  .feat span { color: #5b4f56; font-size: 9pt; }
-  .feat .n { color: #a50064; font-weight: 800; }
+  .start { display: grid; grid-template-columns: 1fr 74mm; gap: 3mm; align-items: center; }
+  .start img { width: 100%; border-radius: 1.6mm; border: 1px solid #e6d7df; display: block; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.6mm; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 2.6mm; }
+  .who { font-size: 7.8pt; color: #6b5d65; margin-bottom: .8mm; }
   q { quotes: "“" "”"; font-weight: 600; color: #4a1d3a; }
-  kbd { font-family: inherit; font-weight: 700; font-size: 9pt; border: 1px solid #cdb9c4; border-bottom-width: 2px; border-radius: 1.2mm; padding: 0 1.2mm; background: #fff; white-space: nowrap; }
-  .note { font-size: 8.8pt; color: #5b4f56; }
-  .shot { width: 100%; border-radius: 2mm; border: 1px solid #e6d7df; display: block; }
-  .legend { display: grid; grid-template-columns: 1fr; gap: 1.6mm; font-size: 9pt; color: #3d3438; }
-  .screen { display: grid; grid-template-columns: 112mm 1fr; gap: 4mm; align-items: center; }
-  .legend span b { display: inline-grid; place-items: center; width: 4.6mm; height: 4.6mm; border-radius: 50%; background: #4a1d3a; color: #fff; font-size: 7.5pt; margin-right: 1.5mm; }
-  .feature { display: grid; grid-template-columns: 1fr 64mm; gap: 4mm; align-items: start; }
-  .phones { display: flex; gap: 2.5mm; justify-content: flex-end; }
-  .phones figure { margin: 0; text-align: center; font-size: 8pt; color: #6b5d65; }
-  .phones img { width: 30.5mm; display: block; margin-bottom: 1mm; }
-  .steps li::marker { color: #a50064; font-weight: 800; }
-  .trace { display: flex; flex-wrap: wrap; gap: 1.4mm; margin-top: 1.6mm; }
-  .trace span { font-size: 8.2pt; border-radius: 99px; padding: .5mm 2.2mm; border: 1px solid #e0cdd7; color: #4a1d3a; background: #fff; }
+  kbd { font-family: inherit; font-weight: 700; font-size: 7.9pt; border: 1px solid #cdb9c4; border-bottom-width: 1.6px; border-radius: 1mm; padding: 0 .9mm; background: #fff; white-space: nowrap; }
+  .trace { display: flex; flex-wrap: wrap; gap: .9mm; margin-top: 1.6mm; }
+  .trace span { font-size: 7pt; border-radius: 99px; padding: .2mm 1.6mm; border: 1px solid #e0cdd7; color: #4a1d3a; background: #fff; }
   .trace span.ai { background: #a50064; color: #fff; border-color: #a50064; }
   .trace span.code { background: #eee9ec; border-color: #eee9ec; color: #3f3a42; }
-  .tip { border-left: 3px solid #a50064; padding: 1.6mm 3mm; background: #fbf5f8; font-size: 9pt; color: #3d3438; border-radius: 0 2mm 2mm 0; }
-  table { width: 100%; border-collapse: collapse; font-size: 9pt; }
-  th, td { text-align: left; padding: 1.5mm 2mm; border-bottom: 1px solid #eee2e8; vertical-align: top; }
-  th { color: #6b5d65; font-weight: 700; font-size: 8.4pt; text-transform: uppercase; letter-spacing: .3px; }
-  td b { color: #4a1d3a; }
-  footer { margin-top: auto; border-top: 1px solid #e6d7df; padding-top: 2mm; font-size: 8.4pt; color: #6b5d65; display: flex; justify-content: space-between; }
+  .note { font-size: 8.1pt; color: #5b4f56; }
+  .tip { border-left: 3px solid #a50064; padding: 1.4mm 2.6mm; background: #fbf5f8; font-size: 8.3pt; color: #3d3438; border-radius: 0 1.6mm 1.6mm 0; }
+  footer { margin-top: auto; border-top: 1px solid #e6d7df; padding-top: 1.6mm; font-size: 7.8pt; color: #6b5d65; display: flex; justify-content: space-between; }
 </style>
 </head>
 <body>
-
-<!-- ===== TRANG 1 ===== -->
 <div class="page">
   <header>
     <img class="logo" src="../brand/assets/mocare-app-icon.svg" alt="MoCare">
@@ -71,161 +53,96 @@
   </header>
 
   <div class="link">
-    <b>Link dùng thử</b><span class="url">https://movie-fifty-purposes-specifies.trycloudflare.com</span>
-    <b>Tài khoản</b><span><b style="color:inherit">Không cần đăng nhập.</b> Mở bằng Chrome hoặc Edge trên máy tính để dùng mic tốt nhất. Mỗi trình duyệt có một phiên dữ liệu riêng. Tất cả là dữ liệu và tiền giả.</span>
+    <b>Link dùng thử</b><a class="url" href="https://movie-fifty-purposes-specifies.trycloudflare.com">https://movie-fifty-purposes-specifies.trycloudflare.com</a>
+    <b>Tài khoản</b><span><b style="color:inherit">Không cần đăng nhập, không cần tài khoản.</b> Mở bằng Chrome hoặc Edge trên máy tính để dùng mic tốt nhất. Mỗi trình duyệt có một phiên dữ liệu riêng. Mọi dữ liệu và tiền đều là giả.</span>
   </div>
 
-  <section>
-    <h2>Ba tính năng chính</h2>
-    <div class="grid3">
-      <div class="card feat"><b><span class="n">①</span> Chuyển tiền QR trên màn hình</b><span>Nhắn một câu, MoCare tự tìm mã QR đang hiện, kiểm tra rồi chờ bạn xác nhận.</span></div>
-      <div class="card feat"><b><span class="n">②</span> Tự động tạo bill</b><span>Nói một câu, AI lập hóa đơn nhóm, mỗi người một mã QR riêng.</span></div>
-      <div class="card feat"><b><span class="n">③</span> AI quản lý thu chi</b><span>Hỏi “Tôi còn nợ ai?”, “Ai còn nợ tôi?”, trả lời từ chính dữ liệu ví.</span></div>
-    </div>
-  </section>
-
-  <section>
-    <h2>Màn hình dùng thử</h2>
-    <div class="screen"><img class="shot" src="../images/overview.png" alt="Trang dùng thử với hai điện thoại">
-    <div class="legend">
-      <span><b>1</b>Dòng <b style="all:unset;font-weight:700">Người dùng</b>: bấm tên để bật hoặc tắt điện thoại của người đó.</span>
-      <span><b>2</b>Mỗi điện thoại là một người dùng, chạy độc lập.</span>
-      <span><b>3</b>Nút tròn góc dưới mở <b style="all:unset;font-weight:700">MoCare</b>. Nhắn hoặc bấm mic để nói.</span>
-      <span><b>4</b><kbd>Cách dùng</kbd> mở bảng Dùng thử MoCare và Tiến trình kỹ thuật.</span>
-      <span><b>5</b><kbd>Dữ liệu người dùng</kbd>: thêm, sửa người dùng, nạp tiền.</span>
-      <span><b>6</b><kbd>Bắt đầu lại</kbd>: đưa dữ liệu demo về ban đầu.</span>
-    </div></div>
-  </section>
-
-  <section class="card soft">
-    <h2 style="margin-bottom:1.6mm">Bắt đầu trong 30 giây</h2>
-    <ol class="steps">
-      <li>Mở link. Ở dòng <b>Người dùng</b>, bấm <kbd>Mai</kbd> và <kbd>Lan</kbd> để bật hai điện thoại cạnh nhau.</li>
-      <li>Bấm <kbd>Cách dùng</kbd> ở đầu trang. Bảng bên phải có một nút cho mỗi tính năng, bấm vào là có sẵn kịch bản.</li>
-      <li>Làm theo dòng <b>Hướng dẫn thao tác</b> trong bảng. Mỗi bước bạn làm, bảng <b>Tiến trình kỹ thuật</b> hiện bước hệ thống vừa chạy.</li>
-      <li>Muốn làm lại, bấm vào tên tính năng lần nữa hoặc bấm <kbd>Bắt đầu lại</kbd>.</li>
-    </ol>
-  </section>
-
-  <div class="tip"><b>Nguyên tắc của MoCare:</b> AI hiểu câu nói, code kiểm tra số tiền và quyền, còn bạn luôn là người bấm xác nhận. Không có giao dịch hay bill nào được tạo khi bạn chưa bấm.</div>
-
-  <footer><span>MoCare · Hướng dẫn sử dụng</span><span>Trang 1/3</span></footer>
-</div>
-
-<!-- ===== TRANG 2 ===== -->
-<div class="page">
-  <div class="top"><img src="../brand/assets/mocare-horizontal.svg" alt="MoCare"><span>Hướng dẫn chi tiết từng tính năng</span></div>
-
-  <section class="feature">
+  <section class="card soft start">
     <div>
-      <h2><span class="no">1</span>Chuyển tiền QR trên màn hình</h2>
-      <p class="note" style="margin-bottom:2mm">Dùng khi mã QR đang hiện trên màn hình: hóa đơn điện nước, hoặc link bill bạn bè gửi.</p>
-      <h3>Các bước (máy Lan)</h3>
-      <ol class="steps">
-        <li>Trong bảng Dùng thử, bấm <kbd>Thử với Tiền điện nước</kbd>. Máy mở hóa đơn có mã QR 428.000 ₫ và khay MoCare.</li>
-        <li>Nhắn <q>Trả tiền QR trên màn hình</q> rồi gửi, hoặc bấm mic và nói.</li>
-        <li>MoCare quét màn hình và hiện mã vừa tìm thấy. Bấm vào mã để chọn.</li>
-        <li>Thẻ <b>Xác nhận chuyển khoản</b> hiện người nhận, phần đang trả, số tiền và nội dung. Kiểm tra lại.</li>
-        <li>Bấm <kbd>Xác nhận chuyển</kbd>. Biên lai hiện trong chat, số dư và bill cập nhật ngay. Bấm <kbd>Hủy</kbd> nếu muốn dừng.</li>
+      <h2>Bắt đầu trong 30 giây</h2>
+      <ol>
+        <li>Ở dòng <b>Người dùng</b>, bấm <kbd>Mai</kbd> và <kbd>Lan</kbd> để bật hai điện thoại cạnh nhau. Mỗi máy là một người.</li>
+        <li>Bấm <kbd>Cách dùng</kbd> ở đầu trang. Bảng bên phải có một nút cho mỗi tính năng, bấm vào là có sẵn kịch bản.</li>
+        <li>Làm theo dòng <b>Hướng dẫn thao tác</b>. Bảng <b>Tiến trình kỹ thuật</b> hiện từng bước hệ thống vừa chạy.</li>
+        <li>Nút tròn góc dưới mỗi máy mở <b>MoCare</b> để nhắn hoặc bấm mic nói bất kỳ lúc nào.</li>
+        <li>Làm lại: bấm tên tính năng lần nữa hoặc <kbd>Bắt đầu lại</kbd>. <kbd>Dữ liệu người dùng</kbd> để thêm người, nạp tiền.</li>
       </ol>
-      <h3 style="margin-top:2.4mm">Thử thêm</h3>
-      <ul>
-        <li>Trả phần của mình trong bill: mở <b>Tin nhắn</b>, bấm <kbd>Mở hóa đơn</kbd>, chọn phần của bạn rồi nhắn như trên. Có thể bấm <kbd>Ghi nợ</kbd> để trả sau.</li>
-        <li>Nhắn <q>Chuyển 200k theo QR</q> khi mã ghi 428k: MoCare báo số tiền không khớp và không tạo giao dịch.</li>
-      </ul>
-      <div class="trace"><span>Nhắn yêu cầu</span><span>Quét màn hình</span><span class="ai">AI hiểu câu</span><span class="code">Code kiểm tra</span><span>Bạn xác nhận</span><span class="code">Chuyển tiền</span></div>
     </div>
-    <div class="phones">
-      <figure><img src="../images/agent-qr-choice.png" alt="">Chọn mã</figure>
-      <figure><img src="../images/agent-transfer-confirm.png" alt="">Xác nhận</figure>
-    </div>
+    <img src="../images/overview.png" alt="Màn hình dùng thử với hai điện thoại">
   </section>
 
-  <section class="feature">
-    <div>
+  <div class="grid3">
+    <section class="card">
+      <h2><span class="no">1</span>Chuyển tiền QR</h2>
+      <div class="who">Máy Lan · mã QR đang hiện trên màn hình</div>
+      <ol>
+        <li>Bấm <kbd>Thử với Tiền điện nước</kbd>: máy mở hóa đơn có mã 428.000 ₫.</li>
+        <li>Nhắn <q>Trả tiền QR trên màn hình</q> hoặc bấm mic nói.</li>
+        <li>MoCare quét màn hình. Bấm vào mã vừa tìm thấy.</li>
+        <li>Kiểm tra thẻ: người nhận, phần đang trả, số tiền.</li>
+        <li>Bấm <kbd>Xác nhận chuyển</kbd>. Biên lai hiện trong chat.</li>
+      </ol>
+      <h3>Thử thêm</h3>
+      <ul>
+        <li><b>Tin nhắn</b> → <kbd>Mở hóa đơn</kbd> → chọn phần của mình để trả, hoặc <kbd>Ghi nợ</kbd>.</li>
+        <li><q>Chuyển 200k theo QR</q> khi mã ghi 428k: báo không khớp, không tạo giao dịch.</li>
+      </ul>
+      <div class="trace"><span>Nhắn</span><span>Quét</span><span class="ai">AI hiểu câu</span><span class="code">Code kiểm tra</span><span>Xác nhận</span><span class="code">Chuyển tiền</span></div>
+    </section>
+    <section class="card">
       <h2><span class="no">2</span>Tự động tạo bill</h2>
-      <p class="note" style="margin-bottom:2mm">Dùng khi bạn ứng tiền trước cho cả nhóm và muốn chia lại.</p>
-      <h3>Các bước (máy Mai)</h3>
-      <ol class="steps">
-        <li>Trong bảng Dùng thử, bấm <kbd>Thử tạo bill</kbd>. Máy Mai mở form <b>Tạo bill</b> ở chế độ giọng nói.</li>
-        <li>Bấm <kbd>Bấm mic</kbd> và nói <q>Ăn tối 360 nghìn, chia đều Mai, Lan và Hùng</q>, rồi bấm <kbd>Xong ghi âm</kbd>. Không dùng mic được thì bấm <kbd>Dùng câu mẫu</kbd> hoặc <kbd>Quay lại nhập tay</kbd>.</li>
-        <li>Bấm <kbd>Xem cách chia</kbd>. AI tách tên bill, tổng tiền, người trả; code chia mỗi người 120.000 ₫.</li>
-        <li>Kiểm tra bản nháp. Bấm <kbd>Sửa chi tiết</kbd> nếu cần, rồi bấm <kbd>Xác nhận tạo bill</kbd>.</li>
-        <li>Bấm <kbd>Sao chép link</kbd>. Mở <b>Tin nhắn</b>, chọn Lan, dán link và gửi. Trên máy Lan, bấm <kbd>Mở hóa đơn</kbd> để thấy phần và mã QR của Lan.</li>
+      <div class="who">Máy Mai · bạn ứng tiền cho cả nhóm</div>
+      <ol>
+        <li>Bấm <kbd>Thử tạo bill</kbd>: mở form ở chế độ giọng nói.</li>
+        <li><kbd>Bấm mic</kbd>, nói <q>Ăn tối 360 nghìn, chia đều Mai, Lan và Hùng</q>, rồi <kbd>Xong ghi âm</kbd>. Hoặc <kbd>Dùng câu mẫu</kbd>.</li>
+        <li><kbd>Xem cách chia</kbd>: AI tách tên, tổng, người trả; code chia mỗi người 120.000 ₫.</li>
+        <li>Kiểm tra bản nháp, bấm <kbd>Xác nhận tạo bill</kbd>.</li>
+        <li><kbd>Sao chép link</kbd>, mở <b>Tin nhắn</b>, gửi cho Lan.</li>
       </ol>
-      <h3 style="margin-top:2.4mm">Thử thêm</h3>
+      <h3>Thử thêm</h3>
       <ul>
-        <li>Nhắn trong khay MoCare: <q>Tạo bill ăn tối 360k chia đều tôi, Lan và Hùng</q>.</li>
-        <li><q>Lan 120k, Hùng 180k, còn lại của tôi</q> hoặc <q>Nguyên trả, không có tôi</q>.</li>
-        <li>Người đã <kbd>Ghi nợ</kbd> có nút <kbd>Nhắc trả</kbd> trong chi tiết bill của Mai.</li>
+        <li><q>Lan 120k, Hùng 180k, còn lại của tôi</q> · <q>Nguyên trả, không có tôi</q>.</li>
+        <li>Người đã ghi nợ có nút <kbd>Nhắc trả</kbd> trong bill.</li>
       </ul>
-      <div class="trace"><span>Nhận câu nói</span><span class="ai">AI trích xuất</span><span class="code">Code chia tiền</span><span>Bạn xác nhận</span><span class="code">Lưu bill</span><span class="code">Gửi link</span></div>
-    </div>
-    <div class="phones">
-      <figure><img src="../images/agent-bill-draft.png" alt="">Bản nháp</figure>
-      <figure><img src="../images/bill-share.png" alt="">QR từng người</figure>
-    </div>
-  </section>
-
-  <footer><span>MoCare · Hướng dẫn sử dụng</span><span>Trang 2/3</span></footer>
-</div>
-
-<!-- ===== TRANG 3 ===== -->
-<div class="page">
-  <div class="top"><img src="../brand/assets/mocare-horizontal.svg" alt="MoCare"><span>Hướng dẫn chi tiết từng tính năng</span></div>
-
-  <section class="feature">
-    <div>
-      <h2><span class="no">3</span>AI quản lý các khoản thu chi</h2>
-      <p class="note" style="margin-bottom:2mm">Hỏi bằng tiếng Việt tự nhiên, kể cả viết tắt hay không dấu. MoCare chỉ đọc dữ liệu của người đang dùng máy.</p>
-      <h3>Các bước</h3>
-      <ol class="steps">
-        <li>Trong bảng Dùng thử, bấm tính năng <b>AI quản lý các khoản thu chi</b>.</li>
-        <li>Bấm câu có sẵn <kbd>Tôi còn nợ ai?</kbd> hoặc <kbd>Ai còn nợ tôi?</kbd>. Chưa bật máy nào thì app dùng máy Lan, người có khoản Taxi mẫu.</li>
-        <li>Đọc câu trả lời. Bấm <kbd>Xem số liệu từ app</kbd> để đối chiếu với dữ liệu gốc.</li>
-        <li>Hỏi tiếp trong khay MoCare, ví dụ các câu bên dưới.</li>
+      <div class="trace"><span>Câu nói</span><span class="ai">AI trích xuất</span><span class="code">Code chia tiền</span><span>Xác nhận</span><span class="code">Lưu bill</span><span class="code">Gửi link</span></div>
+    </section>
+    <section class="card">
+      <h2><span class="no">3</span>AI quản lý thu chi</h2>
+      <div class="who">Máy nào cũng được · chỉ đọc dữ liệu của máy đó</div>
+      <ol>
+        <li>Bấm tính năng <b>AI quản lý các khoản thu chi</b>.</li>
+        <li>Bấm <kbd>Tôi còn nợ ai?</kbd> hoặc <kbd>Ai còn nợ tôi?</kbd>.</li>
+        <li>Đọc câu trả lời, bấm <kbd>Xem số liệu từ app</kbd> để đối chiếu dữ liệu gốc.</li>
+        <li>Hỏi tiếp trong khay MoCare bằng câu tự nhiên, kể cả không dấu.</li>
       </ol>
-      <h3 style="margin-top:2.4mm">Câu hỏi nên thử</h3>
+      <h3>Thử thêm</h3>
       <ul>
         <li><q>So sánh khoản cần trả tháng 11 với tháng 12</q></li>
-        <li><q>Những người nợ tôi nhắn gì cho tôi?</q> · <q>Số dư của tôi bao nhiêu?</q></li>
-        <li><q>Số dư của Mai là bao nhiêu?</q> trên máy Lan: MoCare dừng ở bước xét quyền, không đọc dữ liệu của Mai.</li>
+        <li><q>Những người nợ tôi nhắn gì?</q></li>
+        <li><q>Số dư của Mai là bao nhiêu?</q> trên máy Lan: dừng ở bước xét quyền.</li>
       </ul>
-      <div class="trace"><span>Nhận câu hỏi</span><span class="code">Xét quyền</span><span class="ai">AI hiểu câu hỏi</span><span class="code">Gọi tool</span><span class="code">Nhận dữ liệu</span><span class="code">Kiểm chứng</span></div>
-    </div>
-    <div class="phones">
-      <figure><img src="../images/agent-wallet-answer.png" alt="">Câu trả lời</figure>
-    </div>
-  </section>
+      <div class="trace"><span>Câu hỏi</span><span class="code">Xét quyền</span><span class="ai">AI chọn tool</span><span class="code">Đọc dữ liệu</span><span class="code">Tính tổng</span><span class="code">Kiểm chứng</span></div>
+    </section>
+  </div>
 
-  <section class="card">
-    <h3>Đọc bảng Tiến trình kỹ thuật</h3>
-    <p class="note">Mỗi bước có nhãn nguồn: <b>UI</b> là thao tác của bạn, <b>AI</b> là bước Groq xử lý, <b>Dịch vụ</b> là code của backend. Dòng nhỏ dưới mỗi bước là kết quả thật hệ thống vừa trả về. Bước hiện <b>Dừng</b> nghĩa là MoCare đã chặn ở đó và không làm các bước sau.</p>
-  </section>
+  <div class="grid2">
+    <section class="card">
+      <h2>Đọc bảng Tiến trình kỹ thuật</h2>
+      <p class="note">Mỗi bước có nhãn nguồn: <b>UI</b> là thao tác của bạn, <b>AI</b> là bước Groq xử lý (tô hồng ở trên), <b>Dịch vụ</b> là code backend. Dòng nhỏ dưới bước là kết quả thật hệ thống trả về. Bước hiện <b>Dừng</b> nghĩa là MoCare đã chặn ở đó và không làm tiếp.</p>
+    </section>
+    <section class="card">
+      <h2>Lưu ý</h2>
+      <ul class="note">
+        <li><b>Mic:</b> cho phép micro ở cạnh thanh địa chỉ. Chữ chỉ điền vào ô nhập, không tự gửi.</li>
+        <li><b>Chậm hoặc hết lượt Groq:</b> nhắn cách nhau vài giây. App tự chuyển sang bộ luật, dòng nhỏ ghi <b>Bộ luật</b>.</li>
+        <li>Câu nhắn được gửi cho Groq, nên đừng nhập thông tin thật.</li>
+      </ul>
+    </section>
+  </div>
 
-  <section>
-    <h3>Các tính năng khác trong điện thoại demo</h3>
-    <table>
-      <tr><th style="width:28%">Ở đâu</th><th>Làm được gì</th></tr>
-      <tr><td><b>App MoCare</b> (ví)</td><td>Xem số dư. <kbd>Chuyển tiền</kbd> tay hoặc bằng ảnh QR, <kbd>Nhận tiền</kbd> tạo VietQR của bạn, <kbd>Nạp tiền</kbd> mô phỏng, <kbd>Lịch sử</kbd> giao dịch.</td></tr>
-      <tr><td><b>Tin nhắn</b></td><td>Nhắn giữa các người dùng, gửi link bill. Người nhận bấm <kbd>Mở hóa đơn</kbd>.</td></tr>
-      <tr><td><b>Thông báo</b></td><td>Báo khi có người gửi bạn hóa đơn hoặc nhắc bạn trả tiền. Bấm vào để mở bill.</td></tr>
-      <tr><td><kbd>Dữ liệu người dùng</kbd></td><td>Thêm, sửa, xóa người dùng, đổi số dư, kéo ảnh QR vào để lấy ngân hàng và số tài khoản. Bấm <kbd>Mở máy</kbd> để dùng máy của người đó.</td></tr>
-    </table>
-  </section>
+  <div class="tip"><b>Không có giao dịch hay bill nào được tạo khi bạn chưa bấm xác nhận.</b> AI hiểu câu nói, code kiểm tra số tiền và quyền, còn bạn là người quyết định. Tiền là mô phỏng, không liên kết ngân hàng thật.</div>
 
-  <section>
-    <h3>Lưu ý và xử lý sự cố</h3>
-    <table>
-      <tr><td style="width:28%"><b>Mic không nghe</b></td><td>Cho phép trình duyệt dùng micro ở biểu tượng cạnh thanh địa chỉ. Trên Chrome, Edge chữ hiện ngay khi nói; trình duyệt khác chữ hiện sau khi bấm <kbd>Xong ghi âm</kbd>. Chữ chỉ điền vào ô nhập, không tự gửi.</td></tr>
-      <tr><td><b>Trả lời chậm</b></td><td>Groq gói miễn phí giới hạn lượt mỗi phút. Hãy nhắn cách nhau vài giây. Nếu hết lượt, app tự chuyển sang bộ luật có sẵn; dòng nhỏ dưới câu trả lời ghi <b>Bộ luật</b> thay vì <b>Groq</b>.</td></tr>
-      <tr><td><b>Dữ liệu rối</b></td><td>Bấm <kbd>Bắt đầu lại</kbd> để về dữ liệu mẫu. Người dùng và số tiền đã nạp vẫn được giữ.</td></tr>
-      <tr><td><b>Dữ liệu và tiền</b></td><td>Tất cả là giả, không liên kết ngân hàng thật. Câu nhắn được gửi cho Groq, nên đừng nhập thông tin thật.</td></tr>
-    </table>
-  </section>
-
-  <footer><span>Mã nguồn và tài liệu: README.md trong tệp nộp</span><span>Trang 3/3</span></footer>
+  <footer><span>Mã nguồn và tài liệu: README.md trong tệp nộp</span><span>MoCare · MoMo Tech Contest 2026</span></footer>
 </div>
-
 </body>
 </html>
