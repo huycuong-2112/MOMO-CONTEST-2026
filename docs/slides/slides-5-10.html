@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>MoCare · Slide 5–10</title>
+<!-- Nguồn của docs/slides/slide-*.png và MOCARE-SLIDES-5-10.pdf. Tạo lại: node docs/slides/render.mjs -->
+<link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/inter/index.css">
+<style>
+  :root {
+    --bg: #FCF7F9; --plum: #4A1D3A; --mag: #A8336F; --ink: #2B1F27; --gray: #5E5560;
+    --panel: #F3E5ED; --dark: #4E1F3D; --line: #E8D6E0; --pink: #F6DCE8;
+    --edge: 106px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #ccc; font-family: "Inter Variable", Inter, sans-serif; color: var(--ink); }
+  .slide { width: 1920px; height: 1080px; position: relative; overflow: hidden; background: var(--bg); margin: 0 auto 40px; }
+  .logo { position: absolute; left: var(--edge); top: 80px; height: 58px; }
+  .event { position: absolute; right: var(--edge); top: 92px; font-size: 26px; font-weight: 600; color: #6A4A5E; }
+  .eyebrow { display: inline-block; font-size: 17px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase;
+    color: var(--mag); background: var(--pink); border-radius: 99px; padding: 8px 18px; }
+  h1 { font-size: 62px; line-height: 1.08; font-weight: 750; letter-spacing: -1.6px; color: var(--plum); margin-top: 18px; }
+  h1 em { font-style: normal; color: var(--mag); }
+  .lead { font-size: 25px; line-height: 1.42; color: var(--gray); margin-top: 18px; }
+  .abs { position: absolute; }
+  .panel { position: absolute; background: var(--panel); }
+  .dark { position: absolute; background: var(--dark); color: #fff; }
+  .phones { display: flex; justify-content: center; align-items: flex-end; gap: 34px; height: 100%; padding-bottom: 58px; }
+  .phones figure { display: flex; flex-direction: column; align-items: center; gap: 22px; }
+  .phones img { width: 252px; display: block; }
+  .phones figure.mid img { width: 290px; }
+  .phones figcaption { font-size: 27px; font-weight: 650; color: var(--plum); text-align: center; }
+  .phones figure.mid figcaption { color: var(--mag); }
+  .who { font-size: 15px; font-weight: 700; letter-spacing: .4px; border-radius: 99px; padding: 5px 12px; white-space: nowrap; }
+  .who.user { color: var(--plum); background: #fff; border: 1.5px solid #CDB3C2; }
+  .who.ai { color: #fff; background: var(--mag); }
+  .who.code { color: #3F3A42; background: #E7E2E6; }
+  .who.web { color: #6A4A5E; background: #F1E8EC; border: 1.5px dashed #CDB3C2; }
+  .footnote { position: absolute; left: var(--edge); bottom: 70px; font-size: 21px; color: var(--gray); }
+  .footnote b { color: var(--plum); }
+
+  /* luồng từng bước */
+  .flow { list-style: none; margin-top: 28px; display: grid; gap: 10px; }
+  .flow li { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 18px; background: #fff;
+    border: 1px solid var(--line); border-radius: 14px; padding: 10px 18px 10px 12px; }
+  .flow .n { width: 40px; height: 40px; border-radius: 50%; background: var(--plum); color: #fff; font-weight: 700; font-size: 19px; display: grid; place-items: center; }
+  .flow b { font-size: 22px; color: var(--plum); display: block; }
+  .flow small { font-size: 18px; color: var(--gray); display: block; margin-top: 2px; }
+  .flow li.key { border: 2px solid var(--mag); background: #FFF6FA; }
+  .flow li.key .n { background: var(--mag); }
+
+  /* slide 6 */
+  .bubble { margin-top: 26px; display: flex; align-items: center; gap: 16px; background: var(--mag); color: #fff; border-radius: 22px 22px 22px 6px;
+    padding: 16px 22px; font-size: 25px; font-weight: 600; width: fit-content; }
+  .bubble svg { flex: none; }
+  .arrow { font-size: 26px; color: #C493AD; margin: 6px 0 6px 28px; font-weight: 700; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px 22px; }
+  .card .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .card .head b { font-size: 21px; color: var(--plum); }
+  .kv { display: grid; grid-template-columns: 150px 1fr; row-gap: 6px; font-size: 20px; }
+  .kv span { color: var(--gray); } .kv strong { color: var(--ink); font-weight: 650; }
+  .split { display: flex; gap: 12px; align-items: center; font-size: 20px; }
+  .split .p { background: #F7EFF3; border-radius: 10px; padding: 8px 12px; } .split .p b { color: var(--plum); }
+  .split .eq { font-weight: 750; color: var(--mag); }
+  .after { display: flex; gap: 10px; align-items: center; margin-top: 16px; font-size: 19px; color: var(--plum); font-weight: 650; }
+  .after span.s { background: #fff; border: 1px solid var(--line); border-radius: 99px; padding: 8px 14px; }
+  .after i { font-style: normal; color: #C493AD; }
+
+  /* slide 7 */
+  .chips { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; width: 740px; }
+  .chips span { background: var(--mag); color: #fff; font-size: 22px; font-weight: 600; border-radius: 99px; padding: 11px 20px; }
+  .chips span.alt { background: #fff; color: var(--plum); border: 1.5px solid #D9BFCD; }
+  .points { margin-top: 52px; display: grid; gap: 34px; }
+  .points div { position: relative; padding-left: 28px; }
+  .points div::before { content: ""; position: absolute; left: 0; top: 12px; width: 12px; height: 12px; background: var(--mag); }
+  .points b { font-size: 28px; color: var(--plum); display: block; }
+  .points span { font-size: 22px; color: var(--gray); display: block; margin-top: 4px; }
+  .timeline { list-style: none; position: relative; }
+  .timeline::before { content: ""; position: absolute; left: 7px; top: 14px; bottom: 14px; width: 2px; background: rgba(255,255,255,.28); }
+  .timeline li { position: relative; padding-left: 36px; margin-bottom: 20px; }
+  .timeline li::before { content: ""; position: absolute; left: 0; top: 9px; width: 16px; height: 16px; border-radius: 50%; background: #F2A5C8; box-shadow: 0 0 0 4px rgba(242,165,200,.22); }
+  .timeline .t { display: flex; align-items: center; gap: 12px; }
+  .timeline b { font-size: 25px; }
+  .timeline small { font-size: 19px; color: #E9D3DF; display: block; margin-top: 3px; line-height: 1.35; }
+  .timeline .who { font-size: 13px; padding: 3px 10px; }
+  .timeline .who.user { background: transparent; color: #fff; border-color: rgba(255,255,255,.5); }
+  .timeline .who.code { background: rgba(255,255,255,.16); color: #fff; }
+  .timeline .who.ai { background: #F2A5C8; color: var(--dark); }
+
+  /* slide 8 */
+  .lanes { position: absolute; left: var(--edge); right: var(--edge); top: 352px; height: 392px; display: grid; grid-template-columns: 400px 64px 1fr 64px 400px; }
+  .lane { border: 2px dashed #D4BCC9; border-radius: 18px; padding: 40px 18px 18px; position: relative; display: grid; gap: 12px; align-content: start; }
+  .lane > label { position: absolute; top: -14px; left: 20px; background: var(--bg); padding: 0 10px; font-size: 17px; font-weight: 750; letter-spacing: 1.2px; color: #6A4A5E; text-transform: uppercase; }
+  .lane.server { grid-template-columns: 1fr 1fr; }
+  .box { background: #fff; border: 1.5px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+  .box.ai { background: #FCEAF2; border-color: #E7A9C6; }
+  .box.data { background: #EEF3FB; border-color: #B8CBE8; }
+  .box .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .box b { font-size: 22px; color: var(--plum); }
+  .box small { display: block; font-size: 18px; color: var(--gray); margin-top: 4px; line-height: 1.3; }
+  .box .who { font-size: 12.5px; padding: 3px 9px; }
+  .link { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #B07A97; }
+  .link span { font-size: 34px; font-weight: 700; line-height: 1; }
+  .link small { font-size: 13.5px; font-weight: 650; text-align: center; color: #8E6A7E; line-height: 1.25; }
+  .stack-title { position: absolute; left: var(--edge); top: 786px; font-size: 22px; font-weight: 700; color: var(--plum); }
+  .stack-title span { font-weight: 500; color: var(--gray); font-size: 19px; margin-left: 10px; }
+  .stack { position: absolute; left: var(--edge); right: var(--edge); top: 830px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
+  .stack .col { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px; }
+  .stack h3 { font-size: 15px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--mag); margin-bottom: 8px; }
+  .stack p { font-size: 20px; line-height: 1.5; color: var(--ink); }
+  .stack p em { font-style: normal; color: var(--gray); }
+
+  /* slide 9 */
+  .cols { position: absolute; left: var(--edge); right: var(--edge); top: 352px; bottom: 70px; display: grid; grid-template-columns: 1fr 1fr 1.08fr; gap: 24px; }
+  .col9 { border-radius: 20px; padding: 30px 30px; }
+  .col9.in { background: #fff; border: 1px solid var(--line); }
+  .col9.out { background: var(--panel); }
+  .col9.val { background: var(--dark); color: #fff; }
+  .col9 .tag { display: inline-block; font-size: 18px; font-weight: 750; letter-spacing: 1.4px; text-transform: uppercase; border-radius: 99px; padding: 9px 20px; margin-bottom: 18px; }
+  .col9.in .tag { background: var(--plum); color: #fff; }
+  .col9.out .tag { background: #fff; color: var(--mag); border: 2px solid var(--mag); }
+  .col9.val .tag { background: #F2A5C8; color: var(--dark); }
+  .col9 ol { list-style: none; display: grid; gap: 22px; }
+  .col9 li { display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start; }
+  .col9 li .k { width: 32px; height: 32px; border-radius: 50%; font-size: 15px; font-weight: 750; display: grid; place-items: center; margin-top: 1px; }
+  .col9.in li .k { background: var(--plum); color: #fff; }
+  .col9.out li .k { background: #fff; color: var(--mag); border: 2px solid var(--mag); }
+  .col9.val li .k { background: #F2A5C8; color: var(--dark); }
+  .col9 li b { font-size: 23px; display: block; color: var(--plum); }
+  .col9.val li b { color: #fff; }
+  .col9 li span { font-size: 19px; color: var(--gray); display: block; margin-top: 3px; line-height: 1.35; }
+  .col9.val li span { color: #E9D3DF; }
+  .col9 .next { margin-top: 26px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.25); font-size: 19.5px; color: #F6D8E6; line-height: 1.4; }
+  .col9 .next b { color: #fff; }
+  /* slide 10 */
+  .cmp { position: absolute; left: var(--edge); top: 352px; width: 1060px; display: grid; grid-template-columns: 252px 1fr 1fr; gap: 0; }
+  .cmp .h { font-size: 17px; font-weight: 750; letter-spacing: 1.2px; text-transform: uppercase; padding: 0 22px 14px; color: #6A4A5E; }
+  .cmp .h.new { color: var(--mag); }
+  .cmp .task { padding: 24px 0; border-top: 1px solid var(--line); }
+  .cmp .task b { font-size: 27px; color: var(--plum); display: block; line-height: 1.2; }
+  .cmp .task span { font-size: 18px; color: var(--gray); display: block; margin-top: 6px; }
+  .cmp .old, .cmp .now { padding: 24px 24px; border-top: 1px solid var(--line); font-size: 21px; line-height: 1.45; }
+  .cmp .old { color: var(--gray); }
+  .cmp .now { background: #fff; color: var(--ink); border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+  .cmp .now.first { border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; }
+  .cmp .now.last { border-bottom: 1px solid var(--line); border-radius: 0 0 16px 16px; }
+  .cmp .pill { display: inline-block; margin-top: 12px; font-size: 16px; font-weight: 750; border-radius: 99px; padding: 6px 14px; }
+  .cmp .old .pill { background: #EFE6EA; color: #6A4A5E; }
+  .cmp .now .pill { background: var(--mag); color: #fff; }
+  .who-list { display: grid; gap: 30px; margin-top: 34px; }
+  .who-list div b { font-size: 26px; display: block; }
+  .who-list div span { font-size: 20px; color: #E9D3DF; display: block; margin-top: 6px; line-height: 1.45; }
+  .who-list div .lab { display: inline-block; font-size: 14px; font-weight: 750; letter-spacing: 1.2px; text-transform: uppercase; color: var(--dark); background: #F2A5C8; border-radius: 99px; padding: 4px 12px; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+
+<!-- SLIDE 5 · On-screen QR scanning -->
+<section class="slide" id="slide-5">
+  <img class="logo" src="../brand/assets/mocare-horizontal.svg" alt="MoCare">
+  <div class="event">MoMo Tech Contest 2026</div>
+  <div class="abs" style="left:106px; top:182px; width:780px">
+    <span class="eyebrow">01 · On-screen QR scanning</span>
+    <h1>Quét QR trên màn hình.<br><em>Tự chuẩn bị giao dịch.</em></h1>
+    <p class="lead">Chỉ cần nhắn một câu. MoCare tự tìm mã đang hiện, tự điền và kiểm tra, rồi chờ bạn bấm xác nhận.</p>
+    <ol class="flow">
+      <li><span class="n">1</span><div><b>Nhắn yêu cầu</b><small>“Trả tiền QR trên màn hình”, gõ hoặc nói</small></div><span class="who user">Bạn</span></li>
+      <li class="key"><span class="n">2</span><div><b>Tự quét màn hình</b><small>Đọc mã ngay trong máy, ảnh không gửi đi đâu</small></div><span class="who web">Trình duyệt</span></li>
+      <li><span class="n">3</span><div><b>AI hiểu câu</b><small>Có phải lệnh chuyển tiền? Bạn nói số tiền nào?</small></div><span class="who ai">AI</span></li>
+      <li class="key"><span class="n">4</span><div><b>Tự kiểm tra, điền sẵn thẻ</b><small>Số tiền khớp QR, người nhận đã khai báo, đủ số dư</small></div><span class="who code">Code</span></li>
+      <li><span class="n">5</span><div><b>Bạn xác nhận</b><small>Thẻ ghi rõ người nhận, phần đang trả, số tiền</small></div><span class="who user">Bạn</span></li>
+      <li><span class="n">6</span><div><b>Chuyển tiền, có biên lai</b><small>Bill và số dư cập nhật, gửi lại không trừ hai lần</small></div><span class="who code">Code</span></li>
+    </ol>
+  </div>
+  <div class="panel" style="left:930px; top:182px; width:884px; height:812px">
+    <div class="phones">
+      <figure><img src="../images/agent-qr-choice.png" alt=""><figcaption>Tự quét mã</figcaption></figure>
+      <figure class="mid"><img src="../images/agent-transfer-confirm.png" alt=""><figcaption>Tự điền thẻ chuyển</figcaption></figure>
+      <figure><img src="../images/agent-transfer-done.png" alt=""><figcaption>Biên lai trong chat</figcaption></figure>
+    </div>
+  </div>
+  <div class="footnote"><b>Cách cũ:</b> chụp màn hình → lưu album → mở app ngân hàng → chọn ảnh → nhập lại số tiền.</div>
+</section>
+
+<!-- SLIDE 6 · Automated Create Bill -->
+<section class="slide" id="slide-6">
+  <img class="logo" src="../brand/assets/mocare-horizontal.svg" alt="MoCare">
+  <div class="event">MoMo Tech Contest 2026</div>
+  <div class="abs" style="left:106px; top:182px; width:790px">
+    <span class="eyebrow">02 · Automated Create Bill</span>
+    <h1>Nói một câu.<br><em>AI lập hóa đơn nhóm.</em></h1>
+    <div class="bubble">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      “Ăn tối 360k, chia đều tôi, Lan và Hùng”
+    </div>
+    <div class="arrow">↓</div>
+    <div class="card">
+      <div class="head"><b>AI trích xuất thành dữ liệu</b><span class="who ai">AI · JSON strict</span></div>
+      <div class="kv">
+        <span>Tên bill</span><strong>Ăn tối</strong>
+        <span>Tổng tiền</span><strong>360.000 ₫</strong>
+        <span>Người trả</span><strong>Mai (bạn), Lan, Hùng · chia đều</strong>
+      </div>
+    </div>
+    <div class="arrow">↓</div>
+    <div class="card">
+      <div class="head"><b>Code chia tiền, ghi vào bản nháp</b><span class="who code">Code</span></div>
+      <div class="split">
+        <span class="p">Mai <b>120.000</b></span><span class="p">Lan <b>120.000</b></span><span class="p">Hùng <b>120.000</b></span>
+        <span class="eq">= 360.000 ₫ ✓</span>
+      </div>
+    </div>
+    <div class="after">
+      <span class="s">Bạn xác nhận</span><i>→</i><span class="s">Lưu bill, mỗi người một VietQR</span><i>→</i><span class="s">Gửi link</span>
+    </div>
+  </div>
+  <div class="panel" style="left:930px; top:182px; width:884px; height:812px">
+    <div class="phones">
+      <figure><img src="../images/agent-bill-draft.png" alt=""><figcaption>Chờ bạn duyệt</figcaption></figure>
+      <figure class="mid"><img src="../images/message-bill-link.png" alt=""><figcaption>Gửi link qua tin nhắn</figcaption></figure>
+      <figure><img src="../images/bill-share.png" alt=""><figcaption>QR từng người</figcaption></figure>
+    </div>
+  </div>
+  <div class="footnote"><b>Hiểu cả:</b> “Lan 120k, Hùng 180k, còn lại của tôi” · “Nguyên trả, không có tôi”. AI không bao giờ tự lưu bill.</div>
+</section>
+
+<!-- SLIDE 7 · AI debt management -->
+<section class="slide" id="slide-7">
+  <img class="logo" src="../brand/assets/mocare-horizontal.svg" alt="MoCare">
+  <div class="event">MoMo Tech Contest 2026</div>
+  <div class="abs" style="left:106px; top:182px; width:740px">
+    <span class="eyebrow">03 · AI assistant for debts</span>
+    <h1>Hỏi một câu.<br><em>Biết ngay ai còn nợ.</em></h1>
+    <div class="chips">
+      <span>Tôi còn nợ ai?</span><span>Ai còn nợ tôi?</span>
+      <span class="alt">So sánh tháng 11 với tháng 12</span><span class="alt">Người nợ tôi nhắn gì?</span>
+    </div>
+    <div class="points">
+      <div><b>Chỉ dữ liệu của bạn</b><span>Tài khoản lấy từ máy đang dùng. AI không có cách chọn tài khoản khác.</span></div>
+      <div><b>Con số do code tính</b><span>Tổng, chênh lệch, mốc “tháng trước” đều do code xử lý. AI chỉ diễn đạt.</span></div>
+      <div><b>Câu trả lời được kiểm chứng</b><span>Số tiền, tên, ngày không có trong dữ liệu thì câu của AI bị thay.</span></div>
+    </div>
+  </div>
+  <div class="dark" style="left:930px; top:182px; width:884px; height:812px; padding:40px 44px">
+    <div style="font-size:42px; font-weight:750; letter-spacing:-.6px">Bên dưới một câu trả lời</div>
+    <div style="display:flex; gap:36px; margin-top:30px">
+      <img src="../images/agent-wallet-answer.png" alt="" style="width:236px; height:auto; align-self:flex-start">
+      <ol class="timeline" style="flex:1">
+        <li><div class="t"><b>Nhận câu hỏi</b><span class="who user">Bạn</span></div><small>Gõ, nói hoặc bấm câu có sẵn</small></li>
+        <li><div class="t"><b>Xét quyền</b><span class="who code">Code</span></div><small>Token của máy này quyết định đọc dữ liệu ai</small></li>
+        <li><div class="t"><b>AI hiểu câu hỏi</b><span class="who ai">AI</span></div><small>Chọn tool cần gọi (tool calling)</small></li>
+        <li><div class="t"><b>Gọi tool get_data</b><span class="who code">Code</span></div><small>Chỉ đọc. “Tháng trước” đổi thành ngày cụ thể</small></li>
+        <li><div class="t"><b>Nhận dữ liệu</b><span class="who code">Code</span></div><small>Code tính tổng cần thu, cần trả</small></li>
+        <li><div class="t"><b>Kiểm chứng</b><span class="who code">Code</span></div><small>Đối chiếu từng con số rồi mới hiện</small></li>
+      </ol>
+    </div>
+    <div style="position:absolute; left:46px; right:46px; bottom:42px; border-top:1px solid rgba(255,255,255,.25); padding-top:20px; font-size:24px; font-weight:650; line-height:1.4">
+      Hỏi số dư của người khác → MoCare dừng ngay ở bước Xét quyền, không đọc dữ liệu nào.
+    </div>
+  </div>
+</section>
+
+<!-- SLIDE 8 · Technical diagram + Tech used -->
+<section class="slide" id="slide-8">
+  <img class="logo" src="../brand/assets/mocare-horizontal.svg" alt="MoCare">
+  <div class="event">MoMo Tech Contest 2026</div>
+  <div class="abs" style="left:106px; top:182px; width:1700px">
+    <span class="eyebrow">Technical diagram + Tech used</span>
+    <h1>AI hiểu ý. <em>Code quyết định. Bạn xác nhận.</em></h1>
+  </div>
+  <div class="lanes">
+    <div class="lane">
+      <label>Trình duyệt</label>
+      <div class="box"><div class="row"><b>Giao diện React</b><span class="who user">Bạn</span></div><small>Nhiều điện thoại demo, mỗi máy một người</small></div>
+      <div class="box"><div class="row"><b>Đọc QR · jsQR</b><span class="who code">Code</span></div><small>Đọc mã đang hiện, ảnh không rời máy</small></div>
+      <div class="box"><div class="row"><b>Giọng nói</b><span class="who web">Trình duyệt</span></div><small>Web Speech trên Chrome, Edge</small></div>
+    </div>
+    <div class="link"><span>⇄</span><small>JSON,<br>nội dung mã</small></div>
+    <div class="lane server">
+      <label>Máy chủ MoCare · FastAPI</label>
+      <div class="box"><div class="row"><b>REST API</b><span class="who code">Code</span></div><small>Token phiên xác định tài khoản từng máy</small></div>
+      <div class="box ai"><div class="row"><b>Agent điều phối</b><span class="who ai">AI</span></div><small>Tool calling, tối đa 3 lượt, giới hạn 12 giây</small></div>
+      <div class="box"><div class="row"><b>Nghiệp vụ</b><span class="who code">Code</span></div><small>Bill, ghi nợ, kiểm tra QR, giao dịch 2 bước</small></div>
+      <div class="box"><div class="row"><b>Kiểm tra câu trả lời</b><span class="who code">Code</span></div><small>Chặn số tiền, tên, ngày không có thật</small></div>
+      <div class="box data"><div class="row"><b>SQLite</b><span class="who code">Dữ liệu</span></div><small>WAL, 11 migration, tách theo phiên</small></div>
+      <div class="box"><div class="row"><b>Bộ luật tiếng Việt</b><span class="who code">Dự phòng</span></div><small>Groq lỗi hoặc hết lượt vẫn trả lời được</small></div>
+    </div>
+    <div class="link"><span>⇄</span><small>câu nhắn,<br>dữ liệu liên quan</small></div>
+    <div class="lane">
+      <label>Dịch vụ AI · Groq</label>
+      <div class="box ai"><div class="row"><b>gpt-oss-120b</b><span class="who ai">AI</span></div><small>Hiểu ý định, tách bill, chọn tool. JSON strict</small></div>
+      <div class="box ai"><div class="row"><b>whisper-large-v3-turbo</b><span class="who ai">AI</span></div><small>Giọng nói tiếng Việt thành chữ</small></div>
+      <div class="box" style="background:transparent; border-style:dashed"><small style="margin:0">Không gửi token, khóa API, ảnh màn hình hay nội dung QR ra ngoài.</small></div>
+    </div>
+  </div>
+  <div class="stack-title">Tài nguyên sử dụng <span>mã nguồn mở và gói miễn phí</span></div>
+  <div class="stack">
+    <div class="col"><h3>Frontend</h3><p>React 19 · TypeScript<br>Vite · jsQR · qrcode<br><em>font Inter</em></p></div>
+    <div class="col"><h3>Backend</h3><p>Python 3.12 · FastAPI<br>Pydantic · Uvicorn<br><em>httpx gọi Groq</em></p></div>
+    <div class="col"><h3>AI</h3><p>Groq gpt-oss-120b<br>whisper-large-v3-turbo<br><em>bộ luật tiếng Việt dự phòng</em></p></div>
+    <div class="col"><h3>Dữ liệu & hạ tầng</h3><p>SQLite · VietQR (EMVCo)<br>Docker · Cloudflare Tunnel<br><em>tiền và dữ liệu mô phỏng</em></p></div>
+    <div class="col"><h3>Kiểm thử & công cụ</h3><p>pytest · Playwright<br>Figma · Claude Code<br><em>GitHub</em></p></div>
+  </div>
+</section>
+
+<!-- SLIDE 9 · MVP + Validation -->
+<section class="slide" id="slide-9">
+  <img class="logo" src="../brand/assets/mocare-horizontal.svg" alt="MoCare">
+  <div class="event">MoMo Tech Contest 2026</div>
+  <div class="abs" style="left:106px; top:182px; width:1700px">
+    <span class="eyebrow">MVP + Validation</span>
+    <h1>MVP của MoCare. <em>Làm gọn, kiểm chứng kỹ.</em></h1>
+  </div>
+  <div class="cols">
+    <div class="col9 in">
+      <span class="tag">In scope</span>
+      <ol>
+        <li><span class="k">1</span><div><b>Ba luồng chạy trọn vẹn</b><span>Trả QR trên màn hình, tạo bill bằng giọng nói, hỏi đáp thu chi</span></div></li>
+        <li><span class="k">2</span><div><b>Web demo nhiều điện thoại</b><span>Mỗi máy một người, thấy cả hai phía giao dịch</span></div></li>
+        <li><span class="k">3</span><div><b>Groq kèm bộ luật dự phòng</b><span>Tiếng Việt viết tắt, không dấu, giọng nói</span></div></li>
+        <li><span class="k">4</span><div><b>VietQR tài khoản ngân hàng</b><span>Tạo, đọc và đối chiếu mã của người đã khai báo</span></div></li>
+        <li><span class="k">5</span><div><b>Tiến trình kỹ thuật minh bạch</b><span>Hiện từng bước hệ thống đã chạy và chỗ dừng</span></div></li>
+      </ol>
+    </div>
+    <div class="col9 out">
+      <span class="tag">Out of scope</span>
+      <ol>
+        <li><span class="k">1</span><div><b>Ngân hàng, ví và tiền thật</b><span>Mọi giao dịch là mô phỏng</span></div></li>
+        <li><span class="k">2</span><div><b>Đăng nhập, xác thực, KYC</b><span>Mỗi trình duyệt là một phiên dữ liệu riêng</span></div></li>
+        <li><span class="k">3</span><div><b>QR cửa hàng, QR riêng MoMo</b><span>Chưa đối chiếu danh sách ngân hàng NAPAS</span></div></li>
+        <li><span class="k">4</span><div><b>Camera và thiết bị thật</b><span>Chưa thử trên nhiều điện thoại thật cùng lúc</span></div></li>
+        <li><span class="k">5</span><div><b>AI tự chuyển tiền hay tự tạo bill</b><span>Không làm, kể cả về sau: luôn cần bạn xác nhận</span></div></li>
+      </ol>
+    </div>
+    <div class="col9 val">
+      <span class="tag">Cách kiểm chứng</span>
+      <ol>
+        <li><span class="k">1</span><div><b>642 test backend</b><span>Quyền dữ liệu, số tiền, gửi lại không trừ hai lần</span></div></li>
+        <li><span class="k">2</span><div><b>189 test trình duyệt</b><span>Chạy trọn ba luồng trên hai máy bằng Playwright</span></div></li>
+        <li><span class="k">3</span><div><b>22 câu mẫu đánh giá Agent</b><span>Chuyển tiền, chặn câu nguy hiểm, chia bill, hỏi dữ liệu</span></div></li>
+        <li><span class="k">4</span><div><b>Tiêu chí nghiệm thu P0, P1</b><span>Mã QR-xx, BILL-xx đối chiếu khi thử hai máy</span></div></li>
+      </ol>
+      <div class="next"><b>Bước tiếp theo:</b> cho nhóm sinh viên dùng thử, đo số bước và thời gian so với cách cũ.</div>
+    </div>
+  </div>
+</section>
+
+<!-- SLIDE 10 · Giá trị mang về -->
+<section class="slide" id="slide-10">
+  <img class="logo" src="../brand/assets/mocare-horizontal.svg" alt="MoCare">
+  <div class="event">MoMo Tech Contest 2026</div>
+  <div class="abs" style="left:106px; top:182px; width:1700px">
+    <span class="eyebrow">Giá trị mang về</span>
+    <h1>Bớt thao tác. <em>Bớt nhầm. Bớt ngại nhắc nợ.</em></h1>
+  </div>
+
+  <div class="cmp">
+    <div></div><div class="h">Hôm nay</div><div class="h new">Với MoCare</div>
+
+    <div class="task"><b>Trả tiền theo QR</b><span>Mã nằm trong chat, trên hóa đơn</span></div>
+    <div class="old">Chụp màn hình, lưu album, mở app ngân hàng, chọn ảnh, nhập lại số tiền, xác nhận.<br><span class="pill">6 thao tác · 3 app</span></div>
+    <div class="now first">Nhắn một câu, bấm vào mã MoCare vừa quét, xác nhận.<br><span class="pill">3 thao tác · 1 app</span></div>
+
+    <div class="task"><b>Chia hóa đơn<br>nhóm</b><span>Một người ứng tiền trước</span></div>
+    <div class="old">Tự tính phần từng người, soạn tin dài, gửi một mã QR chung cho cả nhóm.<br><span class="pill">Tính tay, dễ lệch</span></div>
+    <div class="now">Nói một câu, kiểm tra bản nháp, gửi link. Mỗi người một mã QR đúng phần của mình.<br><span class="pill">Code tính đúng từng đồng</span></div>
+
+    <div class="task"><b>Theo dõi ai<br>còn nợ</b><span>Vài ngày sau buổi đi chơi</span></div>
+    <div class="old">Lục lịch sử ngân hàng và tin nhắn, tự đối chiếu từng người, ngại nhắn đòi.<br><span class="pill">Tự đối chiếu</span></div>
+    <div class="now last">Hỏi “Ai còn nợ tôi?”. Trả lời từ dữ liệu ví, bấm nhắc nợ ngay trong bill.<br><span class="pill">Một câu hỏi</span></div>
+  </div>
+
+  <div class="dark" style="left:1206px; top:352px; width:608px; height:642px; padding:40px 42px">
+    <div style="font-size:36px; font-weight:750; letter-spacing:-.5px; line-height:1.15">Thay đổi cho từng người</div>
+    <div class="who-list">
+      <div><span class="lab">Người ứng tiền</span><b>Lấy lại tiền dễ hơn</b><span>Biết ngay ai đã trả, ai chưa. Nhắc nợ mà không phải soạn tin.</span></div>
+      <div><span class="lab">Bạn bè cần trả</span><b>Trả đúng phần trong vài giây</b><span>Không lưu ảnh QR vào album, không gõ lại số tiền.</span></div>
+      <div><span class="lab">Ví điện tử</span><b>Giao dịch nhóm ở lại trong ví</b><span>AI có kiểm chứng và người dùng luôn xác nhận, nên giữ được niềm tin.</span></div>
+    </div>
+  </div>
+
+  <div class="footnote">Số thao tác đếm theo luồng trên bản demo. Thời gian tiết kiệm thực tế sẽ đo khi cho người dùng thử.</div>
+</section>
+
+</body>
+</html>

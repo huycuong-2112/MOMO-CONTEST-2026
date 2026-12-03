@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>MoCare · System diagram</title>
+<!-- Nguồn của docs/images/fig-system-architecture.png. Tạo lại: node docs/figures/pipeline.mjs -->
+<link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/inter/index.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #fff; font-family: "Inter Variable", Inter, sans-serif; color: #1f2328; }
+  #canvas { position: relative; width: 2400px; height: 1600px; background: #FAFAFB; }
+  .mono { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
+  .eyebrow { position: absolute; left: 30px; top: 26px; font-size: 15px; letter-spacing: 2.4px; color: #57606a; }
+  .title { position: absolute; left: 30px; top: 50px; font-size: 27px; color: #24292f; }
+  .zone { position: absolute; border-radius: 14px; z-index: 0; }
+  .zone.solid { background: #F1F2F5; border: 1px solid #E3E5EA; }
+  .zone.dash { border: 1.5px dashed #D0D4DB; }
+  .zone.ai { background: #EEF0F8; border: 1px solid #DADFEF; }
+  .zone > .zl { position: absolute; left: 16px; top: 12px; font-size: 13px; letter-spacing: 1.6px; color: #57606a; }
+  .zone > .zl b { color: #24292f; font-weight: 700; }
+  .zone > .zl i { font-style: normal; color: #8c959f; margin-left: 10px; }
+  .box { position: absolute; z-index: 2; background: #fff; border: 1.5px solid #D6DAE0; border-radius: 10px; padding: 12px 14px 12px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  .box.ai { border-color: #E7A9C6; background: #FFF7FB; }
+  .box.data { border-color: #A9C2E8; background: #F5F9FF; }
+  .box.ghost { background: transparent; border-style: dashed; box-shadow: none; }
+  .tag { display: inline-block; font-size: 11.5px; color: #57606a; border: 1px solid #D6DAE0; border-radius: 5px; padding: 1px 7px; margin-bottom: 8px; background: #fff; }
+  .head { display: flex; align-items: center; gap: 10px; }
+  .head b { font-size: 19px; font-weight: 650; color: #1f2328; }
+  .sub { font-size: 14.5px; color: #57606a; line-height: 1.38; margin-top: 6px; }
+  .ic { width: 24px; height: 24px; flex: none; display: block; }
+  .icons { display: flex; gap: 7px; align-items: center; }
+  .tile { flex: none; height: 24px; min-width: 24px; padding: 0 6px; border-radius: 6px; display: grid; place-items: center; font-size: 12px; font-weight: 800; color: #fff; letter-spacing: .2px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chips span { font-size: 12.5px; color: #57606a; border: 1px solid #DDE1E6; border-radius: 99px; padding: 2px 9px; background: #fff; }
+  svg#lines { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+  .lbl { font-size: 13.5px; fill: #3d444d; }
+  .num { font-size: 12.5px; font-weight: 800; }
+  .legend { position: absolute; left: 30px; top: 1418px; width: 2340px; }
+  .legend h4 { font-size: 13px; letter-spacing: 2px; color: #57606a; font-weight: 600; margin-bottom: 16px; }
+  .lg { display: grid; grid-template-columns: 1fr 1fr 1fr; column-gap: 40px; row-gap: 14px; }
+  .lg div { display: flex; gap: 12px; align-items: flex-start; font-size: 15px; color: #57606a; line-height: 1.4; }
+  .lg div b { color: #1f2328; display: block; font-size: 16px; margin-bottom: 2px; }
+  .lg svg { flex: none; margin-top: 2px; }
+  .notes { margin-top: 16px; font-size: 13.5px; color: #57606a; line-height: 1.55; }
+</style>
+</head>
+<body>
+<div id="canvas">
+  <div class="eyebrow mono">MOCARE · SYSTEM DIAGRAM · BA TÍNH NĂNG</div>
+  <div class="title">Sơ đồ hệ thống: các thành phần, công nghệ ở từng khâu và dữ liệu đi qua ba tính năng.</div>
+
+  <!-- vùng -->
+  <div class="zone dash" style="left:30px; top:110px; width:540px; height:1110px"><div class="zl mono"><b>TRÌNH DUYỆT</b><i>tag = nơi chạy</i></div></div>
+  <div class="zone solid" style="left:700px; top:110px; width:1075px; height:1110px"><div class="zl mono"><b>MÁY CHỦ MOCARE</b> · Docker · FastAPI<i>tag = module backend</i></div></div>
+  <div class="zone ai" style="left:1900px; top:110px; width:470px; height:670px"><div class="zl mono"><b>DỊCH VỤ AI</b> · Groq API</div></div>
+
+  <!-- TRÌNH DUYỆT -->
+  <div class="box" style="left:90px; top:160px; width:450px; height:130px">
+    <span class="tag mono">frontend</span>
+    <div class="head"><div class="icons"><img class="ic" src="icons/react.svg" alt=""><img class="ic" src="icons/typescript.svg" alt=""><img class="ic" src="icons/vite.svg" alt=""></div><b>Điện thoại demo</b></div>
+    <div class="sub">React 19 + Vite, nhiều máy cạnh nhau, mỗi máy một người</div>
+  </div>
+  <div class="box" style="left:90px; top:360px; width:450px; height:110px">
+    <span class="tag mono">frontend · jsQR</span>
+    <div class="head"><span class="tile" style="background:#24292f">QR</span><b>Đọc QR trên màn hình</b></div>
+    <div class="sub">Chụp vùng đang hiện, đọc mã ngay trong máy</div>
+  </div>
+  <div class="box" style="left:90px; top:530px; width:450px; height:110px">
+    <span class="tag mono">trình duyệt</span>
+    <div class="head"><img class="ic" src="icons/googlechrome.svg" alt=""><b>Giọng nói</b></div>
+    <div class="sub">Web Speech trên Chrome, Edge. Nơi khác: ghi âm gửi Whisper</div>
+  </div>
+  <div class="box" style="left:90px; top:710px; width:450px; height:100px">
+    <span class="tag mono">frontend · qrcode</span>
+    <div class="head"><span class="tile" style="background:#24292f">QR</span><b>VietQR từng người</b></div>
+    <div class="sub">Vẽ mã EMVCo cho phần tiền của mỗi người</div>
+  </div>
+  <div class="box" style="left:90px; top:880px; width:450px; height:110px">
+    <span class="tag mono">frontend</span>
+    <div class="head"><img class="ic" src="icons/react.svg" alt=""><b>Bảng Tiến trình kỹ thuật</b></div>
+    <div class="sub">Hiện từng bước backend đã chạy, và chỗ dừng nếu bị chặn</div>
+  </div>
+  <div class="box" style="left:90px; top:1060px; width:450px; height:110px">
+    <span class="tag mono">frontend</span>
+    <div class="head"><img class="ic" src="icons/react.svg" alt=""><b>Tin nhắn</b></div>
+    <div class="sub">Gửi link bill, người nhận bấm Mở hóa đơn</div>
+  </div>
+
+  <!-- MÁY CHỦ -->
+  <div class="box" style="left:740px; top:160px; width:360px; height:140px">
+    <span class="tag mono">api</span>
+    <div class="head"><img class="ic" src="icons/fastapi.svg" alt=""><b>REST API /api/v1</b></div>
+    <div class="sub">FastAPI + Uvicorn. Token phiên xác định tài khoản của máy</div>
+  </div>
+  <div class="box ai" style="left:1300px; top:160px; width:420px; height:140px">
+    <span class="tag mono">ai/agent.py</span>
+    <div class="head"><img class="ic" src="icons/python.svg" alt=""><b>Agent điều phối</b></div>
+    <div class="sub">Gọi Groq, tool calling tối đa 3 lượt, giới hạn 12 giây</div>
+  </div>
+  <div class="box" style="left:740px; top:460px; width:360px; height:150px">
+    <span class="tag mono">services</span>
+    <div class="head"><img class="ic" src="icons/pydantic.svg" alt=""><b>Nghiệp vụ</b></div>
+    <div class="sub">Kiểm tra QR, chia tiền, giao dịch 2 bước</div>
+    <div class="chips"><span>payments</span><span>bills</span><span>debts</span></div>
+  </div>
+  <div class="box" style="left:1300px; top:460px; width:420px; height:140px">
+    <span class="tag mono">reply_check.py</span>
+    <div class="head"><img class="ic" src="icons/python.svg" alt=""><b>Kiểm tra câu trả lời</b></div>
+    <div class="sub">Số tiền, tên, ngày trong câu của AI phải có trong dữ liệu</div>
+  </div>
+  <div class="box" style="left:1300px; top:710px; width:420px; height:140px">
+    <span class="tag mono">tool_answers.py · periods.py</span>
+    <div class="head"><img class="ic" src="icons/python.svg" alt=""><b>Tool get_data</b></div>
+    <div class="sub">Chỉ đọc. “Tháng trước” được code đổi thành ngày cụ thể</div>
+  </div>
+  <div class="box" style="left:1300px; top:960px; width:420px; height:130px">
+    <span class="tag mono">ai/rules</span>
+    <div class="head"><img class="ic" src="icons/python.svg" alt=""><b>Bộ luật tiếng Việt</b></div>
+    <div class="sub">Dự phòng: hiểu câu không dấu, viết tắt khi Groq lỗi</div>
+  </div>
+  <div class="box data" style="left:740px; top:750px; width:360px; height:150px">
+    <span class="tag mono">db</span>
+    <div class="head"><img class="ic" src="icons/sqlite.svg" alt=""><b>SQLite</b></div>
+    <div class="sub">WAL, 11 migration, tách theo phiên trình duyệt</div>
+    <div class="chips"><span>accounts</span><span>bills</span><span>payments</span><span>messages</span></div>
+  </div>
+  <div class="box" style="left:740px; top:1010px; width:360px; height:130px">
+    <span class="tag mono">services/trace.py</span>
+    <div class="head"><img class="ic" src="icons/python.svg" alt=""><b>Trace</b></div>
+    <div class="sub">Ghi lại các bước đã chạy kèm mỗi câu trả lời</div>
+  </div>
+
+  <!-- AI -->
+  <div class="box ai" style="left:1940px; top:160px; width:400px; height:150px">
+    <span class="tag mono">chat completions</span>
+    <div class="head"><span class="tile" style="background:#F55036">groq</span><b>gpt-oss-120b</b></div>
+    <div class="sub">Hiểu ý định, tách bill, chọn tool</div>
+    <div class="chips"><span>JSON strict</span><span>tool calling</span></div>
+  </div>
+  <div class="box ai" style="left:1940px; top:460px; width:400px; height:130px">
+    <span class="tag mono">audio transcriptions</span>
+    <div class="head"><span class="tile" style="background:#F55036">groq</span><b>whisper-large-v3-turbo</b></div>
+    <div class="sub">Giọng nói tiếng Việt thành chữ</div>
+  </div>
+  <div class="box ghost" style="left:1940px; top:650px; width:400px; height:100px">
+    <div class="sub" style="margin:0">Chỉ gửi câu nhắn và dữ liệu liên quan của đúng người dùng. Không gửi token, khóa API, ảnh màn hình hay nội dung QR.</div>
+  </div>
+
+  <!-- vận hành, kiểm thử -->
+  <div class="zone dash" style="left:30px; top:1250px; width:2340px; height:130px"><div class="zl mono"><b>VẬN HÀNH VÀ KIỂM THỬ</b><i>dùng chung cho cả ba tính năng</i></div></div>
+  <div class="box" style="left:60px; top:1290px; width:500px; height:72px; padding:14px">
+    <div class="head"><div class="icons"><img class="ic" src="icons/cloudflare.svg" alt=""><img class="ic" src="icons/docker.svg" alt=""></div><b style="font-size:16.5px">Cloudflare Tunnel · Docker</b></div>
+    <div class="sub" style="margin-top:4px; font-size:13.5px">Link HTTPS công khai tới backend chạy trong container</div>
+  </div>
+  <div class="box" style="left:600px; top:1290px; width:430px; height:72px; padding:14px">
+    <div class="head"><img class="ic" src="icons/pytest.svg" alt=""><b style="font-size:16.5px">pytest · 642 test backend</b></div>
+    <div class="sub" style="margin-top:4px; font-size:13.5px">Quyền dữ liệu, số tiền, gửi lại không trừ hai lần</div>
+  </div>
+  <div class="box" style="left:1070px; top:1290px; width:430px; height:72px; padding:14px">
+    <div class="head"><span class="tile" style="background:#2EAD33">PW</span><b style="font-size:16.5px">Playwright · 189 test giao diện</b></div>
+    <div class="sub" style="margin-top:4px; font-size:13.5px">Chạy trọn ba luồng trên hai máy, Groq giả lập</div>
+  </div>
+  <div class="box" style="left:1540px; top:1290px; width:400px; height:72px; padding:14px">
+    <div class="head"><img class="ic" src="icons/python.svg" alt=""><b style="font-size:16.5px">evals · 22 câu mẫu Agent</b></div>
+    <div class="sub" style="margin-top:4px; font-size:13.5px">Chuyển tiền, chặn câu nguy hiểm, chia bill, hỏi dữ liệu</div>
+  </div>
+  <div class="box" style="left:1980px; top:1290px; width:360px; height:72px; padding:14px">
+    <div class="head"><img class="ic" src="icons/github.svg" alt=""><b style="font-size:16.5px">GitHub</b></div>
+    <div class="sub" style="margin-top:4px; font-size:13.5px">Mã nguồn, prompt có phiên bản</div>
+  </div>
+
+  <svg id="lines" width="2400" height="1600" viewBox="0 0 2400 1600"></svg>
+
+  <div class="legend">
+    <h4 class="mono">LUỒNG</h4>
+    <div class="lg">
+      <div><svg width="60" height="26"><line x1="0" y1="13" x2="60" y2="13" stroke="#E8590C" stroke-width="3"/><circle cx="30" cy="13" r="11" fill="#fff" stroke="#E8590C" stroke-width="2.5"/><text x="30" y="17.5" text-anchor="middle" class="num" fill="#E8590C">Q</text></svg>
+        <span><b>Chuyển tiền QR trên màn hình</b>Q1 nhắn → Q2 chụp, đọc mã trong máy → Q3 gửi mã và câu → Q4 Groq hiểu ý → Q5 code đối chiếu → Q6 bạn xác nhận, ghi giao dịch</span></div>
+      <div><svg width="60" height="26"><line x1="0" y1="13" x2="60" y2="13" stroke="#2F9E44" stroke-width="3"/><circle cx="30" cy="13" r="11" fill="#fff" stroke="#2F9E44" stroke-width="2.5"/><text x="30" y="17.5" text-anchor="middle" class="num" fill="#2F9E44">B</text></svg>
+        <span><b>Tự động tạo bill</b>B1 giọng nói → B2 gửi câu → B3 Groq tách JSON → B4 code chia tiền → B5 lưu bill, VietQR → B6 gửi link qua tin nhắn</span></div>
+      <div><svg width="60" height="26"><line x1="0" y1="13" x2="60" y2="13" stroke="#9C36B5" stroke-width="3"/><circle cx="30" cy="13" r="11" fill="#fff" stroke="#9C36B5" stroke-width="2.5"/><text x="30" y="17.5" text-anchor="middle" class="num" fill="#9C36B5">D</text></svg>
+        <span><b>AI quản lý các khoản thu chi</b>D1 câu hỏi → D2 xét quyền → D3 Groq chọn tool → D4 gọi get_data → D5 code tính tổng → D6 kiểm chứng rồi trả lời</span></div>
+    </div>
+    <div class="notes">
+      Số trong vòng tròn là thứ tự trong mỗi luồng. Mũi tên là dữ liệu đi từ A tới B, nhãn ghi dữ liệu đó. Nét đứt xám: đường dự phòng và trace gửi về bảng Tiến trình kỹ thuật.<br>
+      Khung hồng: mô hình AI hoặc nơi gọi AI · khung trắng: code xác định · khung xanh: dữ liệu. Nhãn góc trên ghi nơi chạy (trình duyệt) hoặc module backend. Mọi giao dịch đều chờ người dùng bấm xác nhận; AI không có đường nào tự chuyển tiền.
+    </div>
+  </div>
+</div>
+
+<script>
+// Vẽ đường nối: [màu, điểm..., dấu số [vị trí, nhãn, căn]]
+const C = { Q: '#E8590C', B: '#2F9E44', D: '#9C36B5', F: '#8C959F' }
+const flows = [
+  // Q: chuyển tiền QR
+  ['Q', [[540,190],[1940,190]], [['Q1',[608,190],'câu nhắn'], ['Q4',[1775,190],'ý định, số tiền']]],
+  ['Q', [[300,290],[300,360]], [['Q2',[300,325],'ảnh màn hình','r']]],
+  ['Q', [[540,415],[620,415],[620,545],[740,545]], [['Q3',[580,415],'nội dung mã + câu']]],
+  ['Q', [[860,610],[860,750]], [['Q5',[860,680],'người nhận, bill, số dư','l']]],
+  ['Q', [[540,282],[710,282],[710,480],[740,480]], [['Q6',[710,380],'bấm Xác nhận','r']]],
+  // B: tạo bill
+  ['B', [[540,585],[560,585],[560,430],[1860,430],[1860,525],[1940,525]], [['B1',[1810,430],'giọng nói','t']]],
+  ['B', [[540,222],[1940,222]], [['B2',[608,222],'câu tạo bill'], ['B3',[1775,222],'tên, tổng, người trả']]],
+  ['B', [[1300,288],[1160,288],[1160,500],[1100,500]], [['B4',[1160,375],'dữ liệu bill → code chia tiền','r']]],
+  ['B', [[980,610],[980,750]], [['B5',[980,680],'lưu bill, VietQR','r']]],
+  ['B', [[740,595],[600,595],[600,1115],[540,1115]], [['B6',[600,1040],'link bill','r']]],
+  ['B', [[90,1115],[70,1115],[70,760],[90,760]], [], true],
+  // D: thu chi
+  ['D', [[540,254],[1940,254]], [['D1',[608,254],'câu hỏi'], ['D2',[1135,254],'đã xét quyền'], ['D3',[1775,254],'chọn tool']]],
+  ['D', [[1720,290],[1748,290],[1748,780],[1720,780]], [['D4',[1748,640],'gọi get_data','r']]],
+  ['D', [[1300,805],[1100,805]], [['D5',[1200,805],'code tính tổng','t']]],
+  ['D', [[1510,710],[1510,600]], [['D6',[1510,655],'đối chiếu số liệu gốc','r']]],
+  // F: dự phòng và trace
+  ['F', [[1300,295],[1270,295],[1270,1025],[1300,1025]], [['',[1270,940],'Groq lỗi, hết lượt, quá 12 s','r']], true],
+  ['F', [[1300,575],[1230,575],[1230,1075],[1100,1075]], [['',[1230,1000],'câu trả lời + trace','l']], true],
+  ['F', [[740,1050],[650,1050],[650,935],[540,935]], [['',[650,990],'trace','r']], true],
+]
+const svg = document.getElementById('lines'), NS = 'http://www.w3.org/2000/svg'
+const add = (tag, attrs, parent = svg) => { const el = document.createElementNS(NS, tag); for (const k in attrs) el.setAttribute(k, attrs[k]); parent.appendChild(el); return el }
+const defs = add('defs', {})
+for (const [k, c] of Object.entries(C)) {
+  const m = add('marker', { id: 'a' + k, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, defs)
+  add('path', { d: 'M0,0 L10,5 L0,10 z', fill: c }, m)
+}
+const labels = []
+for (const [k, pts, marks, dashed] of flows) {
+  add('path', { d: 'M' + pts.map(p => p.join(',')).join(' L'), fill: 'none', stroke: C[k], 'stroke-width': k === 'F' ? 2 : 2.6, 'stroke-dasharray': dashed ? '7 6' : 'none', 'marker-end': `url(#a${k})`, 'stroke-linejoin': 'round' })
+  for (const [n, [x, y], text, side = 'h'] of marks) labels.push([k, n, x, y, text, side])
+}
+for (const [k, n, x, y, text, side] of labels) {
+  if (n) { add('circle', { cx: x, cy: y, r: 13, fill: '#fff', stroke: C[k], 'stroke-width': 2.4 }); add('text', { x, y: y + 4.5, 'text-anchor': 'middle', class: 'num', fill: C[k] }).textContent = n }
+  const r = n ? 19 : 8
+  const pos = { h: [x + r, y - 4, 'start'], r: [x + r, y + 5, 'start'], l: [x - r, y + 5, 'end'], t: [x, y - 20, 'middle'] }[side]
+  const t = add('text', { x: pos[0], y: pos[1], 'text-anchor': pos[2], class: 'lbl' }); t.textContent = text
+  // nền trắng sau nhãn cho dễ đọc
+  const b = t.getBBox(); const bg = add('rect', { x: b.x - 4, y: b.y - 1, width: b.width + 8, height: b.height + 2, rx: 3, fill: 'rgba(250,250,251,.92)' }); svg.insertBefore(bg, t)
+}
+</script>
+</body>
+</html>

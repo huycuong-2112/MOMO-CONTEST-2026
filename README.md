@@ -59,17 +59,36 @@
 
 ## 1. Vấn đề
 
-Khi chuyển tiền theo mã QR trong tin nhắn hoặc trên hóa đơn, người dùng có thể phải lưu ảnh rồi tìm lại ảnh trong ứng dụng thanh toán. Ảnh QR có thể còn nằm trong thư viện sau khi giao dịch kết thúc. Nếu mã độc truy cập và quét thư viện ảnh, những bản sao chứa thông tin thanh toán này có thể bị thu thập. [Nghiên cứu của Kaspersky](https://securelist.com/sparkcat-stealer-in-app-store-and-google-play/115385/)
+Sau bữa ăn với bạn bè, Lan trả toàn bộ hóa đơn và cần thu lại tiền từng người. Việc yêu cầu và theo dõi hoàn tiền vẫn phải làm thủ công:
 
-Với các khoản chi chung, người ứng tiền còn phải tự chia hóa đơn, đối chiếu tin nhắn với lịch sử giao dịch và nhắc từng người. Người cần trả cũng dễ bỏ sót nếu các khoản nằm rải rác trong nhiều cuộc trò chuyện. Việc đó khiến người ứng khó biết mình còn cần thu bao nhiêu và nên nhắc ai.
+| Lúc | Lan phải | Bạn bè của Lan phải |
+| --- | --- | --- |
+| **Sau bữa ăn** | Tự tính phần tiền của từng người, soạn tin nhắn chi tiết và gửi kèm mã QR | Vào tin nhắn tải mã QR về, lưu vào album, chuyển sang app ngân hàng, mở trình quét QR, tìm và chọn ảnh rồi mới thanh toán |
+| **Vài ngày sau** | Tự đối soát tin nhắn và lịch sử giao dịch để biết ai chưa trả, rồi nhắn nhắc từng người | Kiểm tra lại khoản chưa trả, tìm lại mã QR hoặc nhờ Lan gửi lại |
+
+**Hạn chế**
+
+- **Với Lan:** nhiều thao tác thủ công, tốn thời gian; thông tin rời rạc nên khó theo dõi ai đã hoàn tiền; ngại nhắc nợ nên khó thu hồi tiền đã ứng.
+- **Với bạn bè:** nhiều bước trung gian làm đứt đoạn việc thanh toán; ảnh QR dùng xong vẫn tích tụ trong máy (zombie files) và thư viện ảnh có nguy cơ rò rỉ thông tin cá nhân [^sparkcat] [^maswe]; không có nơi theo dõi tập trung các khoản cần trả nên dễ quên hoặc trả chậm.
+
+[^sparkcat]: Kaspersky (2025), SparkCat.
+[^maswe]: OWASP, MASWE-0038.
 
 ## 2. Giải pháp và người dùng
 
 **Người dùng mục tiêu:** người dùng ví điện tử cá nhân, nhất là sinh viên và nhóm bạn, đồng nghiệp hay chia tiền với nhau.
 
-- **Quét QR ngay trên màn hình.** MoCare đọc mã đang mở trong tin nhắn hoặc trên hóa đơn. Người dùng kiểm tra người nhận và số tiền rồi xác nhận. Bỏ bước lưu ảnh vừa giảm thao tác, vừa hạn chế để lại bản sao chứa thông tin thanh toán trong thư viện.
-- **Tạo hóa đơn nhóm từ lời nói hoặc tin nhắn.** MoCare tính phần của từng người và tạo bản nháp để người ứng kiểm tra trước khi gửi một link cho cả nhóm.
-- **Hỏi AI về khoản cần thu, cần trả.** Người dùng có thể hỏi *“Ai còn nợ tôi?”*, *“Tôi còn nợ ai?”* hoặc *“Tháng này tôi còn phải trả bao nhiêu?”*. MoCare trả lời từ dữ liệu ví và hóa đơn của chính người dùng. Người ứng biết khoản nào còn thiếu để nhắc đúng người ngay trên hóa đơn, giúp việc thu lại tiền đã ứng dễ hơn.
+**Với MoCare, bạn có thể tạo bản nháp hóa đơn nhóm bằng giọng nói, quét QR ngay trên màn hình để chuyển tiền và theo dõi các khoản cần thu, cần trả.**
+
+| Lúc | Lan chỉ cần | Bạn bè của Lan chỉ cần |
+| --- | --- | --- |
+| **Sau bữa ăn** | Nói "Ăn tối 360.000 đồng, chia đều Mai, Lan và Minh". AI đọc yêu cầu, ứng dụng chia tiền, Lan kiểm tra rồi gửi link hóa đơn | Mở link, chọn phần của mình và gọi MoCare quét QR để duyệt số tiền |
+| **Vài ngày sau** | Mở hóa đơn, bấm "Nhắc trả" cạnh tên người chưa trả | Bấm "Ghi nợ" để lưu phần của mình; lời nhắc hiện cùng khoản cần trả |
+
+**Lợi ích**
+
+- **Với Lan:** tiết kiệm thời gian, chia tiền chính xác hơn; theo dõi rõ ai đã hoàn tiền; giảm áp lực khi nhắc nợ.
+- **Với bạn bè:** thanh toán liền mạch, không cần lưu ảnh QR trong máy nên giảm nguy cơ lộ dữ liệu; chủ động quản lý các khoản cần trả, hạn chế bỏ sót và trả chậm.
 
 MoCare là trợ lý AI luôn có sẵn trong ví, hiểu tiếng Việt kể cả viết tắt, không dấu và giọng nói:
 
