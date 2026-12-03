@@ -63,6 +63,8 @@ Khi chuyển tiền theo mã QR trong tin nhắn hoặc trên hóa đơn, ngư�
 
 Với các khoản chi chung, người ứng tiền còn phải tự chia hóa đơn, đối chiếu tin nhắn với lịch sử giao dịch và nhắc từng người. Người cần trả cũng dễ bỏ sót nếu các khoản nằm rải rác trong nhiều cuộc trò chuyện. Việc đó khiến người ứng khó biết mình còn cần thu bao nhiêu và nên nhắc ai.
 
+### Ví dụ · Lan ứng tiền sau bữa ăn
+
 Sau bữa ăn với bạn bè, Lan trả toàn bộ hóa đơn và cần thu lại tiền từng người. Việc yêu cầu và theo dõi hoàn tiền vẫn phải làm thủ công:
 
 | Lúc | Lan phải | Bạn bè của Lan phải |
@@ -85,6 +87,8 @@ Sau bữa ăn với bạn bè, Lan trả toàn bộ hóa đơn và cần thu l�
 - **Quét QR ngay trên màn hình.** MoCare đọc mã đang mở trong tin nhắn hoặc trên hóa đơn. Người dùng kiểm tra người nhận và số tiền rồi xác nhận. Bỏ bước lưu ảnh vừa giảm thao tác, vừa hạn chế để lại bản sao chứa thông tin thanh toán trong thư viện.
 - **Tạo hóa đơn nhóm từ lời nói hoặc tin nhắn.** MoCare tính phần của từng người và tạo bản nháp để người ứng kiểm tra trước khi gửi một link cho cả nhóm.
 - **Hỏi AI về khoản cần thu, cần trả.** Người dùng có thể hỏi *“Ai còn nợ tôi?”*, *“Tôi còn nợ ai?”* hoặc *“Tháng này tôi còn phải trả bao nhiêu?”*. MoCare trả lời từ dữ liệu ví và hóa đơn của chính người dùng. Người ứng biết khoản nào còn thiếu để nhắc đúng người ngay trên hóa đơn, giúp việc thu lại tiền đã ứng dễ hơn.
+
+### Ví dụ · Lan dùng MoCare
 
 | Lúc | Lan chỉ cần | Bạn bè của Lan chỉ cần |
 | --- | --- | --- |
