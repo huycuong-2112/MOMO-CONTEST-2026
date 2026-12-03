@@ -59,6 +59,10 @@
 
 ## 1. Vấn đề
 
+Khi chuyển tiền theo mã QR trong tin nhắn hoặc trên hóa đơn, người dùng có thể phải lưu ảnh rồi tìm lại ảnh trong ứng dụng thanh toán. Ảnh QR có thể còn nằm trong thư viện sau khi giao dịch kết thúc. Nếu mã độc truy cập và quét thư viện ảnh, những bản sao chứa thông tin thanh toán này có thể bị thu thập. [Nghiên cứu của Kaspersky](https://securelist.com/sparkcat-stealer-in-app-store-and-google-play/115385/)
+
+Với các khoản chi chung, người ứng tiền còn phải tự chia hóa đơn, đối chiếu tin nhắn với lịch sử giao dịch và nhắc từng người. Người cần trả cũng dễ bỏ sót nếu các khoản nằm rải rác trong nhiều cuộc trò chuyện. Việc đó khiến người ứng khó biết mình còn cần thu bao nhiêu và nên nhắc ai.
+
 Sau bữa ăn với bạn bè, Lan trả toàn bộ hóa đơn và cần thu lại tiền từng người. Việc yêu cầu và theo dõi hoàn tiền vẫn phải làm thủ công:
 
 | Lúc | Lan phải | Bạn bè của Lan phải |
@@ -78,7 +82,9 @@ Sau bữa ăn với bạn bè, Lan trả toàn bộ hóa đơn và cần thu l�
 
 **Người dùng mục tiêu:** người dùng ví điện tử cá nhân, nhất là sinh viên và nhóm bạn, đồng nghiệp hay chia tiền với nhau.
 
-**Với MoCare, bạn có thể tạo bản nháp hóa đơn nhóm bằng giọng nói, quét QR ngay trên màn hình để chuyển tiền và theo dõi các khoản cần thu, cần trả.**
+- **Quét QR ngay trên màn hình.** MoCare đọc mã đang mở trong tin nhắn hoặc trên hóa đơn. Người dùng kiểm tra người nhận và số tiền rồi xác nhận. Bỏ bước lưu ảnh vừa giảm thao tác, vừa hạn chế để lại bản sao chứa thông tin thanh toán trong thư viện.
+- **Tạo hóa đơn nhóm từ lời nói hoặc tin nhắn.** MoCare tính phần của từng người và tạo bản nháp để người ứng kiểm tra trước khi gửi một link cho cả nhóm.
+- **Hỏi AI về khoản cần thu, cần trả.** Người dùng có thể hỏi *“Ai còn nợ tôi?”*, *“Tôi còn nợ ai?”* hoặc *“Tháng này tôi còn phải trả bao nhiêu?”*. MoCare trả lời từ dữ liệu ví và hóa đơn của chính người dùng. Người ứng biết khoản nào còn thiếu để nhắc đúng người ngay trên hóa đơn, giúp việc thu lại tiền đã ứng dễ hơn.
 
 | Lúc | Lan chỉ cần | Bạn bè của Lan chỉ cần |
 | --- | --- | --- |
